@@ -63,6 +63,8 @@ Next.js compiles the shared `Backend` package together with the storefront and A
 - Build command `npm ci --include=dev && npm run build`
 - Start command `npm start` (uses Render's `PORT`, default 3000 locally)
 
+The build and start scripts set `NODE_ENV=production` even if the service inherits a
+development setting. Use `npm run dev` for local development.
 Configure Supabase environment variables on the service before building.
 Keep privileged keys server-side. Cloudflare uses the separate `build:worker` command.
 

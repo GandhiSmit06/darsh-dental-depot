@@ -17,5 +17,10 @@
   "workspaces": [
     "Frontend",
     "Backend"
-  ]
+  ],
+  "overrides": {
+    "@node-minify/terser": {
+      "terser": "5.51.4"
+    }
+  }
 }

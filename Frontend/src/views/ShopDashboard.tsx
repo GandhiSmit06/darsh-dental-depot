@@ -1,5 +1,7 @@
 "use client";
-import { priceIncludingGst } from "@darsh/backend/catalog";
+import { quotePrice } from "@darsh/backend/catalog";
+import { ProductLookup } from "@/components/dashboard/ProductLookup";
+import { ProductPricing } from "@/components/dashboard/ProductPricing";
 import { ImportProducts } from "@/components/dashboard/ImportProducts";
 import { usePages } from "@/components/dashboard/usePages";
 
@@ -136,6 +138,8 @@ const formBrands = [
   "Kerr",
   "Septodont",
   "VOCO",
+  "Zhermack",
+  "Mani",
   "Other",
 ];
 
@@ -439,7 +443,7 @@ function ProductForm({
   initialData,
 }: {
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: (addNext: boolean) => void;
   initialData?: ShopProduct | null;
 }) {
   const [loading, setLoading] = useState(false);
@@ -452,8 +456,8 @@ function ProductForm({
     ? isPredefinedCategory
       ? initialData.category
       : "Other"
-    : formCategories[0];
-  const [category, setCategory] = useState<string>(initialCategoryVal);
+    : "";
+  const [pickedCategory, setCategory] = useState<string>(initialCategoryVal);
   const [customCategory, setCustomCategory] = useState<string>(
     initialData?.category && !isPredefinedCategory ? initialData.category : "",
   );
@@ -465,26 +469,36 @@ function ProductForm({
     ? isPredefinedBrand
       ? initialData.brand
       : "Other"
-    : formBrands[0];
-  const [brand, setBrand] = useState<string>(initialBrandVal);
+    : "";
+  const [pickedBrand, setBrand] = useState<string>(initialBrandVal);
   const [customBrand, setCustomBrand] = useState<string>(
     initialData?.brand && !isPredefinedBrand ? initialData.brand : "",
   );
 
-  const oldRate = initialData?.gstPercentage ?? 0;
-  const oldGross = initialData?.price ?? initialData?.sellingPrice ?? 0;
-  const oldBase =
-    initialData?.priceBeforeGst ??
-    (initialData ? Number((oldGross / (1 + oldRate / 100)).toFixed(2)) : "");
-  const [base, setBase] = useState(String(oldBase));
-  const [rate, setRate] = useState(String(initialData?.gstPercentage ?? ""));
-  const numGst = Number(rate);
-  const legacy =
-    initialData &&
-    initialData.priceBeforeGst == null &&
-    Number(base) === oldBase &&
-    numGst === oldRate;
-  const computedPrice = legacy ? oldGross : priceIncludingGst(Number(base), numGst);
+  const [productName, setProductName] = useState(initialData?.name ?? "");
+
+  // Suggestions follow the name only until a seller chooses their own value.
+  const brand =
+    pickedBrand ||
+    formBrands
+      .slice(0, -1)
+      .find((b) => new RegExp("\\b" + b.split(" ")[0] + "\\b", "i").test(productName)) ||
+    (/\bfiltek\b/i.test(productName)
+      ? "3M ESPE"
+      : /\b(tropicalgin|hydrogum)\b/i.test(productName)
+        ? "Zhermack"
+        : "");
+  const category =
+    pickedCategory ||
+    (/\b(alginate|tropicalgin|hydrogum|impression)\b/i.test(productName)
+      ? "Impression Materials"
+      : /\b(filtek|composite|tetric)\b/i.test(productName)
+        ? "Composites"
+        : /\b(cement|adhesive|glass ionomer)\b/i.test(productName)
+          ? "Cements & Adhesives"
+          : /\b(endo|endodontic|gutta percha)\b/i.test(productName)
+            ? "Endodontics"
+            : "");
 
   // Product Images state
   const [images, setImages] = useState<string[]>(
@@ -533,6 +547,8 @@ function ProductForm({
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const addNext =
+      !initialData && (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "next";
     const formData = new FormData(e.currentTarget);
 
     // Resolve final category and brand
@@ -545,24 +561,38 @@ function ProductForm({
 
     const finalBrand = brand === "Other" ? customBrand.trim() : brand || "";
 
-    if (!computedPrice || rate === "") return toast.error("Enter the price and GST percentage.");
-
+    const name = productName.trim();
+    if (!name) return toast.error("Enter a product name.");
+    const rate = String(formData.get("gst") ?? "");
+    const quote = quotePrice(
+      String(formData.get("priceEntry") ?? ""),
+      rate,
+      formData.get("inclusive") === "true",
+    );
+    if (!quote)
+      return toast.error("Enter a valid price and GST percentage with up to two decimal places.");
+    const selected = String(formData.get("suggestedPhoto") || "");
+    const photos = images.length || !selected ? images : [selected];
+    const unchanged = !!initialData && formData.get("priceChanged") !== "true";
     const payload = {
-      name: String(formData.get("name") || "").trim(),
+      name,
       category: finalCategory,
       brand: finalBrand,
-      price: computedPrice,
-      sellingPrice: legacy ? initialData.sellingPrice : computedPrice,
-      priceBeforeGst: legacy ? undefined : Number(base),
-      purchasePrice: initialData?.purchasePrice ?? 0,
+      ...(unchanged
+        ? {}
+        : {
+            sellingPrice: quote.gross,
+            priceBeforeGst: quote.priceBeforeGst,
+            gstPercentage: Number(rate),
+          }),
+      ...(formData.has("costInput") ? { costInput: Number(formData.get("costInput")) } : {}),
       sku: String(formData.get("sku") || "").trim() || undefined,
       expiryDate: String(formData.get("expiryDate") || ""),
       unit: String(formData.get("unit") || "").trim() || "Unit",
       stock: Number(formData.get("stock") || 1),
-      images: images,
-      imageUrl: images[0] || "",
-      hsnCode: formData.get("hsnCode") as string,
-      gstPercentage: numGst,
+      images: photos,
+      imageUrl: photos[0] || "",
+      hsnCode: String(formData.get("hsnCode") || "").trim(),
       batchNumber: formData.get("batchNumber") as string,
       description: formData.get("description") as string,
     };
@@ -573,11 +603,11 @@ function ProductForm({
         await shopApi.updateProduct(initialData._id, payload, initialData.stock);
         toast.success("Product updated successfully!");
       } else {
-        await shopApi.createProduct(payload);
+        await shopApi.createProduct({ ...payload, sellingPrice: quote.gross });
         toast.success("Product created successfully!");
       }
-      onSuccess();
-      onClose();
+      onSuccess(addNext);
+      if (!addNext) onClose();
     } catch (err: unknown) {
       toast.error(
         (err as Error).message ||
@@ -597,12 +627,20 @@ function ProductForm({
         <Label className="mb-1.5 font-semibold text-xs">Product Name *</Label>
         <Input
           name="name"
-          defaultValue={initialData?.name}
+          value={productName}
+          onChange={(e) => setProductName(e.target.value)}
+          maxLength={160}
           placeholder="e.g. Zhermack Tropicalgin Alginate 450g"
           required
         />
       </div>
 
+      <ProductLookup
+        name={productName}
+        initialHsn={initialData?.hsnCode}
+        hasImages={images.length > 0}
+        unchanged={!!initialData && productName === initialData.name}
+      />
       <div>
         <Label className="mb-1.5 font-semibold text-xs">Category *</Label>
         <Select value={category} onValueChange={(val) => setCategory(val)}>
@@ -682,49 +720,15 @@ function ProductForm({
       </div>
 
       <label className="text-sm">
-        Price before GST (₹) *
-        <Input
-          type="number"
-          min="0.01"
-          step="0.01"
-          required
-          value={base}
-          onChange={(e) => setBase(e.target.value)}
-          placeholder="0.00"
-        />
+        Unit *
+        <Input name="unit" defaultValue={initialData?.unit || "PCS"} maxLength={12} required />
       </label>
-      <label className="text-sm">
-        GST (%) *
-        <Input
-          type="number"
-          min="0"
-          max="100"
-          step="0.01"
-          required
-          value={rate}
-          onChange={(e) => setRate(e.target.value)}
-          placeholder="Enter rate"
-        />
-      </label>
-      <output className="col-span-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-muted p-4">
-        <span className="text-sm">
-          Doctor price including GST
-          <br />
-          <small>GST per unit ₹{(computedPrice - Number(base)).toFixed(2)}</small>
-        </span>
-        <strong className="text-xl">
-          {rate !== "" && base ? "₹" + computedPrice.toFixed(2) : "—"}
-        </strong>
-      </output>
+      <ProductPricing product={initialData} />
       <label className="text-sm">
         SKU
         <Input name="sku" defaultValue={initialData?.sku} placeholder="Auto-generated" />
       </label>
       <label className="text-sm">
-        Unit *
-        <Input name="unit" defaultValue={initialData?.unit || "PCS"} maxLength={12} required />
-      </label>
-      <label className="text-sm col-span-2">
         Batch expiry
         <Input name="expiryDate" type="date" defaultValue={initialData?.expiryDate} />
       </label>
@@ -732,7 +736,7 @@ function ProductForm({
       <div className="col-span-2 space-y-2.5 border border-border/80 rounded-2xl p-3.5 bg-muted/20">
         <div className="flex items-center justify-between">
           <Label className="font-semibold text-xs flex items-center gap-1.5">
-            <ImageIcon className="h-4 w-4 text-primary" /> Product Images
+            <ImageIcon className="h-4 w-4 text-primary" /> Your own photos
           </Label>
           <span className="text-[11px] text-muted-foreground">
             {images.length} {images.length === 1 ? "image" : "images"} attached
@@ -755,7 +759,7 @@ function ProductForm({
             variant="outline"
             disabled={uploadingImage}
             onClick={() => fileInputRef.current?.click()}
-            className="flex-1 border-dashed border-2 hover:border-primary hover:bg-primary/5 py-4 h-auto text-xs flex items-center justify-center gap-2"
+            className="min-w-0 whitespace-normal flex-1 border-dashed border-2 hover:border-primary hover:bg-primary/5 py-4 h-auto text-xs flex items-center justify-center gap-2"
           >
             {uploadingImage ? (
               <>
@@ -765,7 +769,7 @@ function ProductForm({
             ) : (
               <>
                 <UploadCloud className="h-4 w-4 text-primary" />
-                <span>Upload Photos from Device (JPG, PNG, WebP)</span>
+                <span>Upload photos</span>
               </>
             )}
           </Button>
@@ -827,16 +831,7 @@ function ProductForm({
         )}
       </div>
 
-      <div>
-        <Label className="mb-1.5 font-semibold text-xs">HSN Code *</Label>
-        <Input
-          name="hsnCode"
-          required
-          defaultValue={initialData?.hsnCode}
-          placeholder="e.g. 90184900"
-        />
-      </div>
-      <div>
+      <div className="col-span-2">
         <Label className="mb-1.5 font-semibold text-xs">Batch Number (optional)</Label>
         <Input
           name="batchNumber"
@@ -846,17 +841,16 @@ function ProductForm({
       </div>
 
       <div className="col-span-2">
-        <Label className="mb-1.5 font-semibold text-xs">Description *</Label>
+        <Label className="mb-1.5 font-semibold text-xs">Description (optional)</Label>
         <Textarea
           name="description"
           defaultValue={initialData?.description}
-          rows={3}
-          placeholder="Provide details, pack size, usage instructions..."
-          required
+          rows={2}
+          placeholder="Pack size, shade or other details"
         />
       </div>
 
-      <div className="col-span-2 flex justify-end gap-2 mt-2">
+      <div className="col-span-2 flex flex-wrap justify-end gap-2 mt-2">
         <Button
           type="button"
           variant="outline"
@@ -872,6 +866,11 @@ function ProductForm({
         >
           {loading ? "Saving..." : initialData ? "Update Product" : "Save Product"}
         </Button>
+        {!initialData && (
+          <Button type="submit" value="next" variant="outline" disabled={loading || uploadingImage}>
+            Save &amp; add another
+          </Button>
+        )}
       </div>
     </form>
   );
@@ -881,6 +880,7 @@ export function ProductsSection({ search: external }: { search?: string }) {
   const [local, setLocal] = useState("");
   const search = external ?? local;
   const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(0);
   const [editingProduct, setEditingProduct] = useState<ShopProduct | null>(null);
   const { data: products, loading, error, retry } = useApiData<ShopProduct[]>(shopApi.getProducts);
 
@@ -932,9 +932,13 @@ export function ProductsSection({ search: external }: { search?: string }) {
               <DialogTitle>{editingProduct ? "Edit Product" : "Add product"}</DialogTitle>
             </DialogHeader>
             <ProductForm
+              key={draft}
               initialData={editingProduct}
               onClose={handleClose}
-              onSuccess={() => retry()}
+              onSuccess={(addNext) => {
+                if (addNext) setDraft((n) => n + 1);
+                retry();
+              }}
             />
           </DialogContent>
         </Dialog>

@@ -4,6 +4,31 @@ export function priceIncludingGst(base: number, rate: number) {
   return Math.round((Math.round(base * 100) * (10000 + Math.round(rate * 100))) / 10000) / 100;
 }
 
+// For an inclusive quote, keep the amount entered. Checkout extracts GST on
+// the quantity total, avoiding a second rounding of the taxable unit amount.
+export function quotePrice(value: string, gst: string, inclusive: boolean) {
+  const amount = Number(value);
+  const rate = Number(gst);
+  if (
+    !/^\d{1,9}(?:\.\d{1,2})?$/.test(value) ||
+    amount <= 0 ||
+    !/^\d{1,3}(?:\.\d{1,2})?$/.test(gst) ||
+    rate > 100
+  )
+    return null;
+  const gross = inclusive ? amount : priceIncludingGst(amount, rate);
+  const net = inclusive
+    ? Math.round((Math.round(amount * 100) * 10000) / (10000 + Math.round(rate * 100))) / 100
+    : amount;
+  if (!net) return null;
+  return {
+    gross,
+    net,
+    tax: Math.round((gross - net) * 100) / 100,
+    priceBeforeGst: inclusive ? null : net,
+  };
+}
+
 export const columns =
   "sku,name,category,brand,price_before_gst,gst_percentage,stock,unit,hsn_code,batch_number,expiry_date,description,image_url";
 

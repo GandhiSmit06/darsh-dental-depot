@@ -399,9 +399,9 @@ export interface CreateProductPayload {
   SKU?: string;
   sku?: string;
   stock: number;
-  purchasePrice: number;
+  costInput?: number;
   sellingPrice: number;
-  priceBeforeGst?: number;
+  priceBeforeGst?: number | null;
   unit?: string;
   mrp?: number;
   price?: number;
@@ -448,12 +448,16 @@ async function readPages(
   }
   return rows;
 }
+// The public schema can lag behind a frontend deployment. Track only
+// whether the write-only cost input exists, never a seller's private cost.
+let privateCostsAvailable: boolean | undefined;
 async function catalog(staff = false) {
   const data = await readPages((from, to) => {
     let query = supabase.from("products").select("*", { count: "exact" });
     if (!staff) query = query.neq("status", "inactive");
     return query.order("created_at", { ascending: false }).order("id").range(from, to);
   });
+  if (staff && data.length) privateCostsAvailable = Object.hasOwn(data[0], "cost_input");
   return data.map((p) => mapProduct(p, staff));
 }
 function orderSummary(o: any) {
@@ -521,7 +525,6 @@ function mapProduct(p: any, staff = false): ProductResponse {
     priceBeforeGst: p.price_before_gst ?? undefined,
     unit: p.unit,
     mrp: p.mrp,
-    purchasePrice: Number(p.purchase_price || 0),
     discountPrice: p.discount_price ? Number(p.discount_price) : undefined,
     stock: !staff && (expired || p.status !== "active") ? 0 : Number(p.stock || 0),
     rating: Number(p.rating || 0),
@@ -1287,6 +1290,14 @@ export const doctorApi = {
 // ─── Shop & Admin API ───────────────────────────────────────────────────────
 
 export const shopApi = {
+  // A missing private table must never route purchase costs into the public catalog.
+  getProductCost: async (id?: string) => {
+    if (privateCostsAvailable === false) return null;
+    const query = supabase.from("product_costs").select("cost");
+    const { data, error } = await (id ? query.eq("product_id", id) : query.limit(0)).maybeSingle();
+    if (error) return null;
+    return { cost: Number(data?.cost || 0) };
+  },
   getProducts: async () => {
     return { success: true as const, message: "OK", data: await catalog(true) };
   },
@@ -1301,7 +1312,7 @@ export const shopApi = {
           description: data.description || "",
           brand: data.brand || "Darsh Dental Depot",
           manufacturer: data.manufacturer || "",
-          purchase_price: data.purchasePrice || 0,
+          ...(data.costInput !== undefined ? { cost_input: data.costInput } : {}),
           selling_price: data.sellingPrice || data.price || 0,
           stock: data.stock || 0,
           images: data.images || (data.imageUrl ? [data.imageUrl] : []),
@@ -1340,7 +1351,8 @@ export const shopApi = {
     if (data.description !== undefined) updateObj.description = data.description;
     if (data.brand !== undefined) updateObj.brand = data.brand;
     if (data.manufacturer !== undefined) updateObj.manufacturer = data.manufacturer;
-    if (data.purchasePrice !== undefined) updateObj.purchase_price = data.purchasePrice;
+    if (data.costInput !== undefined) updateObj.cost_input = data.costInput;
+    if (data.priceBeforeGst !== undefined) updateObj.discount_price = null;
     if (data.sellingPrice !== undefined) updateObj.selling_price = data.sellingPrice;
     if (data.stock !== undefined) {
       updateObj.stock = data.stock;

@@ -44,8 +44,9 @@ export default function ProductDetail() {
   });
 
   const { data: relatedResponse } = useQuery({
-    queryKey: ["products-related"],
-    queryFn: () => productsApi.getProducts(),
+    queryKey: ["products-related", id, productResponse?.data.category],
+    enabled: !!productResponse?.data.category,
+    queryFn: () => productsApi.related(id, productResponse!.data.category),
   });
 
   if (productLoading) {
@@ -77,10 +78,7 @@ export default function ProductDetail() {
 
   const defaultImage = "/site/assets/img/brand/logo-mark-512.png";
   const gallery = product.images?.length ? product.images : [defaultImage];
-  const related = (relatedResponse?.data || [])
-    .filter((p: any) => p.category === product.category && p._id !== product._id)
-    .slice(0, 4);
-
+  const related = relatedResponse || [];
   const originalPrice = product.sellingPrice ?? product.price ?? 0;
   const price =
     product.discountPrice && product.discountPrice > 0 && product.discountPrice < originalPrice

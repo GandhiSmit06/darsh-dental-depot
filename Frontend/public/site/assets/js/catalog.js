@@ -67,7 +67,16 @@
     stockOnly.checked = state.stockOnly;
   }
 
-  function apply() {
+  const more = document.createElement('button');
+  more.type = 'button';
+  more.className = 'btn btn-outline catalog-more';
+  grid.after(more);
+  const pageSize = 24;
+  let limit = pageSize;
+  more.addEventListener('click', () => apply(limit + pageSize));
+
+  function apply(visible = pageSize) {
+    limit = visible;
     let list = [...DDD.products];
 
     if (state.cats.size) list = list.filter(p => state.cats.has(p.cat));
@@ -76,7 +85,7 @@
     if (state.stockOnly) list = list.filter(p => p.stock !== 'out');
     if (state.q) {
       const q = state.q;
-      list = list.filter(p => (p.name + ' ' + p.brand + ' ' + DDD.catName(p.cat)).toLowerCase().includes(q));
+      list = list.filter(p => (p.name + ' ' + p.sku + ' ' + p.brand + ' ' + DDD.catName(p.cat)).toLowerCase().includes(q));
     }
 
     switch (state.sort) {
@@ -93,15 +102,17 @@
       if (i > 0) { const [p] = list.splice(i, 1); list.unshift(p); }
     }
 
-    resultCount.innerHTML = `Showing <b>${list.length}</b> of ${DDD.products.length} depot products`;
+    more.hidden = limit >= list.length;
+    more.textContent = `Show ${Math.min(pageSize, list.length - limit)} more products`;
+    resultCount.innerHTML = `Showing <b>${Math.min(limit, list.length)}</b> of ${list.length} products`;
     if (!list.length) {
       grid.innerHTML = '';
       emptyState.style.display = '';
     } else {
       emptyState.style.display = 'none';
-      grid.innerHTML = list.map(p => productCard(p)).join('');
+      grid.innerHTML = list.slice(0, limit).map(p => productCard(p)).join('');
       grid.querySelectorAll('.reveal').forEach(el => el.classList.add('in'));
-      if (hl) {
+      if (hl && limit === pageSize) {
         const el = grid.querySelector(`[data-add="${CSS.escape(hl)}"]`);
         if (el) setTimeout(() => el.closest('.p-card').scrollIntoView({ behavior: 'smooth', block: 'center' }), 300);
       }

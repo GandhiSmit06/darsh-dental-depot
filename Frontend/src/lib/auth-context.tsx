@@ -3,6 +3,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from "react";
 import {
   authApi,
+  selectPortalAccount,
   setTokens,
   clearTokens,
   type AuthUser,
@@ -50,7 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const me = await authApi.getMe();
           if (revision !== current) return;
           setUser(me.data);
-          localStorage.setItem("ddd_current_user_id", me.data._id || me.data.id || me.data.email);
+          selectPortalAccount(me.data);
         } catch {
           if (revision !== current) return;
           if (!session?.user) clearTokens();
@@ -72,10 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const res = await authApi.login(data);
     setUser(res.data.user);
     if (typeof window !== "undefined") {
-      localStorage.setItem(
-        "ddd_current_user_id",
-        res.data.user._id || res.data.user.id || res.data.user.email,
-      );
+      selectPortalAccount(res.data.user);
     }
     return res.data.user;
   }, []);
@@ -96,7 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setTokens(accessToken, refreshToken || "");
       setUser(authUser);
       if (typeof window !== "undefined") {
-        localStorage.setItem("ddd_current_user_id", authUser._id || authUser.id || authUser.email);
+        selectPortalAccount(authUser);
       }
     },
     [],

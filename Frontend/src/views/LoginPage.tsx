@@ -27,7 +27,7 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 
 const passwordLoginSchema = z.object({
-  identifier: z.string().min(1, "Please enter your Email or 10-digit Mobile number"),
+  identifier: z.string().trim().email("Enter your registered email"),
   password: z.string().min(1, "Password is required"),
 });
 
@@ -52,9 +52,6 @@ export default function LoginPage() {
 
   // Mode: "otp" (default like Dentalkart) | "password"
   const [mode, setMode] = useState<"otp" | "password">("password");
-
-  // Input Type for OTP: "mobile" | "email"
-  const [inputType, setInputType] = useState<"mobile" | "email">("mobile");
 
   // Password Login state
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -83,7 +80,11 @@ export default function LoginPage() {
   const redirectTarget = searchParams.get("redirect");
 
   const getDestination = (role: string) => {
-    if (redirectTarget && redirectTarget.startsWith("/")) {
+    if (
+      redirectTarget &&
+      /^\/(?![\\/])/.test(redirectTarget) &&
+      (!redirectTarget.startsWith("/doctor") || role === "doctor")
+    ) {
       return redirectTarget;
     }
     return getDashboardRoute(role);
@@ -108,9 +109,7 @@ export default function LoginPage() {
   const onPasswordSubmit = async (data: PasswordLoginFormData) => {
     setIsSubmitting(true);
     try {
-      const payload = data.identifier.includes("@")
-        ? { email: data.identifier.trim().toLowerCase(), password: data.password }
-        : { phone: data.identifier.trim(), password: data.password };
+      const payload = { email: data.identifier.trim().toLowerCase(), password: data.password };
 
       const user = await login(payload as any);
       toast.success(`Welcome back, ${user.fullName}!`);
@@ -119,7 +118,7 @@ export default function LoginPage() {
       if (err instanceof ApiError) {
         toast.error(err.message);
       } else {
-        toast.error("Invalid email/mobile or password.");
+        toast.error("Invalid email or password.");
       }
     } finally {
       setIsSubmitting(false);
@@ -131,11 +130,7 @@ export default function LoginPage() {
     if (e) e.preventDefault();
     const cleanId = otpIdentifier.trim();
     if (!cleanId) {
-      toast.error(
-        inputType === "mobile"
-          ? "Please enter your 10-digit mobile number"
-          : "Please enter your registered email address",
-      );
+      toast.error("Please enter your registered email address");
       return;
     }
 
@@ -240,19 +235,6 @@ export default function LoginPage() {
             Use password
           </button>
         </div>
-
-        {mode === "otp" && otpStep === "enter_id" && (
-          <button
-            type="button"
-            onClick={() => {
-              setInputType(inputType === "mobile" ? "email" : "mobile");
-              setOtpIdentifier("");
-            }}
-            className="text-[#0284c7] dark:text-[#3FD1B3] hover:underline"
-          >
-            {inputType === "mobile" ? "Login with Email" : "Use Mobile Number"}
-          </button>
-        )}
       </div>
 
       <AnimatePresence mode="wait">
@@ -272,52 +254,31 @@ export default function LoginPage() {
                     htmlFor="otp-identifier"
                     className="text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 block"
                   >
-                    {inputType === "mobile" ? "Mobile Number" : "Email Address"}
+                    {"Email Address"}
                   </Label>
 
-                  {inputType === "mobile" ? (
-                    <div className="flex rounded-xl border border-slate-200 dark:border-white/10 overflow-hidden focus-within:border-[#12A488] focus-within:ring-2 focus-within:ring-[#12A488]/20 transition-all">
-                      <span className="bg-slate-50 dark:bg-white/5 px-3 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-300 border-r border-slate-200 dark:border-white/10 flex items-center gap-1.5">
-                        <Phone className="h-3.5 w-3.5 text-slate-400" />
-                        +91
-                      </span>
-                      <Input
-                        id="otp-identifier"
-                        type="tel"
-                        maxLength={10}
-                        placeholder="98765 43210"
-                        value={otpIdentifier}
-                        onChange={(e) => setOtpIdentifier(e.target.value.replace(/\D/g, ""))}
-                        className="border-0 shadow-none focus-visible:ring-0 rounded-none h-11 text-sm font-medium"
-                        autoFocus
-                      />
-                    </div>
-                  ) : (
-                    <div className="relative">
-                      <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                      <Input
-                        id="otp-identifier"
-                        type="email"
-                        placeholder="doctor@clinic.com"
-                        value={otpIdentifier}
-                        onChange={(e) => setOtpIdentifier(e.target.value)}
-                        className="pl-10 rounded-xl h-11 text-sm border-slate-200 dark:border-white/10 focus:border-[#12A488]"
-                        autoFocus
-                      />
-                    </div>
-                  )}
+                  <div className="relative">
+                    <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                    <Input
+                      id="otp-identifier"
+                      type="email"
+                      placeholder="doctor@clinic.com"
+                      value={otpIdentifier}
+                      onChange={(e) => setOtpIdentifier(e.target.value)}
+                      className="pl-10 rounded-xl h-11 text-sm border-slate-200 dark:border-white/10 focus:border-[#12A488]"
+                      autoFocus
+                    />
+                  </div>
 
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">
-                    {inputType === "mobile"
-                      ? "We'll send a 6-digit verification code to the registered email linked to this phone."
-                      : "We'll send a 6-digit one-time code to your registered email."}
+                    {"We'll send a 6-digit one-time code to your registered email."}
                   </p>
                   <div id="recaptcha-container"></div>
                 </div>
 
                 <Button
                   type="submit"
-                  className="w-full rounded-xl h-11 text-sm font-bold bg-[#0284c7] hover:bg-[#0369a1] dark:bg-[#12A488] dark:hover:bg-[#3FD1B3] text-white dark:text-[#04110E] shadow-md transition-all flex items-center justify-center gap-2"
+                  className="w-full rounded-xl h-11 text-sm font-bold bg-primary hover:bg-primary/90 dark:bg-primary dark:hover:bg-primary/90 text-white dark:text-primary-foreground shadow-md transition-all flex items-center justify-center gap-2"
                   disabled={otpSending || !otpIdentifier.trim()}
                 >
                   {otpSending ? "Sending OTP..." : "Send OTP"}
@@ -331,7 +292,7 @@ export default function LoginPage() {
                   <p className="text-xs text-slate-500 dark:text-slate-400">
                     Enter the 6-digit code sent to your registered email:
                   </p>
-                  <span className="text-xs font-bold text-slate-800 dark:text-[#3FD1B3] bg-slate-100 dark:bg-white/10 px-3 py-1 rounded-full border border-slate-200 dark:border-white/10 inline-block font-mono">
+                  <span className="text-xs font-bold text-slate-800 dark:text-primary bg-slate-100 dark:bg-white/10 px-3 py-1 rounded-full border border-slate-200 dark:border-white/10 inline-block font-mono">
                     {targetDisplay || otpIdentifier}
                   </span>
                 </div>
@@ -358,7 +319,7 @@ export default function LoginPage() {
 
                 <Button
                   type="submit"
-                  className="w-full rounded-xl h-11 text-sm font-bold bg-[#0284c7] hover:bg-[#0369a1] dark:bg-[#12A488] dark:hover:bg-[#3FD1B3] text-white dark:text-[#04110E] shadow-md transition-all flex items-center justify-center gap-2"
+                  className="w-full rounded-xl h-11 text-sm font-bold bg-primary hover:bg-primary/90 dark:bg-primary dark:hover:bg-primary/90 text-white dark:text-primary-foreground shadow-md transition-all flex items-center justify-center gap-2"
                   disabled={otpVerifying || otpCode.length < 6}
                 >
                   {otpVerifying ? "Verifying..." : "Verify OTP & Continue"}
@@ -371,7 +332,7 @@ export default function LoginPage() {
                     onClick={() => setOtpStep("enter_id")}
                     className="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white underline"
                   >
-                    Change {inputType === "mobile" ? "Number" : "Email"}
+                    Change {"Email"}
                   </button>
 
                   {countdown > 0 ? (
@@ -384,7 +345,7 @@ export default function LoginPage() {
                       type="button"
                       onClick={() => handleSendOtp()}
                       disabled={otpSending}
-                      className="font-bold text-[#0284c7] dark:text-[#3FD1B3] hover:underline inline-flex items-center gap-1"
+                      className="font-bold text-[#0284c7] dark:text-primary hover:underline inline-flex items-center gap-1"
                     >
                       <RotateCcw className="h-3 w-3" />
                       Resend OTP
@@ -410,13 +371,13 @@ export default function LoginPage() {
                 htmlFor="login-identifier"
                 className="text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 block"
               >
-                Email or 10-Digit Mobile
+                Email address
               </Label>
               <div className="relative">
                 <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                 <Input
                   id="login-identifier"
-                  placeholder="doctor@clinic.com or 9876543210"
+                  placeholder="doctor@clinic.com"
                   className="pl-10 rounded-xl h-11 text-sm border-slate-200 dark:border-white/10 focus:border-[#12A488]"
                   {...registerPassword("identifier")}
                 />
@@ -436,7 +397,7 @@ export default function LoginPage() {
                 </Label>
                 <Link
                   href="/forgot-password"
-                  className="text-[11px] text-[#0284c7] dark:text-[#3FD1B3] font-semibold hover:underline"
+                  className="text-[11px] text-[#0284c7] dark:text-primary font-semibold hover:underline"
                 >
                   Forgot password?
                 </Link>
@@ -458,7 +419,7 @@ export default function LoginPage() {
 
             <Button
               type="submit"
-              className="w-full rounded-xl h-11 text-sm font-bold bg-[#0284c7] hover:bg-[#0369a1] dark:bg-[#12A488] dark:hover:bg-[#3FD1B3] text-white dark:text-[#04110E] shadow-md transition-all flex items-center justify-center gap-2"
+              className="w-full rounded-xl h-11 text-sm font-bold bg-primary hover:bg-primary/90 dark:bg-primary dark:hover:bg-primary/90 text-white dark:text-primary-foreground shadow-md transition-all flex items-center justify-center gap-2"
               disabled={isSubmitting}
             >
               {isSubmitting ? "Signing In..." : "Sign in to portal"}
@@ -474,7 +435,7 @@ export default function LoginPage() {
           <div className="w-full border-t border-slate-200 dark:border-white/10" />
         </div>
         <div className="relative flex justify-center text-[11px] uppercase tracking-wider">
-          <span className="bg-white dark:bg-[#0B1210] px-3 text-slate-400 font-semibold">Or</span>
+          <span className="bg-white dark:bg-muted px-3 text-slate-400 font-semibold">Or</span>
         </div>
       </div>
 
@@ -513,7 +474,7 @@ export default function LoginPage() {
             href="https://wa.me/919727076119?text=Hello%20Darsh%20Dental%20Depot,%20I%20need%20help%20with%20clinic%20login"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-emerald-600 dark:text-emerald-400 font-bold hover:underline inline-flex items-center gap-1"
+            className="text-emerald-800 dark:text-emerald-400 font-bold hover:underline inline-flex items-center gap-1"
           >
             <MessageCircle className="h-3.5 w-3.5" />
             Connect on WhatsApp
@@ -524,7 +485,7 @@ export default function LoginPage() {
           New doctor or clinic in Vadodara?{" "}
           <Link
             href="/register"
-            className="text-[#0284c7] dark:text-[#3FD1B3] font-bold hover:underline"
+            className="text-[#0284c7] dark:text-primary font-bold hover:underline"
           >
             Register your clinic
           </Link>

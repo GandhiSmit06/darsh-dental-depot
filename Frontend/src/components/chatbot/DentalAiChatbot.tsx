@@ -74,6 +74,7 @@ export function DentalAiChatbot() {
 
   // Fetch contextual user data on mount / role change
   useEffect(() => {
+    if (!isOpen) return;
     // 1. Fetch active products for catalog search
     productsApi
       .getProducts()
@@ -107,7 +108,7 @@ export function DentalAiChatbot() {
         })
         .catch(() => {});
     }
-  }, [role, user]);
+  }, [role, user, isOpen]);
 
   // Auto scroll to bottom
   useEffect(() => {
@@ -191,53 +192,7 @@ export function DentalAiChatbot() {
       return;
     }
 
-    const items = (orderToUse.products || orderToUse.items || []).map((it: any) => ({
-      name: it.name || "Dental Product",
-      brand: it.brand || "Darsh Dental Depot",
-      hsn: it.hsn || "90184900",
-      gstRate: it.gstRate || 5,
-      mrp: Number(it.price || orderToUse.total || 0),
-      quantity: Number(it.quantity || 1),
-      sellingPrice: Number(it.price || orderToUse.total || 0),
-      unit: "PCS",
-    }));
-
-    const invoiceData: InvoiceOrderData = {
-      orderNumber: orderToUse.orderId || "ORD-2674",
-      invoiceNumber: `700/25-26`,
-      invoiceDate: new Date().toISOString(),
-      totalAmount: Number(orderToUse.total || 500),
-      paymentMethod: orderToUse.paymentMethod || "cod",
-      paymentStatus: orderToUse.paymentStatus || "paid",
-      customer: {
-        fullName: user?.fullName || "Doctor",
-        clinicName: user?.clinicName || "Dental Clinic",
-        phone: user?.phone,
-        email: user?.email,
-        address: {
-          street: "Vadodara Clinic Lane",
-          city: "Vadodara",
-          state: "Gujarat",
-          pincode: "390001",
-        },
-      },
-      items:
-        items.length > 0
-          ? items
-          : [
-              {
-                name: "Dental Clinic Supplies",
-                brand: "Darsh Dental Depot",
-                hsn: "90184900",
-                gstRate: 5,
-                quantity: 1,
-                sellingPrice: Number(orderToUse.total || 500),
-                unit: "PCS",
-              },
-            ],
-    };
-
-    setSelectedInvoiceOrder(invoiceData);
+    setSelectedInvoiceOrder(orderToUse);
   };
 
   const handleResetChat = () => {

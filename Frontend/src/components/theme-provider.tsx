@@ -44,6 +44,15 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     } catch {}
   }, [theme]);
 
+  useEffect(() => {
+    const sync = () => setTheme(getInitialTheme());
+    window.addEventListener("storage", sync);
+    window.addEventListener("pageshow", sync);
+    return () => {
+      window.removeEventListener("storage", sync);
+      window.removeEventListener("pageshow", sync);
+    };
+  }, []);
   return (
     <ThemeContext.Provider
       value={{

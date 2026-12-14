@@ -45,8 +45,8 @@ export function StatCard({
             <div
               className={`inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-full ${
                 up
-                  ? "bg-emerald-500/10 dark:bg-[#12A488]/15 text-emerald-600 dark:text-[#3FD1B3] border border-emerald-500/20 dark:border-[#12A488]/30"
-                  : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20"
+                  ? "bg-emerald-500/10 dark:bg-primary/15 text-emerald-800 dark:text-primary border border-emerald-500/20 dark:border-[#12A488]/30"
+                  : "bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20"
               }`}
             >
               {up ? (
@@ -56,7 +56,7 @@ export function StatCard({
               )}
               {Math.abs(change)}%
             </div>
-            <span className="text-muted-foreground dark:text-[#9DB0A9] text-[11px]">
+            <span className="text-muted-foreground dark:text-muted-foreground text-[11px]">
               vs previous cycle
             </span>
           </div>
@@ -78,15 +78,15 @@ export function StatusBadge({ status }: { status: string }) {
     )
   ) {
     badgeClass =
-      "bg-emerald-500/10 dark:bg-[#12A488]/15 text-emerald-600 dark:text-[#3FD1B3] border-emerald-500/30 dark:border-[#12A488]/30";
+      "bg-emerald-500/10 dark:bg-primary/15 text-emerald-800 dark:text-primary border-emerald-500/30 dark:border-[#12A488]/30";
     dotClass = "bg-emerald-500 dark:bg-[#3FD1B3] animate-pulse";
   } else if (["shipped", "in_transit", "processing"].includes(normalized)) {
     badgeClass =
-      "bg-sky-500/10 dark:bg-[#12A488]/10 text-sky-600 dark:text-[#3FD1B3] border-sky-500/30 dark:border-[#12A488]/30";
-    dotClass = "bg-sky-500 dark:bg-[#12A488]";
+      "bg-sky-500/10 dark:bg-primary/10 text-sky-600 dark:text-primary border-sky-500/30 dark:border-[#12A488]/30";
+    dotClass = "bg-sky-500 dark:bg-primary";
   } else if (["low stock", "low_stock", "pending", "review", "draft"].includes(normalized)) {
     badgeClass =
-      "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 dark:border-amber-500/30";
+      "bg-amber-500/10 text-amber-800 dark:text-amber-400 border-amber-500/30 dark:border-amber-500/30";
     dotClass = "bg-amber-500";
   } else if (
     ["out of stock", "out_of_stock", "cancelled", "suspended", "failed", "rejected"].includes(
@@ -94,7 +94,7 @@ export function StatusBadge({ status }: { status: string }) {
     )
   ) {
     badgeClass =
-      "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30 dark:border-rose-500/30";
+      "bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/30 dark:border-rose-500/30";
     dotClass = "bg-rose-500";
   }
 
@@ -120,14 +120,14 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <Card className="p-12 text-center glass-card border border-dashed border-border/80 dark:border-white/10 dark:bg-gradient-to-br dark:from-[#10201C] dark:to-[#0A100F] rounded-2xl">
+    <Card className="p-12 text-center glass-card border border-dashed border-border/80 dark:border-white/10 dark:bg-card rounded-2xl">
       {Icon && (
-        <div className="mx-auto h-12 w-12 rounded-2xl bg-primary/10 dark:bg-[#12A488]/15 text-primary dark:text-[#3FD1B3] grid place-items-center mb-4">
+        <div className="mx-auto h-12 w-12 rounded-2xl bg-primary/10 dark:bg-primary/15 text-primary dark:text-primary grid place-items-center mb-4">
           <Icon className="h-6 w-6" />
         </div>
       )}
       <div className="text-base font-bold font-heading text-foreground">{title}</div>
-      <p className="text-sm text-muted-foreground dark:text-[#9DB0A9] mt-1.5 max-w-sm mx-auto">
+      <p className="text-sm text-muted-foreground dark:text-muted-foreground mt-1.5 max-w-sm mx-auto">
         {description}
       </p>
       {action && <div className="mt-5">{action}</div>}

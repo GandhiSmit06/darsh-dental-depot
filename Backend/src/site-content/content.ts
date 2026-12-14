@@ -13,9 +13,13 @@ export const SITE_CONTENT_TAG = "site-content";
 const REVALIDATE_SECONDS = 300;
 const DEFAULT_LOW_STOCK = Number(process.env.LOW_STOCK_THRESHOLD) || 3;
 
-async function supabaseRest<T>(query: string): Promise<T | null> {
+async function supabaseRest<T>(
+  query: string,
+  onCount?: (count: number) => void,
+): Promise<T | null> {
   const resource = query.split("?", 1)[0];
   const headers = new Headers({ apikey: supabaseAnonKey });
+  if (onCount) headers.set("Prefer", "count=exact");
   // Legacy anon keys are JWTs. Publishable keys belong only in the apikey header.
   if (!supabaseAnonKey.startsWith("sb_publishable_")) {
     headers.set("Authorization", `Bearer ${supabaseAnonKey}`);
@@ -26,13 +30,18 @@ async function supabaseRest<T>(query: string): Promise<T | null> {
     } = {
       headers,
       // Next.js data cache: refreshed every 5 minutes or when the dashboard saves.
-      next: { revalidate: REVALIDATE_SECONDS, tags: [SITE_CONTENT_TAG] },
+      next: {
+        revalidate: resource === "products" ? 15 : REVALIDATE_SECONDS,
+        tags: [SITE_CONTENT_TAG],
+      },
     };
     const res = await fetch(`${supabaseUrl}/rest/v1/${query}`, init);
     if (!res.ok) {
       console.warn(`Supabase ${resource} request failed (${res.status})`);
       return null;
     }
+    const count = res.headers.get("content-range")?.split("/")[1];
+    if (count && count !== "*") onCount?.(Number(count));
     return (await res.json()) as T;
   } catch {
     console.warn(`Could not read Supabase ${resource}`);
@@ -77,10 +86,12 @@ type ProductRow = {
   id: string;
   name: string;
   category: string;
+  sku: string | null;
   brand: string | null;
   manufacturer: string | null;
   images: string[] | null;
   stock: number;
+  expiry_date: string | null;
   selling_price: number;
   discount_price: number | null;
   status: string;
@@ -98,18 +109,35 @@ export const slugify = (s: string) =>
 
 /** Live products in the catalog's shape. Null indicates an upstream error. */
 export async function getCatalogProducts(): Promise<CatalogProduct[] | null> {
-  const rows = await supabaseRest<ProductRow[]>(
-    "products?select=id,name,category,brand,manufacturer,images,stock,selling_price,discount_price,status,low_stock_threshold,rating,review_count&status=neq.inactive&order=review_count.desc.nullslast",
-  );
-  if (rows === null) return null;
+  // PostgREST caps each response. Use a stable tie-breaker and advance by the
+  // actual row count so projects with smaller limits also return every product.
+  const rows: ProductRow[] = [];
+  const fields =
+    "id,name,sku,category,brand,manufacturer,images,stock,expiry_date,selling_price,discount_price,status,low_stock_threshold,rating,review_count";
+  let total: number | undefined;
+  do {
+    const page = await supabaseRest<ProductRow[]>(
+      `products?select=${fields}&status=neq.inactive&order=review_count.desc.nullslast,id.asc&limit=500&offset=${rows.length}`,
+      (count) => {
+        total = count;
+      },
+    );
+    if (!page) return null;
+    if (!page.length) break;
+    rows.push(...page);
+  } while (total === undefined || rows.length < total);
 
+  const today = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
   return rows.map((p, i) => {
     const mrp = Number(p.selling_price) || 0;
     const discountPrice = Number(p.discount_price);
-    const outOfStock = p.status === "out_of_stock" || p.stock <= 0;
+    const outOfStock =
+      p.status !== "active" || (p.expiry_date && p.expiry_date < today) || p.stock <= 0 || mrp <= 0;
     return {
       id: p.id,
       name: p.name,
+      sku: p.sku || "",
+      available: outOfStock ? 0 : Math.min(p.stock, 1000),
       brand: p.brand || p.manufacturer || "Darsh Dental Depot",
       cat: slugify(p.category),
       price: discountPrice > 0 && discountPrice < mrp ? discountPrice : mrp,

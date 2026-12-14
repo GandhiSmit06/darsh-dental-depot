@@ -4,7 +4,8 @@ export interface RazorpayCheckoutOptions {
   amount: number; // in Rupees (e.g. 1000)
   orderNumber: string;
   dbOrderId: string;
-  razorpayOrderId?: string;
+  razorpayOrderId: string;
+  keyId: string;
   customerName: string;
   customerEmail: string;
   customerPhone: string;
@@ -41,8 +42,19 @@ function loadRazorpayScript(): Promise<boolean> {
     const script = document.createElement("script");
     script.src = "https://checkout.razorpay.com/v1/checkout.js";
     script.async = true;
-    script.onload = () => resolve(true);
-    script.onerror = () => resolve(false);
+    const fail = () => {
+      script.remove();
+      resolve(false);
+    };
+    const timer = setTimeout(fail, 15000);
+    script.onload = () => {
+      clearTimeout(timer);
+      resolve(true);
+    };
+    script.onerror = () => {
+      clearTimeout(timer);
+      fail();
+    };
     document.body.appendChild(script);
   });
 }
@@ -55,8 +67,8 @@ export async function openRazorpayCheckout(options: RazorpayCheckoutOptions): Pr
     );
   }
 
-  const razorpayKey = (process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "rzp_test_SFzmfX5h9YP6WP").trim();
-
+  const razorpayKey = options.keyId;
+  if (!razorpayKey || !options.razorpayOrderId) throw Error("Payment order unavailable");
   // Sanitize contact phone: must be exact 10 digits for Indian numbers
   const rawDigits = (options.customerPhone || "").replace(/\D/g, "");
   const sanitizedContact = rawDigits.length >= 10 ? rawDigits.slice(-10) : "";
@@ -65,7 +77,7 @@ export async function openRazorpayCheckout(options: RazorpayCheckoutOptions): Pr
   const sanitizedEmail =
     options.customerEmail && options.customerEmail.includes("@")
       ? options.customerEmail.trim()
-      : "doctor@darshdental.com";
+      : undefined;
 
   const rzpOptions: Record<string, any> = {
     key: razorpayKey,
@@ -85,7 +97,7 @@ export async function openRazorpayCheckout(options: RazorpayCheckoutOptions): Pr
       platform: "Darsh Dental Depot Vadodara",
     },
     theme: {
-      color: "#0284c7",
+      color: "#23494a",
     },
     method: {
       upi: true,
@@ -97,10 +109,9 @@ export async function openRazorpayCheckout(options: RazorpayCheckoutOptions): Pr
     handler: async function (response: any) {
       if (options.onSuccess) {
         await options.onSuccess({
-          razorpayPaymentId:
-            response.razorpay_payment_id || `pay_${Math.random().toString(36).substring(2, 10)}`,
-          razorpayOrderId: response.razorpay_order_id || options.orderNumber,
-          razorpaySignature: response.razorpay_signature || "rzp_verified",
+          razorpayPaymentId: response.razorpay_payment_id,
+          razorpayOrderId: response.razorpay_order_id,
+          razorpaySignature: response.razorpay_signature,
         });
       }
     },

@@ -157,15 +157,17 @@ export default function RegisterPage() {
         confirmPassword: data.confirmPassword,
       };
 
-      await authApi.register(payload);
-
-      // Immediately log in with new credentials
-      const loginRes = await authApi.login({
-        email: payload.email,
-        password: payload.password,
-      });
-
-      setSession(loginRes.data.user, loginRes.data.accessToken, loginRes.data.refreshToken);
+      const registration = await authApi.register(payload);
+      if (registration.needsConfirmation) {
+        setPendingEmail(payload.email);
+        setPendingName(payload.fullName);
+        setPendingPhone(payload.phone);
+        setLastPayload(payload);
+        setStep(2);
+        setCountdown(60);
+        toast.success(registration.message);
+        return;
+      }
       toast.success(`Welcome to Darsh Dental Depot, Dr. ${payload.fullName}!`);
       nav.push("/doctor");
     } catch (err) {
@@ -222,7 +224,7 @@ export default function RegisterPage() {
       setCountdown(60);
       setOtpStatus("idle");
       setOtpValue("");
-      toast.success(res.message || "New OTP sent to your email and phone!");
+      toast.success(res.message || "New OTP sent to your email!");
     } catch (err: any) {
       toast.error(err.message || "Failed to resend OTP");
     } finally {
@@ -258,7 +260,7 @@ export default function RegisterPage() {
                     id="full-name"
                     {...register("fullName")}
                     placeholder="Dr. Rajesh Patel"
-                    className="rounded-xl bg-background/80 dark:bg-[#0B1210] border-border/60 dark:border-white/10 dark:text-[#F2F6F4] text-sm h-11 focus:border-primary dark:focus:border-[#12A488]"
+                    className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-[#12A488]"
                   />
                   {errors.fullName && (
                     <p className="text-xs text-destructive mt-1">{errors.fullName.message}</p>
@@ -276,7 +278,7 @@ export default function RegisterPage() {
                     id="clinic-name"
                     {...register("clinicName")}
                     placeholder="Smile Dental Clinic"
-                    className="rounded-xl bg-background/80 dark:bg-[#0B1210] border-border/60 dark:border-white/10 dark:text-[#F2F6F4] text-sm h-11 focus:border-primary dark:focus:border-[#12A488]"
+                    className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-[#12A488]"
                   />
                   {errors.clinicName && (
                     <p className="text-xs text-destructive mt-1">{errors.clinicName.message}</p>
@@ -298,7 +300,7 @@ export default function RegisterPage() {
                     type="email"
                     {...register("email")}
                     placeholder="dr.patel@gmail.com"
-                    className="rounded-xl bg-background/80 dark:bg-[#0B1210] border-border/60 dark:border-white/10 dark:text-[#F2F6F4] text-sm h-11 focus:border-primary dark:focus:border-[#12A488]"
+                    className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-[#12A488]"
                   />
                   {errors.email && (
                     <p className="text-xs text-destructive mt-1">{errors.email.message}</p>
@@ -318,7 +320,7 @@ export default function RegisterPage() {
                     {...register("phone")}
                     placeholder="9876543210"
                     maxLength={10}
-                    className="rounded-xl bg-background/80 dark:bg-[#0B1210] border-border/60 dark:border-white/10 dark:text-[#F2F6F4] text-sm h-11 focus:border-primary dark:focus:border-[#12A488]"
+                    className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-[#12A488]"
                   />
                   {errors.phone && (
                     <p className="text-xs text-destructive mt-1">{errors.phone.message}</p>
@@ -342,11 +344,11 @@ export default function RegisterPage() {
                       <Select value={field.value} onValueChange={field.onChange}>
                         <SelectTrigger
                           id="locality"
-                          className="w-full rounded-xl bg-background/80 dark:bg-[#0B1210] border-border/60 dark:border-white/10 dark:text-[#F2F6F4] text-sm h-11"
+                          className="w-full rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11"
                         >
                           <SelectValue placeholder="Select Vadodara Area" />
                         </SelectTrigger>
-                        <SelectContent className="glass-card dark:bg-[#070B0A] dark:border-white/10 max-h-56">
+                        <SelectContent className="glass-card dark:bg-background dark:border-white/10 max-h-56">
                           {VADODARA_AREAS.map((area) => (
                             <SelectItem key={area} value={area} className="text-xs">
                               {area}
@@ -373,7 +375,7 @@ export default function RegisterPage() {
                     {...register("pincode")}
                     placeholder="390001"
                     maxLength={6}
-                    className="rounded-xl bg-background/80 dark:bg-[#0B1210] border-border/60 dark:border-white/10 dark:text-[#F2F6F4] text-sm h-11 focus:border-primary dark:focus:border-[#12A488]"
+                    className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-[#12A488]"
                   />
                   {errors.pincode && (
                     <p className="text-xs text-destructive mt-1">{errors.pincode.message}</p>
@@ -393,7 +395,7 @@ export default function RegisterPage() {
                   id="license"
                   {...register("medicalRegistrationNumber")}
                   placeholder="e.g. GDC-A-12345 / DCI Registration"
-                  className="rounded-xl bg-background/80 dark:bg-[#0B1210] border-border/60 dark:border-white/10 dark:text-[#F2F6F4] text-sm h-11 focus:border-primary dark:focus:border-[#12A488]"
+                  className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-[#12A488]"
                 />
                 {errors.medicalRegistrationNumber && (
                   <p className="text-xs text-destructive mt-1">
@@ -415,7 +417,7 @@ export default function RegisterPage() {
                   rows={2}
                   {...register("address")}
                   placeholder="Shop/Flat No., Building Name, Opposite Landmark, Road Name"
-                  className="rounded-xl bg-background/80 dark:bg-[#0B1210] border-border/60 dark:border-white/10 dark:text-[#F2F6F4] text-sm focus:border-primary dark:focus:border-[#12A488]"
+                  className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm focus:border-primary dark:focus:border-[#12A488]"
                 />
                 {errors.address && (
                   <p className="text-xs text-destructive mt-1">{errors.address.message}</p>
@@ -436,7 +438,7 @@ export default function RegisterPage() {
                     type="password"
                     {...register("password")}
                     placeholder="••••••••"
-                    className="rounded-xl bg-background/80 dark:bg-[#0B1210] border-border/60 dark:border-white/10 dark:text-[#F2F6F4] text-sm h-11 focus:border-primary dark:focus:border-[#12A488]"
+                    className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-[#12A488]"
                   />
                   {errors.password && (
                     <p className="text-xs text-destructive mt-1">{errors.password.message}</p>
@@ -455,7 +457,7 @@ export default function RegisterPage() {
                     type="password"
                     {...register("confirmPassword")}
                     placeholder="••••••••"
-                    className="rounded-xl bg-background/80 dark:bg-[#0B1210] border-border/60 dark:border-white/10 dark:text-[#F2F6F4] text-sm h-11 focus:border-primary dark:focus:border-[#12A488]"
+                    className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-[#12A488]"
                   />
                   {errors.confirmPassword && (
                     <p className="text-xs text-destructive mt-1">
@@ -467,7 +469,7 @@ export default function RegisterPage() {
 
               <Button
                 type="submit"
-                className="w-full rounded-2xl h-12 text-sm font-bold bg-[#12A488] hover:bg-[#3FD1B3] text-[#04110E] shadow-lg shadow-[#12A488]/20 btn-shine mt-4 transition-colors"
+                className="w-full rounded-2xl h-12 text-sm font-bold bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-[#12A488]/20 btn-shine mt-4 transition-colors"
                 disabled={isSubmitting}
               >
                 {isSubmitting ? "Sending Verification Code..." : "Verify & Register Clinic"}{" "}
@@ -485,24 +487,24 @@ export default function RegisterPage() {
             transition={{ duration: 0.3 }}
             className="space-y-6 text-center py-4"
           >
-            <div className="mx-auto h-16 w-16 rounded-3xl bg-primary/10 dark:bg-[#12A488]/15 text-primary dark:text-[#3FD1B3] grid place-items-center mb-4 border border-primary/20 dark:border-[#12A488]/30 shadow-inner">
+            <div className="mx-auto h-16 w-16 rounded-3xl bg-primary/10 dark:bg-primary/15 text-primary dark:text-primary grid place-items-center mb-4 border border-primary/20 dark:border-[#12A488]/30 shadow-inner">
               <KeyRound className="h-8 w-8 animate-pulse" />
             </div>
 
             <div className="space-y-2">
               <h2 className="text-2xl font-extrabold text-foreground">Verify Your Account</h2>
-              <p className="text-xs sm:text-sm text-muted-foreground dark:text-[#9DB0A9] max-w-md mx-auto">
+              <p className="text-xs sm:text-sm text-muted-foreground dark:text-muted-foreground max-w-md mx-auto">
                 We have sent a 6-digit verification code to:
               </p>
-              <div className="inline-flex items-center gap-2 bg-secondary/80 dark:bg-[#0B1210] px-4 py-1.5 rounded-full border border-border/60 dark:border-white/10 text-xs font-semibold text-foreground">
-                <Mail className="h-3.5 w-3.5 text-primary dark:text-[#3FD1B3]" />
+              <div className="inline-flex items-center gap-2 bg-secondary/80 dark:bg-muted px-4 py-1.5 rounded-full border border-border/60 dark:border-white/10 text-xs font-semibold text-foreground">
+                <Mail className="h-3.5 w-3.5 text-primary dark:text-primary" />
                 <span>{pendingEmail}</span>
               </div>
             </div>
 
             <form onSubmit={(e) => handleVerifyOtp(e)} className="space-y-6 max-w-sm mx-auto mt-6">
               <div className="flex flex-col items-center">
-                <Label className="text-xs font-semibold text-muted-foreground dark:text-[#9DB0A9] block mb-3 text-center">
+                <Label className="text-xs font-semibold text-muted-foreground dark:text-muted-foreground block mb-3 text-center">
                   Enter 6-Digit OTP Code
                 </Label>
                 <div className="py-2 flex justify-center w-full">
@@ -528,7 +530,7 @@ export default function RegisterPage() {
 
               <Button
                 type="submit"
-                className="w-full rounded-2xl h-12 text-sm font-bold bg-[#12A488] hover:bg-[#3FD1B3] text-[#04110E] shadow-lg shadow-[#12A488]/20 btn-shine transition-colors"
+                className="w-full rounded-2xl h-12 text-sm font-bold bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-[#12A488]/20 btn-shine transition-colors"
                 disabled={isVerifying || otpValue.length < 6}
               >
                 {isVerifying ? "Verifying Code..." : "Verify & Open Doctor Portal"}
@@ -538,10 +540,10 @@ export default function RegisterPage() {
 
             {/* Resend & Back options */}
             <div className="space-y-3 pt-4 border-t border-border/40 dark:border-white/10">
-              <div className="text-xs text-muted-foreground dark:text-[#9DB0A9] flex items-center justify-center gap-2">
+              <div className="text-xs text-muted-foreground dark:text-muted-foreground flex items-center justify-center gap-2">
                 <span>Didn't receive the OTP?</span>
                 {countdown > 0 ? (
-                  <span className="font-semibold text-primary dark:text-[#3FD1B3]">
+                  <span className="font-semibold text-primary dark:text-primary">
                     Resend in {countdown}s
                   </span>
                 ) : (
@@ -549,7 +551,7 @@ export default function RegisterPage() {
                     type="button"
                     onClick={handleResendOtp}
                     disabled={resending}
-                    className="font-bold text-primary dark:text-[#3FD1B3] hover:underline inline-flex items-center gap-1"
+                    className="font-bold text-primary dark:text-primary hover:underline inline-flex items-center gap-1"
                   >
                     <RotateCcw className="h-3 w-3" />
                     {resending ? "Sending..." : "Resend Code"}
@@ -561,7 +563,7 @@ export default function RegisterPage() {
                 <button
                   type="button"
                   onClick={() => setStep(1)}
-                  className="text-xs text-muted-foreground dark:text-[#9DB0A9] hover:text-foreground dark:hover:text-[#F2F6F4] underline"
+                  className="text-xs text-muted-foreground dark:text-muted-foreground hover:text-foreground dark:hover:text-[#F2F6F4] underline"
                 >
                   ← Edit Registration Details
                 </button>
@@ -572,26 +574,23 @@ export default function RegisterPage() {
       </AnimatePresence>
 
       <div className="mt-8 pt-6 border-t border-border/40 dark:border-white/10 text-center space-y-3">
-        <p className="text-xs text-muted-foreground dark:text-[#9DB0A9]">
+        <p className="text-xs text-muted-foreground dark:text-muted-foreground">
           Already have an account?{" "}
-          <Link
-            href="/login"
-            className="text-primary dark:text-[#3FD1B3] font-bold hover:underline"
-          >
+          <Link href="/login" className="text-primary dark:text-primary font-bold hover:underline">
             Sign in to Doctor Portal
           </Link>
         </p>
 
-        <div className="p-3 rounded-2xl bg-secondary/50 dark:bg-[#0B1210] border border-border/40 dark:border-white/10 flex items-center justify-between text-xs">
+        <div className="p-3 rounded-2xl bg-secondary/50 dark:bg-muted border border-border/40 dark:border-white/10 flex items-center justify-between text-xs">
           <div className="flex items-center gap-2">
-            <Phone className="h-4 w-4 text-primary dark:text-[#3FD1B3]" />
-            <span className="text-muted-foreground dark:text-[#9DB0A9]">
+            <Phone className="h-4 w-4 text-primary dark:text-primary" />
+            <span className="text-muted-foreground dark:text-muted-foreground">
               Need direct phone assistance?
             </span>
           </div>
           <a
             href="tel:+919727076119"
-            className="font-extrabold text-primary dark:text-[#3FD1B3] hover:underline"
+            className="font-extrabold text-primary dark:text-primary hover:underline"
           >
             +91 97270 76119
           </a>

@@ -1,4 +1,5 @@
 "use client";
+import { usePages } from "@/components/dashboard/usePages";
 
 import { ProfileSettings } from "@/components/dashboard/ProfileSettings";
 import { RedirectTo } from "@/components/RedirectTo";
@@ -176,7 +177,13 @@ export default function DoctorDashboard() {
   }
 
   if (!isAuthenticated) {
-    return <RedirectTo href="/login?redirect=%2Fdoctor" />;
+    return (
+      <RedirectTo
+        href={
+          active === "cart" ? "/login?redirect=%2Fdoctor%3Ftab%3Dcart" : "/login?redirect=%2Fdoctor"
+        }
+      />
+    );
   }
 
   if (user && user.role !== "doctor") {
@@ -210,6 +217,7 @@ function mapToProductCardProps(p: ProductResponse | DoctorWishlistItem) {
   return {
     id: "productId" in p ? p.productId : p._id,
     name: p.name,
+    sku: "sku" in p ? p.sku : undefined,
     brand: p.brand,
     category: "category" in p ? p.category : "",
     price: "sellingPrice" in p ? p.sellingPrice : p.price,
@@ -414,18 +422,34 @@ function Browse() {
     retry,
   } = useApiData<ProductResponse[]>(() => productsApi.getProducts());
 
+  const [search, setSearch] = useState("");
+  const page = usePages(
+    (products || []).filter((p) =>
+      [p.name, p.brand, p.category, p.sku]
+        .join(" ")
+        .toLowerCase()
+        .includes(search.trim().toLowerCase()),
+    ),
+    search,
+  );
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-bold">Browse products</h1>
+      <Input
+        type="search"
+        placeholder="Search by product, brand, category or SKU"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+      />
       {loading ? (
         <LoadingSpinner label="Loading products..." />
       ) : error ? (
         <ErrorBanner onRetry={retry} />
-      ) : !products?.length ? (
+      ) : !page.rows.length ? (
         <EmptyBanner label="No products found" />
       ) : (
-        <div className="grid gap-5 grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {products.map((p) => (
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {page.rows.map((p) => (
             <ProductCard
               key={p._id}
               product={mapToProductCardProps(p)}
@@ -449,12 +473,67 @@ function Browse() {
           ))}
         </div>
       )}
+      {page.controls}
     </div>
   );
 }
 
 // ─── PAGE 3: Cart ───────────────────────────────────────────────────────────
 
+function usePaymentAvailable() {
+  const [enabled, setEnabled] = useState(false);
+  useEffect(() => {
+    fetch("/api/create-razorpay-order", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((data) => setEnabled(data.available === true))
+      .catch(() => setEnabled(false));
+  }, []);
+  return enabled;
+}
+async function payForOrder(
+  id: string,
+  orderNumber: string,
+  name: string,
+  email: string,
+  phone: string,
+  refresh: () => void,
+) {
+  try {
+    const { data } = await doctorApi.createRazorpayOrder(id);
+    await openRazorpayCheckout({
+      amount: data.amount / 100,
+      keyId: data.keyId,
+      orderNumber,
+      dbOrderId: id,
+      razorpayOrderId: data.razorpayOrderId,
+      customerName: name,
+      customerEmail: email,
+      customerPhone: phone,
+      onSuccess: async (payment) => {
+        try {
+          await doctorApi.verifyRazorpayPayment({ orderId: id, ...payment });
+          toast.success("Payment verified");
+        } catch {
+          toast.error(
+            "Contact the depot before paying again. Payment reference " + payment.razorpayPaymentId,
+          );
+        }
+        refresh();
+      },
+      onDismiss: () => {
+        toast.info("Your order is saved in Orders.");
+        refresh();
+      },
+      onFailure: (message) => {
+        toast.error(message);
+        refresh();
+      },
+    });
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : "Payment unavailable");
+    refresh();
+  }
+}
 function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }) {
   const {
     data: cart,
@@ -497,8 +576,10 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
   const [contactPhone, setContactPhone] = useState("");
   const [streetAddress, setStreetAddress] = useState("");
   const [landmark, setLandmark] = useState("");
-  const [pincode, setPincode] = useState("390001");
-  const [paymentMethod, setPaymentMethod] = useState<"razorpay" | "cod">("razorpay");
+  const [pincode, setPincode] = useState("");
+  const [gstin, setGstin] = useState("");
+  const online = usePaymentAvailable();
+  const [paymentMethod, setPaymentMethod] = useState<"razorpay" | "cod">("cod");
   const [deliveryNotes, setDeliveryNotes] = useState("");
 
   useEffect(() => {
@@ -517,6 +598,8 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
       toast.error("Your cart is empty. Add products before checking out.");
       return;
     }
+    if (cart.some((i) => i.quantity > (i.stock ?? 0)))
+      return toast.error("Review the highlighted stock changes first.");
     setShowCheckoutModal(true);
   };
 
@@ -525,11 +608,13 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
       toast.error("Please enter your clinic street address in Vadodara");
       return;
     }
-    if (!contactPhone.trim()) {
-      toast.error("Please enter a contact phone number");
-      return;
-    }
-
+    if (!contactName.trim() && !clinicName.trim())
+      return toast.error("Enter a doctor or clinic name.");
+    if (!/^(?:\+?91)?[6-9]\d{9}$/.test(contactPhone.replace(/[\s-]/g, "")))
+      return toast.error("Enter a valid mobile number.");
+    if (!/^[1-9]\d{5}$/.test(pincode.trim())) return toast.error("Enter your six-digit PIN code.");
+    if (gstin && !/^24[A-Z]{5}\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]$/.test(gstin))
+      return toast.error("Check the Gujarat GSTIN or leave it blank.");
     setIsCheckingOut(true);
 
     try {
@@ -543,7 +628,8 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
           landmark: landmark.trim() || undefined,
           city: "Vadodara",
           state: "Gujarat",
-          pincode: pincode.trim() || "390001",
+          pincode: pincode.trim(),
+          gstin: gstin || undefined,
         },
         paymentMethod,
         notes: deliveryNotes.trim() || undefined,
@@ -570,58 +656,18 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
       // 3. Real Razorpay Standard Checkout SDK
       setShowCheckoutModal(false);
 
-      let rzpOrderId: string | undefined = undefined;
-      try {
-        const rzpOrderRes = await doctorApi.createRazorpayOrder(res.data.dbOrderId);
-        rzpOrderId = rzpOrderRes.data.razorpayOrderId;
-      } catch (orderInitErr: any) {
-        console.error("Razorpay order creation error:", orderInitErr);
-        toast.error(orderInitErr.message || "Failed to initialize payment gateway order.");
-        mutate([]);
-        if (onNavigateToOrders) onNavigateToOrders();
-        return;
-      }
-
-      await openRazorpayCheckout({
-        amount: total,
-        orderNumber: res.data.orderId,
-        dbOrderId: res.data.dbOrderId,
-        razorpayOrderId: rzpOrderId,
-        customerName: contactName.trim() || user?.fullName || "Doctor",
-        customerEmail: user?.email || "",
-        customerPhone: contactPhone.trim() || user?.phone || "",
-        onSuccess: async (paymentData) => {
-          try {
-            await doctorApi.verifyRazorpayPayment({
-              orderId: res.data.dbOrderId,
-              razorpayPaymentId: paymentData.razorpayPaymentId,
-              razorpayOrderId: paymentData.razorpayOrderId || rzpOrderId,
-              razorpaySignature: paymentData.razorpaySignature,
-            });
-            toast.success(
-              `🎉 Payment of ₹${total.toFixed(2)} verified! Payment ID: ${paymentData.razorpayPaymentId}`,
-            );
-          } catch (e: any) {
-            console.error("Verification err:", e);
-            toast.error(
-              e.message || `Payment verification failed for ${paymentData.razorpayPaymentId}`,
-            );
-          }
-          mutate([]);
-          if (onNavigateToOrders) onNavigateToOrders();
-        },
-        onDismiss: () => {
-          toast.info("Payment window was closed. Your order record has been saved as pending.");
-          mutate([]);
-          if (onNavigateToOrders) onNavigateToOrders();
-        },
-        onFailure: (errorMsg) => {
-          toast.error(`Payment failed: ${errorMsg}`);
-          mutate([]);
-          if (onNavigateToOrders) onNavigateToOrders();
-        },
-      });
+      mutate([]);
+      await payForOrder(
+        res.data.dbOrderId,
+        res.data.orderId,
+        contactName,
+        user?.email || "",
+        contactPhone,
+        () => onNavigateToOrders?.(),
+      );
     } catch (err: any) {
+      setShowCheckoutModal(false);
+      retry();
       toast.error(err.message || "Failed to initiate checkout");
     } finally {
       setIsCheckingOut(false);
@@ -647,11 +693,11 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
         <EmptyBanner label="Your cart is currently empty" />
       ) : (
         <div className="grid lg:grid-cols-3 gap-6">
-          <Card className="lg:col-span-2 divide-y divide-border/60 dark:divide-white/10 rounded-3xl overflow-hidden shadow-sm dark:bg-gradient-to-br dark:from-[#10201C] dark:to-[#0A100F] dark:border-white/10">
+          <Card className="lg:col-span-2 divide-y divide-border/60 dark:divide-white/10 rounded-3xl overflow-hidden shadow-sm dark:bg-card dark:border-white/10">
             {cart.map((item) => (
               <div
                 key={item.cartItemId}
-                className="p-4 flex items-center gap-4 hover:bg-muted/20 dark:hover:bg-white/5 transition-colors"
+                className="p-4 flex flex-wrap items-center gap-4 hover:bg-muted/20 dark:hover:bg-white/5 transition-colors"
               >
                 {item.imageUrl ? (
                   <img
@@ -660,23 +706,28 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
                     className="h-16 w-16 rounded-2xl object-cover border dark:border-white/10 shrink-0"
                   />
                 ) : (
-                  <div className="h-16 w-16 rounded-2xl bg-muted dark:bg-[#0B1210] grid place-items-center text-muted-foreground dark:text-[#9DB0A9] shrink-0">
+                  <div className="h-16 w-16 rounded-2xl bg-muted dark:bg-muted grid place-items-center text-muted-foreground dark:text-muted-foreground shrink-0">
                     <Package className="h-6 w-6" />
                   </div>
                 )}
-                <div className="flex-1 min-w-0">
-                  <div className="font-bold text-sm truncate text-foreground">{item.name}</div>
-                  <div className="text-xs text-muted-foreground dark:text-[#9DB0A9]">
+                <div className="flex-1 min-w-[130px]">
+                  <div className="font-bold text-sm text-foreground">{item.name}</div>
+                  {item.quantity > (item.stock ?? 0) && (
+                    <p className="text-sm text-destructive">
+                      Only {item.stock || 0} available. Update or remove.
+                    </p>
+                  )}
+                  <div className="text-xs text-muted-foreground dark:text-muted-foreground">
                     {item.brand}
                   </div>
-                  <div className="text-xs font-semibold text-primary dark:text-[#3FD1B3] mt-1">
+                  <div className="text-xs font-semibold text-primary dark:text-primary mt-1">
                     ₹{item.price.toFixed(2)} each
                   </div>
                 </div>
                 <div className="flex flex-col items-end gap-1">
-                  <div className="flex items-center border dark:border-white/10 rounded-xl bg-background dark:bg-[#0B1210] shadow-2xs overflow-hidden">
+                  <div className="flex items-center border dark:border-white/10 rounded-xl bg-background dark:bg-muted shadow-2xs overflow-hidden">
                     <button
-                      className="px-2.5 py-1.5 hover:bg-muted dark:hover:bg-[#10201C] text-muted-foreground dark:text-[#9DB0A9] hover:text-foreground dark:hover:text-[#F2F6F4] transition-colors disabled:opacity-40"
+                      className="px-2.5 py-1.5 hover:bg-muted dark:hover:bg-[#10201C] text-muted-foreground dark:text-muted-foreground hover:text-foreground dark:hover:text-[#F2F6F4] transition-colors disabled:opacity-40"
                       onClick={() =>
                         updateQuantity(item.cartItemId, Math.max(1, item.quantity - 1))
                       }
@@ -688,7 +739,7 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
                       {item.quantity}
                     </span>
                     <button
-                      className="px-2.5 py-1.5 hover:bg-muted dark:hover:bg-[#10201C] text-muted-foreground dark:text-[#9DB0A9] hover:text-foreground dark:hover:text-[#F2F6F4] transition-colors disabled:opacity-40"
+                      className="px-2.5 py-1.5 hover:bg-muted dark:hover:bg-[#10201C] text-muted-foreground dark:text-muted-foreground hover:text-foreground dark:hover:text-[#F2F6F4] transition-colors disabled:opacity-40"
                       onClick={() => updateQuantity(item.cartItemId, item.quantity + 1, item.stock)}
                       disabled={item.stock !== undefined && item.quantity >= item.stock}
                       title={
@@ -701,7 +752,7 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
                     </button>
                   </div>
                   {item.stock !== undefined && (
-                    <span className="text-[10px] text-muted-foreground dark:text-[#9DB0A9] font-medium">
+                    <span className="text-[10px] text-muted-foreground dark:text-muted-foreground font-medium">
                       Max: {item.stock} in stock
                     </span>
                   )}
@@ -712,7 +763,7 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="text-muted-foreground dark:text-[#9DB0A9] hover:text-destructive"
+                  className="text-muted-foreground dark:text-muted-foreground hover:text-destructive"
                   onClick={() => removeItem(item.cartItemId)}
                 >
                   <Trash2 className="h-4 w-4" />
@@ -722,38 +773,37 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
           </Card>
 
           {/* Cart Summary Card */}
-          <Card className="p-6 h-fit rounded-3xl shadow-sm border border-border/80 dark:border-white/10 dark:bg-gradient-to-br dark:from-[#10201C] dark:to-[#0A100F] space-y-4">
+          <Card className="p-6 h-fit rounded-3xl shadow-sm border border-border/80 dark:border-white/10 dark:bg-card space-y-4">
             <h3 className="font-bold text-lg text-foreground">Order Summary</h3>
             <div className="space-y-2.5 text-sm">
-              <div className="flex justify-between text-muted-foreground dark:text-[#9DB0A9]">
+              <div className="flex justify-between text-muted-foreground dark:text-muted-foreground">
                 <span>Subtotal ({cart.length} items)</span>
                 <span className="font-semibold text-foreground">₹{total.toFixed(2)}</span>
               </div>
-              <div className="flex justify-between text-muted-foreground dark:text-[#9DB0A9]">
+              <div className="flex justify-between text-muted-foreground dark:text-muted-foreground">
                 <span className="flex items-center gap-1">
-                  <Truck className="h-3.5 w-3.5 text-primary dark:text-[#3FD1B3]" /> Vadodara
-                  Delivery
+                  <Truck className="h-3.5 w-3.5 text-primary dark:text-primary" /> Vadodara Delivery
                 </span>
-                <span className="text-emerald-600 dark:text-[#3FD1B3] font-bold">FREE</span>
+                <span className="text-emerald-800 dark:text-primary font-bold">FREE</span>
               </div>
               <div className="border-t border-border/60 dark:border-white/10 pt-2.5 flex justify-between font-bold text-base">
                 <span className="text-foreground">Total Amount</span>
-                <span className="text-primary dark:text-[#3FD1B3] font-black">
+                <span className="text-primary dark:text-primary font-black">
                   ₹{total.toFixed(2)}
                 </span>
               </div>
             </div>
 
             <Button
-              className="w-full rounded-2xl h-12 text-sm font-bold bg-[#12A488] hover:bg-[#3FD1B3] text-[#04110E] shadow-md shadow-[#12A488]/20 transition-colors"
+              className="w-full rounded-2xl h-12 text-sm font-bold bg-primary hover:bg-primary/90 text-primary-foreground shadow-md shadow-[#12A488]/20 transition-colors"
               onClick={handleOpenCheckout}
             >
               Proceed to Checkout
             </Button>
 
-            <div className="p-3 rounded-2xl bg-secondary/50 dark:bg-[#0B1210] border border-border/60 dark:border-white/10 text-[11px] text-muted-foreground dark:text-[#9DB0A9] flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-[#3FD1B3] shrink-0" />
-              <span>100% Genuine Dental Supplies • Direct Dispatch from Kevdabaug Depot</span>
+            <div className="p-3 rounded-2xl bg-secondary/50 dark:bg-muted border border-border/60 dark:border-white/10 text-[11px] text-muted-foreground dark:text-muted-foreground flex items-center gap-2">
+              <ShieldCheck className="h-4 w-4 text-emerald-800 dark:text-primary shrink-0" />
+              <span>100% Genuine Dental Supplies • Direct Dispatch from Shiyabaug Depot</span>
             </div>
           </Card>
         </div>
@@ -761,19 +811,19 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
 
       {/* ── Checkout & Address Dialog ── */}
       <Dialog open={showCheckoutModal} onOpenChange={setShowCheckoutModal}>
-        <DialogContent className="max-w-lg rounded-3xl border border-border/80 dark:border-white/10 dark:bg-[#070B0A] shadow-xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-lg rounded-3xl border border-border/80 dark:border-white/10 dark:bg-background shadow-xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-xl font-bold font-heading flex items-center gap-2 text-foreground">
-              <Truck className="h-5 w-5 text-primary dark:text-[#3FD1B3]" />
+              <Truck className="h-5 w-5 text-primary dark:text-primary" />
               Clinic Delivery Details
             </DialogTitle>
           </DialogHeader>
 
           <div className="space-y-4 py-2">
             {/* Step 1: Delivery Address */}
-            <div className="space-y-3 p-4 rounded-2xl bg-muted/40 dark:bg-[#0B1210] border border-border/70 dark:border-white/10">
+            <div className="space-y-3 p-4 rounded-2xl bg-muted/40 dark:bg-muted border border-border/70 dark:border-white/10">
               <div className="flex items-center gap-2">
-                <MapPin className="h-4 w-4 text-primary dark:text-[#3FD1B3]" />
+                <MapPin className="h-4 w-4 text-primary dark:text-primary" />
                 <span className="font-bold text-sm text-foreground">
                   1. Delivery Address (Vadodara Clinic)
                 </span>
@@ -781,130 +831,147 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground dark:text-[#9DB0A9]">
+                  <Label className="text-xs text-muted-foreground dark:text-muted-foreground">
                     Clinic / Hospital Name
                   </Label>
                   <Input
                     value={clinicName}
                     onChange={(e) => setClinicName(e.target.value)}
                     placeholder="e.g. Smile Dental Clinic"
-                    className="h-9 text-xs rounded-xl dark:bg-[#10201C] dark:border-white/10 dark:text-[#F2F6F4]"
+                    className="h-9 text-xs rounded-xl dark:bg-card dark:border-white/10 dark:text-foreground"
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground dark:text-[#9DB0A9]">
+                  <Label className="text-xs text-muted-foreground dark:text-muted-foreground">
                     Contact Mobile Number *
                   </Label>
                   <Input
                     value={contactPhone}
                     onChange={(e) => setContactPhone(e.target.value)}
                     placeholder="+91 98765 43210"
-                    className="h-9 text-xs rounded-xl dark:bg-[#10201C] dark:border-white/10 dark:text-[#F2F6F4]"
+                    className="h-9 text-xs rounded-xl dark:bg-card dark:border-white/10 dark:text-foreground"
                   />
                 </div>
               </div>
 
               <div className="space-y-1">
-                <Label className="text-xs text-muted-foreground dark:text-[#9DB0A9]">
+                <Label className="text-xs text-muted-foreground dark:text-muted-foreground">
                   Street / Complex / Shop Address *
                 </Label>
                 <Input
                   value={streetAddress}
                   onChange={(e) => setStreetAddress(e.target.value)}
-                  placeholder="e.g. 2nd Floor, Vraj Vihar Complex, Kevdabaug"
-                  className="h-9 text-xs rounded-xl dark:bg-[#10201C] dark:border-white/10 dark:text-[#F2F6F4]"
+                  placeholder="e.g. 2nd Floor, Vraj Vihar Complex, Shiyabaug"
+                  className="h-9 text-xs rounded-xl dark:bg-card dark:border-white/10 dark:text-foreground"
                 />
               </div>
 
+              <label className="block text-sm">
+                Clinic GSTIN (optional)
+                <Input
+                  maxLength={15}
+                  value={gstin}
+                  placeholder="15 characters"
+                  onChange={(e) => setGstin(e.target.value.trim().toUpperCase())}
+                />
+              </label>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="space-y-1 sm:col-span-2">
-                  <Label className="text-xs text-muted-foreground dark:text-[#9DB0A9]">
+                  <Label className="text-xs text-muted-foreground dark:text-muted-foreground">
                     Landmark
                   </Label>
                   <Input
                     value={landmark}
                     onChange={(e) => setLandmark(e.target.value)}
                     placeholder="e.g. Near Char Rasta"
-                    className="h-9 text-xs rounded-xl dark:bg-[#10201C] dark:border-white/10 dark:text-[#F2F6F4]"
+                    className="h-9 text-xs rounded-xl dark:bg-card dark:border-white/10 dark:text-foreground"
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground dark:text-[#9DB0A9]">
-                    Pincode
+                  <Label className="text-xs text-muted-foreground dark:text-muted-foreground">
+                    PIN code *
                   </Label>
                   <Input
                     value={pincode}
                     onChange={(e) => setPincode(e.target.value)}
-                    placeholder="390001"
-                    className="h-9 text-xs rounded-xl dark:bg-[#10201C] dark:border-white/10 dark:text-[#F2F6F4]"
+                    inputMode="numeric"
+                    maxLength={6}
+                    placeholder="6 digits"
+                    className="h-9 text-xs rounded-xl dark:bg-card dark:border-white/10 dark:text-foreground"
                   />
                 </div>
               </div>
 
               <div className="space-y-1">
-                <Label className="text-xs text-muted-foreground dark:text-[#9DB0A9]">
+                <Label className="text-xs text-muted-foreground dark:text-muted-foreground">
                   Special Instructions (Optional)
                 </Label>
                 <Input
                   value={deliveryNotes}
                   onChange={(e) => setDeliveryNotes(e.target.value)}
                   placeholder="e.g. Deliver before lunch break / Call doctor upon arrival"
-                  className="h-9 text-xs rounded-xl dark:bg-[#10201C] dark:border-white/10 dark:text-[#F2F6F4]"
+                  className="h-9 text-xs rounded-xl dark:bg-card dark:border-white/10 dark:text-foreground"
                 />
               </div>
             </div>
 
             {/* Step 2: Payment Method */}
-            <div className="space-y-3.5 p-4 rounded-2xl bg-muted/30 dark:bg-[#0B1210] border border-border/70 dark:border-white/10">
+            <div className="space-y-3.5 p-4 rounded-2xl bg-muted/30 dark:bg-muted border border-border/70 dark:border-white/10">
               <div className="flex items-center gap-2">
-                <CreditCard className="h-4 w-4 text-primary dark:text-[#3FD1B3]" />
+                <CreditCard className="h-4 w-4 text-primary dark:text-primary" />
                 <span className="font-bold text-sm text-foreground">2. Select Payment Method</span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div
-                  onClick={() => setPaymentMethod("razorpay")}
-                  className={`p-3.5 rounded-2xl border-2 cursor-pointer transition-all ${
-                    paymentMethod === "razorpay"
-                      ? "border-primary dark:border-[#12A488] bg-primary/5 dark:bg-[#12A488]/10 shadow-xs"
-                      : "border-border/80 dark:border-white/10 bg-card dark:bg-[#10201C] hover:border-primary/40 dark:hover:border-[#3FD1B3]/40"
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-1.5">
-                    <div className="flex items-center gap-2">
-                      <CreditCard className="h-4 w-4 text-primary dark:text-[#3FD1B3]" />
-                      <span className="font-bold text-xs text-foreground">Razorpay Online</span>
+                {online && (
+                  <button
+                    type="button"
+                    aria-pressed={paymentMethod === "razorpay"}
+                    onClick={() => setPaymentMethod("razorpay")}
+                    className={`p-3.5 rounded-2xl border-2 cursor-pointer transition-all ${
+                      paymentMethod === "razorpay"
+                        ? "border-primary dark:border-[#12A488] bg-primary/5 dark:bg-primary/10 shadow-xs"
+                        : "border-border/80 dark:border-white/10 bg-card dark:bg-card hover:border-primary/40 dark:hover:border-[#3FD1B3]/40"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-1.5">
+                      <div className="flex items-center gap-2">
+                        <CreditCard className="h-4 w-4 text-primary dark:text-primary" />
+                        <span className="font-bold text-xs text-foreground">Razorpay Online</span>
+                      </div>
+                      {paymentMethod === "razorpay" && (
+                        <span className="h-2 w-2 rounded-full bg-primary dark:bg-[#3FD1B3]" />
+                      )}
                     </div>
-                    {paymentMethod === "razorpay" && (
-                      <span className="h-2 w-2 rounded-full bg-primary dark:bg-[#3FD1B3]" />
-                    )}
-                  </div>
-                  <p className="text-[11px] text-muted-foreground dark:text-[#9DB0A9]">
-                    UPI, Cards & NetBanking
-                  </p>
-                </div>
+                    <p className="text-[11px] text-muted-foreground dark:text-muted-foreground">
+                      UPI, Cards & NetBanking
+                    </p>
+                  </button>
+                )}
 
-                <div
+                <button
+                  type="button"
+                  aria-pressed={paymentMethod === "cod"}
                   onClick={() => setPaymentMethod("cod")}
                   className={`p-3.5 rounded-2xl border-2 cursor-pointer transition-all ${
                     paymentMethod === "cod"
-                      ? "border-primary dark:border-[#12A488] bg-primary/5 dark:bg-[#12A488]/10 shadow-xs"
-                      : "border-border/80 dark:border-white/10 bg-card dark:bg-[#10201C] hover:border-primary/40 dark:hover:border-[#3FD1B3]/40"
+                      ? "border-primary dark:border-[#12A488] bg-primary/5 dark:bg-primary/10 shadow-xs"
+                      : "border-border/80 dark:border-white/10 bg-card dark:bg-card hover:border-primary/40 dark:hover:border-[#3FD1B3]/40"
                   }`}
                 >
                   <div className="flex items-center justify-between mb-1.5">
                     <div className="flex items-center gap-2">
-                      <Banknote className="h-4 w-4 text-emerald-600 dark:text-[#3FD1B3]" />
+                      <Banknote className="h-4 w-4 text-emerald-800 dark:text-primary" />
                       <span className="font-bold text-xs text-foreground">Pay on Delivery</span>
                     </div>
                     {paymentMethod === "cod" && (
                       <span className="h-2 w-2 rounded-full bg-primary dark:bg-[#3FD1B3]" />
                     )}
                   </div>
-                  <p className="text-[11px] text-muted-foreground dark:text-[#9DB0A9]">
+                  <p className="text-[11px] text-muted-foreground dark:text-muted-foreground">
                     Pay cash or scan courier UPI QR
                   </p>
-                </div>
+                </button>
               </div>
             </div>
           </div>
@@ -914,14 +981,14 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
               variant="outline"
               onClick={() => setShowCheckoutModal(false)}
               disabled={isCheckingOut}
-              className="rounded-xl dark:border-white/10 dark:bg-[#0B1210] dark:text-[#F2F6F4]"
+              className="rounded-xl dark:border-white/10 dark:bg-muted dark:text-foreground"
             >
               Cancel
             </Button>
             <Button
               disabled={isCheckingOut}
               onClick={handleProcessOrder}
-              className="rounded-2xl font-bold gap-2 w-full h-12 text-sm bg-[#12A488] hover:bg-[#3FD1B3] text-[#04110E] shadow-lg shadow-[#12A488]/20 flex items-center justify-center transition-colors"
+              className="rounded-2xl font-bold gap-2 w-full h-12 text-sm bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-[#12A488]/20 flex items-center justify-center transition-colors"
             >
               {isCheckingOut ? (
                 <>
@@ -967,7 +1034,7 @@ function Wishlist() {
       ) : !wishlist?.length ? (
         <EmptyBanner label="Wishlist is empty" />
       ) : (
-        <div className="grid gap-5 grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {wishlist.map((p) => (
             <ProductCard
               key={p.wishlistItemId}
@@ -997,49 +1064,8 @@ function Wishlist() {
   );
 }
 
-// Helper to format doctor order for Tally ERP GST Invoice
-function buildInvoiceDataFromDoctorOrder(o: any, user: any): InvoiceOrderData {
-  const items = (o.products || o.items || []).map((it: any) => ({
-    name: it.name,
-    brand: it.brand || "Darsh Dental Depot",
-    hsn: it.hsn || "90184900",
-    gstRate: it.gstRate || 18,
-    mrp: Number(it.price || it.mrp || 0),
-    quantity: Number(it.quantity || 1),
-    sellingPrice: Number(it.price || 0),
-    unit: "Unit",
-    batchNumber: it.batchNumber || it.batch_number,
-    expiryDate: it.expiryDate || it.expiry_date,
-  }));
-
-  return {
-    orderNumber: o.orderId || o.orderNumber || "ORD-001",
-    invoiceNumber: `T/${(o.orderId || "").replace(/[^0-9]/g, "").slice(-4) || "2674"}/26-27`,
-    invoiceDate: o.rawDate || o.createdAt || new Date().toISOString(),
-    deliveryNoteNumber: `DC/26-27/${(o.orderId || "").replace(/[^0-9]/g, "").slice(-3) || "140"}`,
-    paymentMethod: o.paymentMethod,
-    paymentStatus: o.paymentStatus,
-    paymentId: o.paymentId,
-    totalAmount: Number(o.total || o.totalPrice || 0),
-    subtotal: Number(o.subtotal || o.total || o.totalPrice || 0),
-    taxAmount: Number(o.taxAmount || 0),
-    customer: {
-      fullName: o.shippingAddress?.contactName || user?.fullName || "Doctor",
-      clinicName: o.shippingAddress?.clinicName || user?.clinicName,
-      phone: o.shippingAddress?.contactPhone || user?.phone,
-      email: user?.email,
-      address: {
-        street: o.shippingAddress?.street,
-        city: o.shippingAddress?.city || "Vadodara",
-        state: o.shippingAddress?.state || "Gujarat",
-        pincode: o.shippingAddress?.pincode || "390001",
-      },
-    },
-    items,
-  };
-}
-
 function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
+  const online = usePaymentAvailable();
   const { user } = useAuth();
   const activeOrder = useApiData<DoctorActiveOrder | null>(doctorApi.getActiveOrder);
   const history = useApiData<DoctorOrderHistoryItem[]>(doctorApi.getOrderHistory);
@@ -1092,7 +1118,7 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
 
   const stages = [
     { key: "pending", label: "Order Placed", desc: "Registered at Depot", icon: CheckCircle2 },
-    { key: "processing", label: "Preparing Supplies", desc: "Packed at Kevdabaug", icon: Package },
+    { key: "processing", label: "Preparing Supplies", desc: "Packed at Shiyabaug", icon: Package },
     { key: "shipped", label: "Out for Delivery", desc: "En route in Vadodara", icon: Truck },
     { key: "delivered", label: "Delivered", desc: "Handed over to Clinic", icon: CheckCircle2 },
   ];
@@ -1132,7 +1158,7 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
         };
       case "processing":
         return {
-          title: "Packaging Supplies at Kevdabaug Depot",
+          title: "Packaging Supplies at Shiyabaug Depot",
           description:
             "Your materials are being safely inspected, packed, and sanitized for delivery.",
           color: "text-blue-500",
@@ -1141,7 +1167,7 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
       case "shipped":
         return {
           title: "Out for Delivery in Vadodara!",
-          description: "Delivery courier is actively en route from Kevdabaug Depot to your clinic.",
+          description: "Delivery courier is actively en route from Shiyabaug Depot to your clinic.",
           color: "text-emerald-500",
           badge: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
         };
@@ -1208,7 +1234,7 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
           activeOrder.data && (
             <Card className="overflow-hidden border border-border/80 dark:border-white/10 bg-gradient-to-b from-card via-background to-primary/5 dark:from-[#10201C] dark:via-[#0B1210] dark:to-[#070B0A] rounded-3xl shadow-lg">
               {/* Top Live Bar */}
-              <div className="bg-primary/10 dark:bg-[#12A488]/15 px-5 py-3 border-b border-primary/15 dark:border-white/10 flex items-center justify-between flex-wrap gap-2">
+              <div className="bg-primary/10 dark:bg-primary/15 px-5 py-3 border-b border-primary/15 dark:border-white/10 flex items-center justify-between flex-wrap gap-2">
                 <div className="flex items-center gap-2">
                   <span className="relative flex h-2.5 w-2.5">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 dark:bg-[#3FD1B3] opacity-75"></span>
@@ -1217,7 +1243,7 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
                   <span className="text-xs font-bold text-foreground uppercase tracking-wider">
                     LIVE DISPATCH TRACKING
                   </span>
-                  <span className="text-xs text-muted-foreground dark:text-[#9DB0A9] hidden sm:inline">
+                  <span className="text-xs text-muted-foreground dark:text-muted-foreground hidden sm:inline">
                     • Same-Day Vadodara Delivery
                   </span>
                 </div>
@@ -1233,7 +1259,7 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
                 {/* Header with Order ID & Cancel Option */}
                 <div className="flex items-start justify-between flex-wrap gap-4">
                   <div>
-                    <span className="text-xs font-mono font-bold text-primary dark:text-[#3FD1B3] block">
+                    <span className="text-xs font-mono font-bold text-primary dark:text-primary block">
                       ORDER #{activeOrder.data.orderId}
                     </span>
                     <h3
@@ -1241,14 +1267,14 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
                     >
                       {orderStatusInfo.title}
                     </h3>
-                    <p className="text-xs text-muted-foreground dark:text-[#9DB0A9] mt-1 max-w-lg">
+                    <p className="text-xs text-muted-foreground dark:text-muted-foreground mt-1 max-w-lg">
                       {orderStatusInfo.description}
                     </p>
                   </div>
 
                   <div className="flex items-center gap-2 flex-wrap justify-end">
                     <div className="text-right mr-2">
-                      <div className="text-xs text-muted-foreground dark:text-[#9DB0A9]">
+                      <div className="text-xs text-muted-foreground dark:text-muted-foreground">
                         {activeOrder.data.itemCount} Items
                       </div>
                       <div className="text-lg font-black text-foreground">
@@ -1259,15 +1285,11 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() =>
-                        setSelectedInvoiceOrder(
-                          buildInvoiceDataFromDoctorOrder(activeOrder.data, user),
-                        )
-                      }
-                      className="text-xs h-9 font-bold border-primary/30 dark:border-[#12A488]/30 text-primary dark:text-[#3FD1B3] hover:bg-primary/10 dark:hover:bg-[#12A488]/15 gap-1.5 shadow-xs"
+                      onClick={() => setSelectedInvoiceOrder(activeOrder.data)}
+                      className="text-xs h-9 font-bold border-primary/30 dark:border-[#12A488]/30 text-primary dark:text-primary hover:bg-primary/10 dark:hover:bg-[#12A488]/15 gap-1.5 shadow-xs"
                     >
                       <FileText className="h-3.5 w-3.5" />
-                      Tally GST Invoice
+                      {activeOrder.data.invoiceNumber ? "GST Invoice" : "Order summary"}
                     </Button>
 
                     <Button
@@ -1276,9 +1298,9 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
                       onClick={() =>
                         openDoctorSupportWhatsApp(activeOrder.data!.orderId, user?.fullName)
                       }
-                      className="text-xs h-9 font-bold border-emerald-500/30 dark:border-[#12A488]/30 text-emerald-700 dark:text-[#3FD1B3] hover:bg-emerald-500/10 dark:hover:bg-[#12A488]/15 gap-1.5 shadow-xs"
+                      className="text-xs h-9 font-bold border-emerald-500/30 dark:border-[#12A488]/30 text-emerald-700 dark:text-primary hover:bg-emerald-500/10 dark:hover:bg-[#12A488]/15 gap-1.5 shadow-xs"
                     >
-                      <MessageSquare className="h-3.5 w-3.5 text-emerald-600 dark:text-[#3FD1B3]" />
+                      <MessageSquare className="h-3.5 w-3.5 text-emerald-800 dark:text-primary" />
                       WhatsApp
                     </Button>
 
@@ -1323,19 +1345,19 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
                           <div
                             className={`h-11 w-11 rounded-2xl grid place-items-center border-2 transition-all duration-500 ${
                               done
-                                ? "bg-gradient-to-br from-primary to-sky-600 dark:from-[#12A488] dark:to-[#3FD1B3] border-primary dark:border-[#12A488] text-white dark:text-[#04110E] shadow-md shadow-primary/20 dark:shadow-[#12A488]/20 scale-105"
-                                : "bg-card dark:bg-[#0B1210] border-border dark:border-white/10 text-muted-foreground dark:text-[#9DB0A9]"
+                                ? "bg-gradient-to-br from-primary to-sky-600 dark:from-[#12A488] dark:to-[#3FD1B3] border-primary dark:border-[#12A488] text-white dark:text-primary-foreground shadow-md shadow-primary/20 dark:shadow-[#12A488]/20 scale-105"
+                                : "bg-card dark:bg-muted border-border dark:border-white/10 text-muted-foreground dark:text-muted-foreground"
                             } ${isCurrent ? "ring-4 ring-primary/20 dark:ring-[#12A488]/30 animate-pulse" : ""}`}
                           >
                             <s.icon className="h-5 w-5" />
                           </div>
                           <div>
                             <span
-                              className={`text-xs font-bold block ${done ? "text-foreground" : "text-muted-foreground dark:text-[#9DB0A9]"}`}
+                              className={`text-xs font-bold block ${done ? "text-foreground" : "text-muted-foreground dark:text-muted-foreground"}`}
                             >
                               {s.label}
                             </span>
-                            <span className="text-[10px] text-muted-foreground dark:text-[#9DB0A9] leading-tight hidden sm:block">
+                            <span className="text-[10px] text-muted-foreground dark:text-muted-foreground leading-tight hidden sm:block">
                               {s.desc}
                             </span>
                           </div>
@@ -1347,29 +1369,29 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
 
                 {/* Shop Depot Contact & Destination Info Card */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-border/60 dark:border-white/10">
-                  <div className="p-3.5 rounded-2xl bg-muted/40 dark:bg-[#0B1210] border border-border/60 dark:border-white/10 flex items-start gap-3">
-                    <div className="h-9 w-9 rounded-xl bg-primary/10 dark:bg-[#12A488]/15 text-primary dark:text-[#3FD1B3] grid place-items-center shrink-0">
+                  <div className="p-3.5 rounded-2xl bg-muted/40 dark:bg-muted border border-border/60 dark:border-white/10 flex items-start gap-3">
+                    <div className="h-9 w-9 rounded-xl bg-primary/10 dark:bg-primary/15 text-primary dark:text-primary grid place-items-center shrink-0">
                       <MapPin className="h-4 w-4" />
                     </div>
                     <div className="text-xs">
                       <span className="font-bold text-foreground block">Dispatched From:</span>
-                      <p className="text-muted-foreground dark:text-[#9DB0A9]">
-                        Darsh Dental Depot, Kevdabaug, Vadodara
+                      <p className="text-muted-foreground dark:text-muted-foreground">
+                        Darsh Dental Depot, Shiyabaug, Vadodara
                       </p>
-                      <p className="text-[11px] text-muted-foreground dark:text-[#9DB0A9] mt-0.5">
+                      <p className="text-[11px] text-muted-foreground dark:text-muted-foreground mt-0.5">
                         Vraj Vihar Complex, Char Rasta
                       </p>
                     </div>
                   </div>
 
-                  <div className="p-3.5 rounded-2xl bg-muted/40 dark:bg-[#0B1210] border border-border/60 dark:border-white/10 flex items-center justify-between gap-3">
+                  <div className="p-3.5 rounded-2xl bg-muted/40 dark:bg-muted border border-border/60 dark:border-white/10 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <div className="h-9 w-9 rounded-xl bg-emerald-500/10 dark:bg-[#12A488]/15 text-emerald-600 dark:text-[#3FD1B3] grid place-items-center shrink-0">
+                      <div className="h-9 w-9 rounded-xl bg-emerald-500/10 dark:bg-primary/15 text-emerald-800 dark:text-primary grid place-items-center shrink-0">
                         <Phone className="h-4 w-4" />
                       </div>
                       <div className="text-xs">
                         <span className="font-bold text-foreground block">Have a Question?</span>
-                        <p className="text-muted-foreground dark:text-[#9DB0A9]">
+                        <p className="text-muted-foreground dark:text-muted-foreground">
                           Direct Depot Helpline
                         </p>
                       </div>
@@ -1380,13 +1402,13 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
                         onClick={() =>
                           openDoctorSupportWhatsApp(activeOrder.data!.orderId, user?.fullName)
                         }
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-[#12A488] dark:hover:bg-[#3FD1B3] text-white dark:text-[#04110E] font-bold text-xs shadow-xs transition-colors"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-primary dark:hover:bg-primary/90 text-white dark:text-primary-foreground font-bold text-xs shadow-xs transition-colors"
                       >
                         <MessageSquare className="h-3 w-3" /> WhatsApp
                       </button>
                       <a
                         href="tel:+919727076119"
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-primary hover:bg-primary/90 dark:bg-[#10201C] dark:border dark:border-white/15 dark:text-[#F2F6F4] font-bold text-xs shadow-xs transition-colors"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-primary hover:bg-primary/90 dark:bg-card dark:border dark:border-white/15 dark:text-foreground font-bold text-xs shadow-xs transition-colors"
                       >
                         <Phone className="h-3 w-3" /> Call
                       </a>
@@ -1397,14 +1419,14 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
                 {/* Items inside this order breakdown */}
                 {activeOrder.data.products && activeOrder.data.products.length > 0 && (
                   <div className="space-y-2 pt-2 border-t border-border/60 dark:border-white/10">
-                    <span className="text-xs font-bold text-muted-foreground dark:text-[#9DB0A9] uppercase tracking-wider block">
+                    <span className="text-xs font-bold text-muted-foreground dark:text-muted-foreground uppercase tracking-wider block">
                       Items in this order:
                     </span>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {activeOrder.data.products.map((item, idx) => (
                         <div
                           key={idx}
-                          className="flex items-center gap-3 p-2.5 rounded-xl bg-background dark:bg-[#070B0A] border border-border/80 dark:border-white/10"
+                          className="flex items-center gap-3 p-2.5 rounded-xl bg-background dark:bg-background border border-border/80 dark:border-white/10"
                         >
                           {item.image ? (
                             <img
@@ -1413,7 +1435,7 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
                               className="h-10 w-10 rounded-lg object-cover border dark:border-white/10 shrink-0"
                             />
                           ) : (
-                            <div className="h-10 w-10 rounded-lg bg-muted dark:bg-[#0B1210] grid place-items-center text-muted-foreground dark:text-[#9DB0A9] shrink-0">
+                            <div className="h-10 w-10 rounded-lg bg-muted dark:bg-muted grid place-items-center text-muted-foreground dark:text-muted-foreground shrink-0">
                               <Package className="h-5 w-5" />
                             </div>
                           )}
@@ -1421,7 +1443,7 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
                             <div className="text-xs font-semibold truncate text-foreground">
                               {item.name}
                             </div>
-                            <div className="text-[11px] text-muted-foreground dark:text-[#9DB0A9]">
+                            <div className="text-[11px] text-muted-foreground dark:text-muted-foreground">
                               {item.brand} • Qty: {item.quantity}
                             </div>
                           </div>
@@ -1450,10 +1472,10 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
         ) : !history.data?.length ? (
           <EmptyBanner label="No past orders recorded" />
         ) : (
-          <Card className="overflow-hidden rounded-2xl border dark:border-white/10 dark:bg-gradient-to-br dark:from-[#10201C] dark:to-[#0A100F] shadow-xs">
+          <Card className="overflow-hidden rounded-2xl border dark:border-white/10 dark:bg-card shadow-xs">
             <Table>
               <TableHeader>
-                <TableRow className="bg-muted/30 dark:bg-[#0B1210] dark:border-white/10">
+                <TableRow className="bg-muted/30 dark:bg-muted dark:border-white/10">
                   <TableHead className="font-bold text-foreground">Order #</TableHead>
                   <TableHead className="font-bold text-foreground">Items</TableHead>
                   <TableHead className="font-bold text-foreground">Total Amount</TableHead>
@@ -1471,11 +1493,11 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
                     key={o.orderId}
                     className="hover:bg-muted/40 hover:dark:bg-white/5 dark:border-white/10 transition-colors"
                   >
-                    <TableCell className="font-mono font-bold text-xs text-primary dark:text-[#3FD1B3]">
+                    <TableCell className="font-mono font-bold text-xs text-primary dark:text-primary">
                       {o.orderId}
                     </TableCell>
                     <TableCell>
-                      <span className="text-xs font-semibold bg-muted dark:bg-[#0B1210] dark:border dark:border-white/10 px-2 py-0.5 rounded-md text-foreground">
+                      <span className="text-xs font-semibold bg-muted dark:bg-muted dark:border dark:border-white/10 px-2 py-0.5 rounded-md text-foreground">
                         {o.itemCount} item{o.itemCount > 1 ? "s" : ""}
                       </span>
                     </TableCell>
@@ -1485,23 +1507,22 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
                     <TableCell>
                       <div className="space-y-1">
                         {o.paymentMethod?.toLowerCase() === "razorpay" ? (
-                          <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-500/10 dark:bg-[#12A488]/15 text-sky-700 dark:text-[#3FD1B3] border border-sky-500/20 dark:border-[#12A488]/30">
-                            <CreditCard className="h-3 w-3 text-sky-600 dark:text-[#3FD1B3]" />{" "}
+                          <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-500/10 dark:bg-primary/15 text-sky-700 dark:text-primary border border-sky-500/20 dark:border-[#12A488]/30">
+                            <CreditCard className="h-3 w-3 text-sky-600 dark:text-primary" />{" "}
                             Razorpay
                           </div>
                         ) : (
-                          <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 dark:bg-[#12A488]/15 text-emerald-700 dark:text-[#3FD1B3] border border-emerald-500/20 dark:border-[#12A488]/30">
-                            <Banknote className="h-3 w-3 text-emerald-600 dark:text-[#3FD1B3]" />{" "}
-                            COD
+                          <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 dark:bg-primary/15 text-emerald-700 dark:text-primary border border-emerald-500/20 dark:border-[#12A488]/30">
+                            <Banknote className="h-3 w-3 text-emerald-800 dark:text-primary" /> COD
                           </div>
                         )}
                         <div>
                           {o.paymentStatus?.toLowerCase() === "paid" ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-[#3FD1B3]">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 dark:text-primary">
                               <CheckCircle2 className="h-3 w-3" /> Paid
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 dark:text-amber-400">
                               🟡 Pending
                             </span>
                           )}
@@ -1511,28 +1532,50 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
                     <TableCell>
                       <StatusBadge status={o.status as any} />
                     </TableCell>
-                    <TableCell className="text-muted-foreground dark:text-[#9DB0A9] text-xs whitespace-nowrap">
+                    <TableCell className="text-muted-foreground dark:text-muted-foreground text-xs whitespace-nowrap">
                       {o.date}
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-1.5">
+                        {online &&
+                          o.id &&
+                          o.status === "pending" &&
+                          o.paymentStatus === "pending" &&
+                          o.paymentMethod === "razorpay" && (
+                            <Button
+                              size="sm"
+                              onClick={() =>
+                                payForOrder(
+                                  o.id!,
+                                  o.orderId,
+                                  user?.fullName || "",
+                                  user?.email || "",
+                                  user?.phone || "",
+                                  () => {
+                                    history.retry();
+                                    activeOrder.retry();
+                                  },
+                                )
+                              }
+                            >
+                              Pay now
+                            </Button>
+                          )}
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() =>
-                            setSelectedInvoiceOrder(buildInvoiceDataFromDoctorOrder(o, user))
-                          }
-                          className="text-xs h-8 font-semibold border-primary/30 dark:border-[#12A488]/30 text-primary dark:text-[#3FD1B3] hover:bg-primary/10 dark:hover:bg-[#12A488]/15 gap-1 px-2.5"
+                          onClick={() => setSelectedInvoiceOrder(o)}
+                          className="text-xs h-8 font-semibold border-primary/30 dark:border-[#12A488]/30 text-primary dark:text-primary hover:bg-primary/10 dark:hover:bg-[#12A488]/15 gap-1 px-2.5"
                           title="View & Download Tally GST Invoice"
                         >
                           <FileText className="h-3.5 w-3.5" />
-                          GST Bill
+                          {o.invoiceNumber ? "GST Bill" : "Summary"}
                         </Button>
                         <Button
                           variant="ghost"
                           size="icon"
                           onClick={() => openDoctorSupportWhatsApp(o.orderId, user?.fullName)}
-                          className="h-8 w-8 text-emerald-600 dark:text-[#3FD1B3] hover:bg-emerald-500/10 dark:hover:bg-[#12A488]/15"
+                          className="h-8 w-8 text-emerald-800 dark:text-primary hover:bg-emerald-500/10 dark:hover:bg-[#12A488]/15"
                           title="Inquire on WhatsApp"
                         >
                           <MessageSquare className="h-3.5 w-3.5" />
@@ -1645,8 +1688,8 @@ function NotificationsSection({ onNavigate }: { onNavigate: (tab: string) => voi
           onClick={() => setFilter("all")}
           className={`rounded-xl text-xs h-8 px-3.5 ${
             filter === "all"
-              ? "dark:bg-[#12A488] dark:text-[#04110E] font-bold"
-              : "dark:text-[#9DB0A9] hover:dark:text-[#F2F6F4]"
+              ? "dark:bg-primary dark:text-primary-foreground font-bold"
+              : "dark:text-muted-foreground hover:dark:text-foreground"
           }`}
         >
           All ({notifications.length})
@@ -1657,8 +1700,8 @@ function NotificationsSection({ onNavigate }: { onNavigate: (tab: string) => voi
           onClick={() => setFilter("order")}
           className={`rounded-xl text-xs h-8 px-3.5 ${
             filter === "order"
-              ? "dark:bg-[#12A488] dark:text-[#04110E] font-bold"
-              : "dark:text-[#9DB0A9] hover:dark:text-[#F2F6F4]"
+              ? "dark:bg-primary dark:text-primary-foreground font-bold"
+              : "dark:text-muted-foreground hover:dark:text-foreground"
           }`}
         >
           <ShoppingBag className="h-3.5 w-3.5 mr-1.5" /> Orders & Delivery (
@@ -1670,8 +1713,8 @@ function NotificationsSection({ onNavigate }: { onNavigate: (tab: string) => voi
           onClick={() => setFilter("stock")}
           className={`rounded-xl text-xs h-8 px-3.5 ${
             filter === "stock"
-              ? "dark:bg-[#12A488] dark:text-[#04110E] font-bold"
-              : "dark:text-[#9DB0A9] hover:dark:text-[#F2F6F4]"
+              ? "dark:bg-primary dark:text-primary-foreground font-bold"
+              : "dark:text-muted-foreground hover:dark:text-foreground"
           }`}
         >
           <Package className="h-3.5 w-3.5 mr-1.5 text-amber-500" /> Wishlist & Restock (
@@ -1683,12 +1726,12 @@ function NotificationsSection({ onNavigate }: { onNavigate: (tab: string) => voi
       {loading ? (
         <LoadingSpinner label="Checking live alerts..." />
       ) : filtered.length === 0 ? (
-        <Card className="p-12 text-center space-y-3 rounded-3xl border-dashed dark:border-white/10 dark:bg-gradient-to-br dark:from-[#10201C] dark:to-[#0A100F]">
-          <div className="h-14 w-14 rounded-2xl bg-primary/10 dark:bg-[#12A488]/15 text-primary dark:text-[#3FD1B3] mx-auto grid place-items-center">
+        <Card className="p-12 text-center space-y-3 rounded-3xl border-dashed dark:border-white/10 dark:bg-card">
+          <div className="h-14 w-14 rounded-2xl bg-primary/10 dark:bg-primary/15 text-primary dark:text-primary mx-auto grid place-items-center">
             <Bell className="h-7 w-7 opacity-70" />
           </div>
           <h3 className="font-bold text-lg text-foreground">No Notifications</h3>
-          <p className="text-xs text-muted-foreground dark:text-[#9DB0A9] max-w-sm mx-auto leading-relaxed">
+          <p className="text-xs text-muted-foreground dark:text-muted-foreground max-w-sm mx-auto leading-relaxed">
             You're all caught up! New orders placed, Vadodara dispatch milestones, and restocked
             wishlist items will appear here automatically.
           </p>
@@ -1701,7 +1744,7 @@ function NotificationsSection({ onNavigate }: { onNavigate: (tab: string) => voi
               onClick={() => handleItemClick(n)}
               className={`p-4 rounded-2xl border transition-all cursor-pointer hover:shadow-md hover:border-primary/40 dark:hover:border-[#3FD1B3]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
                 !n.isRead
-                  ? "bg-primary/5 dark:bg-[#10201C] border-primary/30 dark:border-[#12A488]/40 shadow-xs"
+                  ? "bg-primary/5 dark:bg-card border-primary/30 dark:border-[#12A488]/40 shadow-xs"
                   : "bg-card dark:bg-[#0A100F] border-border/70 dark:border-white/10 opacity-90"
               }`}
             >
@@ -1709,10 +1752,10 @@ function NotificationsSection({ onNavigate }: { onNavigate: (tab: string) => voi
                 <div
                   className={`h-11 w-11 rounded-2xl grid place-items-center shrink-0 ${
                     n.type === "order"
-                      ? "bg-primary/15 dark:bg-[#12A488]/15 text-primary dark:text-[#3FD1B3]"
+                      ? "bg-primary/15 dark:bg-primary/15 text-primary dark:text-primary"
                       : n.type === "stock"
-                        ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
-                        : "bg-secondary dark:bg-[#0B1210] text-foreground"
+                        ? "bg-amber-500/15 text-amber-800 dark:text-amber-400"
+                        : "bg-secondary dark:bg-muted text-foreground"
                   }`}
                 >
                   {n.type === "order" ? (
@@ -1730,11 +1773,11 @@ function NotificationsSection({ onNavigate }: { onNavigate: (tab: string) => voi
                     {!n.isRead && (
                       <span className="h-2 w-2 rounded-full bg-primary dark:bg-[#3FD1B3] animate-pulse" />
                     )}
-                    <span className="text-[11px] text-muted-foreground dark:text-[#9DB0A9] flex items-center gap-1">
+                    <span className="text-[11px] text-muted-foreground dark:text-muted-foreground flex items-center gap-1">
                       <Clock className="h-3 w-3" /> {n.time}
                     </span>
                   </div>
-                  <p className="text-xs text-muted-foreground dark:text-[#9DB0A9] leading-relaxed">
+                  <p className="text-xs text-muted-foreground dark:text-muted-foreground leading-relaxed">
                     {n.message}
                   </p>
                 </div>
@@ -1745,7 +1788,7 @@ function NotificationsSection({ onNavigate }: { onNavigate: (tab: string) => voi
                   <Button
                     variant="secondary"
                     size="sm"
-                    className="rounded-xl text-xs h-8 px-3 font-semibold dark:bg-[#0B1210] dark:border dark:border-white/10 dark:text-[#F2F6F4] hover:dark:bg-[#10201C]"
+                    className="rounded-xl text-xs h-8 px-3 font-semibold dark:bg-muted dark:border dark:border-white/10 dark:text-foreground hover:dark:bg-card"
                   >
                     {n.actionTab === "orders"
                       ? "Track Order"

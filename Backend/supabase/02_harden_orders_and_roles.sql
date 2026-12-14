@@ -198,11 +198,11 @@ CREATE TRIGGER trg_protect_profile_fields_trigger
 
 -- Clean, recursion-free RLS policies for profiles:
 CREATE POLICY "Users can view own profile or admins view all"
-  ON public.profiles FOR SELECT
+  ON public.profiles FOR SELECT TO authenticated
   USING (auth.uid() = id OR public.is_staff());
 
 CREATE POLICY "Users can update their own profile or admins update all"
-  ON public.profiles FOR UPDATE
+  ON public.profiles FOR UPDATE TO authenticated
   USING (auth.uid() = id OR public.is_staff())
   WITH CHECK (auth.uid() = id OR public.is_staff());
 
@@ -213,37 +213,37 @@ CREATE POLICY "Anyone can view active products"
   ON public.products FOR SELECT USING (true);
 
 CREATE POLICY "Admins and shop owners can insert products"
-  ON public.products FOR INSERT WITH CHECK (public.is_staff());
+  ON public.products FOR INSERT TO authenticated WITH CHECK (public.is_staff());
 
 CREATE POLICY "Admins and shop owners can update products"
-  ON public.products FOR UPDATE USING (public.is_staff());
+  ON public.products FOR UPDATE TO authenticated USING (public.is_staff());
 
 CREATE POLICY "Admins and shop owners can delete products"
-  ON public.products FOR DELETE USING (public.is_staff());
+  ON public.products FOR DELETE TO authenticated USING (public.is_staff());
 
 -- ------------------------------------------------------------------------------
 -- 6. ORDERS TABLE: CUSTOMER CREATION VIA RPC ONLY, STAFF DIRECT MANAGEMENT
 -- ------------------------------------------------------------------------------
 CREATE POLICY "Users can view their own orders"
-  ON public.orders FOR SELECT
+  ON public.orders FOR SELECT TO authenticated
   USING (auth.uid() = user_id OR public.is_staff());
 
 -- Direct customer INSERT is revoked; all customer purchases must pass through create_doctor_order()
 CREATE POLICY "Admins and shop owners can insert orders"
-  ON public.orders FOR INSERT WITH CHECK (public.is_staff());
+  ON public.orders FOR INSERT TO authenticated WITH CHECK (public.is_staff());
 
 -- Direct customer UPDATE is revoked; order status & payments are managed by staff or cancel_doctor_order()
 CREATE POLICY "Admins and shop owners can update orders"
-  ON public.orders FOR UPDATE USING (public.is_staff());
+  ON public.orders FOR UPDATE TO authenticated USING (public.is_staff());
 
 CREATE POLICY "Admins and shop owners can delete orders"
-  ON public.orders FOR DELETE USING (public.is_staff());
+  ON public.orders FOR DELETE TO authenticated USING (public.is_staff());
 
 -- ------------------------------------------------------------------------------
 -- 7. ORDER ITEMS TABLE: SCOPED ACCESS & STAFF MANAGEMENT
 -- ------------------------------------------------------------------------------
 CREATE POLICY "Users can view order items for their orders"
-  ON public.order_items FOR SELECT
+  ON public.order_items FOR SELECT TO authenticated
   USING (
     EXISTS (
       SELECT 1 FROM public.orders o
@@ -252,26 +252,26 @@ CREATE POLICY "Users can view order items for their orders"
   );
 
 CREATE POLICY "Admins and shop owners can manage order items"
-  ON public.order_items FOR ALL USING (public.is_staff());
+  ON public.order_items FOR ALL TO authenticated USING (public.is_staff());
 
 -- ------------------------------------------------------------------------------
 -- 8. STORAGE: LOCK PRODUCT IMAGE MANAGEMENT TO STAFF
 -- ------------------------------------------------------------------------------
 DROP POLICY IF EXISTS "Admins can upload product images" ON storage.objects;
 CREATE POLICY "Admins can upload product images"
-  ON storage.objects FOR INSERT WITH CHECK (
+  ON storage.objects FOR INSERT TO authenticated WITH CHECK (
     bucket_id = 'product-images' AND public.is_staff()
   );
 
 DROP POLICY IF EXISTS "Admins can update product images" ON storage.objects;
 CREATE POLICY "Admins can update product images"
-  ON storage.objects FOR UPDATE USING (
+  ON storage.objects FOR UPDATE TO authenticated USING (
     bucket_id = 'product-images' AND public.is_staff()
   );
 
 DROP POLICY IF EXISTS "Admins can delete product images" ON storage.objects;
 CREATE POLICY "Admins can delete product images"
-  ON storage.objects FOR DELETE USING (
+  ON storage.objects FOR DELETE TO authenticated USING (
     bucket_id = 'product-images' AND public.is_staff()
   );
 
@@ -568,7 +568,7 @@ BEGIN
   END IF;
 
   -- 2. Authorization check: Must be the order creator or depot staff
-  IF v_order.user_id != auth.uid() AND NOT public.is_staff(auth.uid()) THEN
+  IF v_order.user_id IS DISTINCT FROM auth.uid() AND NOT public.is_staff(auth.uid()) THEN
     RETURN pg_catalog.jsonb_build_object('success', false, 'message', 'Unauthorized to cancel this order');
   END IF;
 
@@ -583,7 +583,7 @@ BEGIN
   END IF;
 
   -- 5. State validation: Doctors can only cancel orders in 'pending' status
-  IF v_order.order_status != 'pending' AND NOT public.is_staff(auth.uid()) THEN
+  IF v_order.order_status = 'delivered' OR (v_order.order_status != 'pending' AND NOT public.is_staff(auth.uid())) THEN
     RETURN pg_catalog.jsonb_build_object('success', false, 'message', 'Only pending orders can be cancelled online');
   END IF;
 
@@ -592,7 +592,7 @@ BEGIN
     SELECT product_id, pg_catalog.sum(quantity) AS qty
     FROM public.order_items
     WHERE order_id = p_order_id AND product_id IS NOT NULL
-    GROUP BY product_id
+    GROUP BY product_id ORDER BY product_id
   LOOP
     UPDATE public.products
     SET

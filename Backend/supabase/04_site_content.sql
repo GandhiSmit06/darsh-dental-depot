@@ -1,6 +1,6 @@
 -- =============================================================================
 -- Website content managed from the admin dashboard ("Website Content" tab).
--- Run after 01–03. Safe to re-run.
+-- Run after 02. Safe to re-run.
 -- =============================================================================
 
 -- One row per editable field. `key` matches a data-cms key in src/site/*.html
@@ -21,15 +21,15 @@ create policy "Anyone can read site content"
 
 drop policy if exists "Staff can insert site content" on public.site_content;
 create policy "Staff can insert site content"
-  on public.site_content for insert with check (public.is_staff());
+  on public.site_content for insert to authenticated with check (public.is_staff());
 
 drop policy if exists "Staff can update site content" on public.site_content;
 create policy "Staff can update site content"
-  on public.site_content for update using (public.is_staff()) with check (public.is_staff());
+  on public.site_content for update to authenticated using (public.is_staff()) with check (public.is_staff());
 
 drop policy if exists "Staff can delete site content" on public.site_content;
 create policy "Staff can delete site content"
-  on public.site_content for delete using (public.is_staff());
+  on public.site_content for delete to authenticated using (public.is_staff());
 
 create or replace function public.touch_site_content()
 returns trigger language plpgsql set search_path = '' as $$
@@ -56,12 +56,15 @@ create policy "Public site media access"
 
 drop policy if exists "Staff can upload site media" on storage.objects;
 create policy "Staff can upload site media"
-  on storage.objects for insert with check (bucket_id = 'site-media' and public.is_staff());
+  on storage.objects for insert to authenticated with check (bucket_id = 'site-media' and public.is_staff());
 
 drop policy if exists "Staff can update site media" on storage.objects;
 create policy "Staff can update site media"
-  on storage.objects for update using (bucket_id = 'site-media' and public.is_staff());
+  on storage.objects for update to authenticated using (bucket_id = 'site-media' and public.is_staff());
 
 drop policy if exists "Staff can delete site media" on storage.objects;
 create policy "Staff can delete site media"
-  on storage.objects for delete using (bucket_id = 'site-media' and public.is_staff());
+  on storage.objects for delete to authenticated using (bucket_id = 'site-media' and public.is_staff());
+
+grant select on public.site_content to anon, authenticated;
+grant insert,update,delete on public.site_content to authenticated;

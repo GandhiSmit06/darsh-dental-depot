@@ -8,8 +8,9 @@ export const defaultSettings = {
   phoneRaw: "919727076119",
   hours: "Mon–Sat: 10 AM – 8:30 PM",
   address:
-    "FF-10/11, Vraj Vihar Complex, Char Rasta, Opp. Kachhia Patel Wadi, Shiyabaug, Kevdabaug, Vadodara, Gujarat 390001",
-  mapsQuery: "Vraj Vihar Complex, Shiyabaug, Kevdabaug, Vadodara, Gujarat 390001",
+    "FF-10/11, Vraj Vihar Complex, Char Rasta, Opp. Kachhia Patel Wadi, Shiyabaug, Vadodara, Gujarat 390001",
+  mapsQuery:
+    "Darsh Dental Depot, FF-10/11, Vraj Vihar Complex, Char Rasta, Opp. Kachhia Patel Wadi, Shiyabaug, Vadodara, Gujarat 390001",
 };
 
 export type Category = { id: string; name: string; img: string; blurb: string };
@@ -31,6 +32,8 @@ export type CatalogProduct = {
   img: string;
   rating: number;
   reviews: number;
+  available: number;
+  sku: string;
   stock: "in" | "low" | "out";
   unit?: string;
   featured?: boolean;

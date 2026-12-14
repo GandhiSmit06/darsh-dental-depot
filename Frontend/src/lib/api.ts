@@ -2,7 +2,6 @@
 // Direct client-side connection to Supabase for Auth, Database (PostgreSQL), and Storage.
 
 import { supabase, type Profile, type Product as SupabaseProduct } from "./supabase";
-import { phoneAuth } from "./firebase";
 
 export class ApiError extends Error {
   status: number;
@@ -16,11 +15,6 @@ export class ApiError extends Error {
   }
 }
 
-function getAccessToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem("sb-token") || sessionStorage.getItem("sb-token");
-}
-
 export function setTokens(accessToken: string, refreshToken: string) {
   if (typeof window === "undefined") return;
   localStorage.setItem("sb-token", accessToken);
@@ -32,6 +26,7 @@ export function clearTokens() {
   localStorage.removeItem("sb-token");
   localStorage.removeItem("sb-refresh-token");
   localStorage.removeItem("ddd_current_user_id");
+  localStorage.removeItem("ddd_portal_role");
 }
 
 // ─── Types & Interfaces ─────────────────────────────────────────────────────
@@ -76,6 +71,9 @@ export interface ProductResponse {
   brand: string;
   category: string;
   sellingPrice: number;
+  priceBeforeGst?: number;
+  unit?: string;
+  mrp?: number;
   price?: number;
   purchasePrice?: number;
   stock: number;
@@ -140,7 +138,7 @@ export interface DoctorWishlistItem {
   imageUrl: string;
 }
 
-export interface DoctorActiveOrder {
+export interface DoctorActiveOrder extends DoctorOrderHistoryItem {
   id: string;
   orderId: string;
   itemCount: number;
@@ -169,7 +167,10 @@ export interface DoctorOrderHistoryItem {
   paymentId?: string;
   date: string;
   rawDate?: string;
+  invoiceNumber?: string;
+  invoiceDate?: string;
   shippingAddress?: {
+    gstin?: string;
     clinicName?: string;
     contactName?: string;
     contactPhone?: string;
@@ -179,21 +180,12 @@ export interface DoctorOrderHistoryItem {
     state?: string;
     pincode?: string;
   };
-  items?: Array<{
-    id?: string;
-    productId?: string;
-    name: string;
-    quantity: number;
-    price: number;
-    image?: string;
-    brand?: string;
-    hsn?: string;
-    gstRate?: number;
-  }>;
+  items?: ShopOrderItem[];
 }
 
 export interface PlaceOrderPayload {
   address: {
+    gstin?: string;
     clinicName?: string;
     contactName?: string;
     contactPhone?: string;
@@ -231,6 +223,8 @@ export interface ShopInventoryItem {
 export type InventoryItem = ShopInventoryItem;
 
 export interface ShopOrderItem {
+  productId?: string;
+  taxableAmount?: number;
   id?: string;
   name: string;
   brand?: string;
@@ -259,7 +253,12 @@ export interface ShopOrder {
   paymentId?: string;
   date: string;
   rawDate?: string;
+  invoiceNumber?: string;
+  invoiceDate?: string;
   shippingAddress?: {
+    contactName?: string;
+    clinicName?: string;
+    landmark?: string;
     street?: string;
     city?: string;
     state?: string;
@@ -402,6 +401,9 @@ export interface CreateProductPayload {
   stock: number;
   purchasePrice: number;
   sellingPrice: number;
+  priceBeforeGst?: number;
+  unit?: string;
+  mrp?: number;
   price?: number;
   brand?: string;
   manufacturer?: string;
@@ -430,7 +432,80 @@ export interface User {
 }
 
 // ─── Helper: Format Product ─────────────────────────────────────────────────
-function mapProduct(p: any): ProductResponse {
+async function readPages(
+  query: (
+    start: number,
+    end: number,
+  ) => PromiseLike<{ data: any[] | null; count: number | null; error: { message: string } | null }>,
+) {
+  const rows: any[] = [];
+  for (;;) {
+    const { data, error, count } = await query(rows.length, rows.length + 499);
+    if (error) throw new ApiError(503, error.message);
+    if (!data?.length) break;
+    rows.push(...data);
+    if (count != null && rows.length >= count) break;
+  }
+  return rows;
+}
+async function catalog(staff = false) {
+  const data = await readPages((from, to) => {
+    let query = supabase.from("products").select("*", { count: "exact" });
+    if (!staff) query = query.neq("status", "inactive");
+    return query.order("created_at", { ascending: false }).order("id").range(from, to);
+  });
+  return data.map((p) => mapProduct(p, staff));
+}
+function orderSummary(o: any) {
+  const items: ShopOrderItem[] = (o.order_items || [])
+    .sort((a: any, b: any) => a.line_number - b.line_number)
+    .map((line: any) => ({
+      id: line.id,
+      productId: line.product_id,
+      name: line.name,
+      brand: line.brand,
+      hsn: line.hsn_code,
+      gstRate: line.gst_percentage == null ? undefined : Number(line.gst_percentage),
+      unit: line.unit,
+      taxableAmount: line.taxable_amount == null ? undefined : Number(line.taxable_amount),
+      price: Number(line.price),
+      quantity: Number(line.quantity),
+      image: line.image,
+    }));
+  const a = o.shipping_address || {};
+  return {
+    id: o.id,
+    _id: o.id,
+    orderId: o.order_number,
+    invoiceNumber: o.invoice_number,
+    invoiceDate: o.invoice_date,
+    customerName: a.contactName || o.profiles?.full_name || "Doctor",
+    customerEmail: o.profiles?.email || "",
+    clinicName: a.clinicName || o.profiles?.clinic_name,
+    contactPhone: a.contactPhone || o.profiles?.phone,
+    itemCount: items.reduce((n, i) => n + i.quantity, 0),
+    subtotal: Number(o.subtotal),
+    taxAmount: Number(o.tax_amount),
+    total: Number(o.total_price),
+    status: o.order_status,
+    paymentStatus: o.payment_status,
+    paymentMethod: o.payment_method,
+    paymentId: o.payment_id,
+    rawDate: o.created_at,
+    createdAt: o.created_at,
+    date: new Date(o.created_at).toLocaleString("en-IN", {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: "Asia/Kolkata",
+    }),
+    items,
+    products: items.map((i) => ({ ...i, brand: i.brand || "" })),
+    shippingAddress: { ...a, street: a.street || a.address },
+  };
+}
+function mapProduct(p: any, staff = false): ProductResponse {
+  const expired =
+    p.expiry_date && p.expiry_date < new Date(Date.now() + 19800000).toISOString().slice(0, 10);
   return {
     _id: p.id,
     id: p.id,
@@ -438,10 +513,17 @@ function mapProduct(p: any): ProductResponse {
     brand: p.brand || "Darsh Dental Depot",
     category: p.category,
     sellingPrice: Number(p.selling_price || 0),
-    price: Number(p.selling_price || 0),
+    price: Number(
+      p.discount_price > 0 && p.discount_price < p.selling_price
+        ? p.discount_price
+        : p.selling_price,
+    ),
+    priceBeforeGst: p.price_before_gst ?? undefined,
+    unit: p.unit,
+    mrp: p.mrp,
     purchasePrice: Number(p.purchase_price || 0),
     discountPrice: p.discount_price ? Number(p.discount_price) : undefined,
-    stock: Number(p.stock || 0),
+    stock: !staff && (expired || p.status !== "active") ? 0 : Number(p.stock || 0),
     rating: Number(p.rating || 0),
     reviewCount: Number(p.review_count || 0),
     images:
@@ -457,7 +539,7 @@ function mapProduct(p: any): ProductResponse {
     description: p.description || "",
     batchNumber: p.batch_number,
     hsnCode: p.hsn_code,
-    gstPercentage: Number(p.gst_percentage || 18),
+    gstPercentage: Number(p.gst_percentage ?? 0),
     manufacturer: p.manufacturer,
     expiryDate: p.expiry_date,
     status: p.status || "active",
@@ -487,11 +569,6 @@ function getCurrentUserScope(): string {
   try {
     const directUserId = localStorage.getItem("ddd_current_user_id");
     if (directUserId) return directUserId.toLowerCase().trim();
-
-    const sbToken = localStorage.getItem("sb-token") || sessionStorage.getItem("sb-token");
-    if (sbToken && !sbToken.includes(".")) {
-      return sbToken.toLowerCase().trim();
-    }
   } catch {
     // ignore
   }
@@ -506,10 +583,40 @@ function getWishlistKey(): string {
   return `ddd_wishlist_${getCurrentUserScope()}`;
 }
 
+export function selectPortalAccount(user: AuthUser) {
+  const id = user._id || user.id;
+  if (!id) return;
+  localStorage.setItem("ddd_current_user_id", id);
+  localStorage.setItem("ddd_portal_role", user.role);
+  if (user.role !== "doctor") return;
+  const guest = readCart("ddd_cart_guest");
+  if (!guest.length) return;
+  const cart = getLocalCart();
+  for (const item of guest) {
+    const existing = cart.find((line) => line.productId === item.productId);
+    if (existing) existing.quantity += item.quantity;
+    else cart.push(item);
+  }
+  saveLocalCart(cart);
+  localStorage.removeItem("ddd_cart_guest");
+}
+
 function getLocalCart(): DoctorCartItem[] {
+  return readCart(getCartKey());
+}
+
+function readCart(key: string): DoctorCartItem[] {
   if (typeof window === "undefined") return [];
   try {
-    return JSON.parse(localStorage.getItem(getCartKey()) || "[]");
+    const items = JSON.parse(localStorage.getItem(key) || "[]");
+    return Array.isArray(items)
+      ? items.filter(
+          (item) =>
+            typeof item?.productId === "string" &&
+            Number.isSafeInteger(item.quantity) &&
+            item.quantity > 0,
+        )
+      : [];
   } catch {
     return [];
   }
@@ -543,6 +650,42 @@ function saveLocalWishlist(items: DoctorWishlistItem[]) {
 
 // ─── Authentication API (Supabase Auth) ─────────────────────────────────────
 
+async function registeredEmail(identifier: string) {
+  const value = identifier.trim().toLowerCase();
+  if (value.includes("@")) return value;
+  throw new ApiError(400, "Use the email address registered to your clinic.");
+}
+
+async function activeProfile(id: string, email?: string) {
+  const { data: profile, error } = await supabase
+    .from("profiles")
+    .select("*")
+    .eq("id", id)
+    .single();
+  if (error || !profile) throw new ApiError(503, "Unable to load your account. Please try again.");
+  if (profile.is_active === false) {
+    await supabase.auth.signOut({ scope: "local" });
+    throw new ApiError(403, "This account is inactive. Please contact the depot.");
+  }
+  return mapProfileToUser(profile, email);
+}
+
+async function verifyEmailCode(email: string, code: string, type: "signup" | "email") {
+  const { data, error } = await supabase.auth.verifyOtp({ email, token: code.trim(), type });
+  if (error || !data.session)
+    throw new ApiError(400, "Invalid or expired code. Request a new one.");
+  const user = await activeProfile(data.session.user.id, data.session.user.email);
+  return {
+    success: true,
+    message: "Email verified",
+    data: {
+      user,
+      accessToken: data.session.access_token,
+      refreshToken: data.session.refresh_token,
+    },
+  };
+}
+
 export const authApi = {
   // Sign up doctor and create profile in Supabase
   register: async (data: RegisterPayload) => {
@@ -565,77 +708,27 @@ export const authApi = {
       throw new ApiError(400, error.message);
     }
 
-    // Insert or update profile explicitly to ensure immediate availability
-    if (authData.user) {
-      await supabase.from("profiles").upsert({
-        id: authData.user.id,
-        email: data.email.toLowerCase().trim(),
-        full_name: data.fullName,
-        phone: data.phone,
-        clinic_name: data.clinicName || "",
-        address: data.address || "",
-        medical_registration_number: data.medicalRegistrationNumber || "",
-        role: "doctor",
-        is_verified: false,
-        is_active: true,
-      });
-    }
-
+    // The database signup trigger creates a doctor profile, including when email confirmation is required.
     return {
       success: true,
-      message: "Doctor registration successful! You can now log in.",
+      needsConfirmation: !authData.session,
+      message: authData.session
+        ? "Clinic registered."
+        : "Check your email to confirm registration.",
     };
   },
 
   sendRegisterOtp: async (data: RegisterPayload) => {
-    return authApi.register(data);
+    const { error } = await supabase.auth.resend({ type: "signup", email: data.email });
+    if (error) throw new ApiError(400, error.message);
+    return { success: true, message: "Check your email for the new confirmation." };
   },
 
-  verifyRegisterOtp: async (data: { email: string; otp: string }) => {
-    // If OTP verification is attempted, get existing session or sign in
-    const { data: sessionData, error } = await supabase.auth.getSession();
-    if (error || !sessionData.session) {
-      throw new ApiError(400, "Registration completed. Please sign in with your password.");
-    }
-    const profileRes = await supabase
-      .from("profiles")
-      .select("*")
-      .eq("id", sessionData.session.user.id)
-      .single();
-    const user = mapProfileToUser(profileRes.data || {}, sessionData.session.user.email);
-    return {
-      success: true,
-      message: "Registration verified!",
-      data: {
-        user,
-        accessToken: sessionData.session.access_token,
-        refreshToken: sessionData.session.refresh_token,
-      },
-    };
-  },
+  verifyRegisterOtp: async (data: { email: string; otp: string }) =>
+    verifyEmailCode(data.email, data.otp, "signup"),
 
   login: async (data: LoginPayload) => {
-    let emailToUse = (data.email || data.identifier || "").trim().toLowerCase();
-
-    // If identifier is a phone number, look up the email first
-    if (!emailToUse.includes("@") && data.phone) {
-      emailToUse = data.phone.trim();
-    }
-    if (!emailToUse.includes("@")) {
-      const cleanPhone = emailToUse.replace(/\D/g, "");
-      const phoneDigits = cleanPhone.slice(-10);
-      const { data: phoneProfile } = await supabase
-        .from("profiles")
-        .select("email")
-        .or(`phone.eq.${phoneDigits},phone.eq.+91${phoneDigits},phone.eq.91${phoneDigits}`)
-        .limit(1)
-        .maybeSingle();
-
-      if (phoneProfile?.email) {
-        emailToUse = phoneProfile.email;
-      }
-    }
-
+    const emailToUse = await registeredEmail(data.email || data.identifier || data.phone || "");
     if (!data.password) {
       throw new ApiError(400, "Password is required");
     }
@@ -653,36 +746,7 @@ export const authApi = {
       throw new ApiError(401, "User not found");
     }
 
-    // Fetch profile
-    let profileData: any = null;
-    const { data: prof } = await supabase
-      .from("profiles")
-      .select("*")
-      .eq("id", authData.user.id)
-      .maybeSingle();
-
-    if (prof) {
-      profileData = prof;
-    } else {
-      // Auto create profile if not yet created
-      const meta = authData.user.user_metadata || {};
-      const newProf = {
-        id: authData.user.id,
-        email: authData.user.email || emailToUse,
-        full_name: meta.fullName || meta.full_name || "Doctor",
-        role: meta.role || "doctor",
-        phone: meta.phone || "",
-        clinic_name: meta.clinicName || "",
-        address: meta.address || "",
-        medical_registration_number: meta.medicalRegistrationNumber || "",
-        is_verified: true,
-        is_active: true,
-      };
-      await supabase.from("profiles").insert([newProf]);
-      profileData = newProf;
-    }
-
-    const user = mapProfileToUser(profileData, authData.user.email);
+    const user = await activeProfile(authData.user.id, authData.user.email);
     setTokens(authData.session.access_token, authData.session.refresh_token);
 
     return {
@@ -697,228 +761,28 @@ export const authApi = {
   },
 
   sendLoginOtp: async (data: { identifier: string }) => {
-    const rawId = data.identifier.trim();
-    const isEmail = rawId.includes("@");
-
-    let targetEmail = "";
-    let displayTarget = "";
-
-    if (isEmail) {
-      targetEmail = rawId.toLowerCase();
-      displayTarget = targetEmail;
-
-      // Check if user exists in database first
-      const { data: profile, error: profError } = await supabase
-        .from("profiles")
-        .select("id, email, phone, full_name, role")
-        .eq("email", targetEmail)
-        .limit(1)
-        .maybeSingle();
-
-      if (!profile && !profError) {
-        throw new ApiError(
-          404,
-          "No registered clinic account found with this email. Please register your clinic first.",
-        );
-      }
-    } else {
-      // Mobile Number -> Find the associated registered email (since SMS is paid)
-      const cleanPhone = rawId.replace(/\D/g, "");
-      const phoneDigits = cleanPhone.slice(-10);
-
-      if (phoneDigits.length < 10) {
-        throw new ApiError(400, "Please enter a valid 10-digit mobile number.");
-      }
-
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("id, email, phone, full_name")
-        .or(`phone.eq.${phoneDigits},phone.eq.+91${phoneDigits},phone.eq.91${phoneDigits}`)
-        .limit(1)
-        .maybeSingle();
-
-      if (!profile || !profile.email) {
-        throw new ApiError(
-          404,
-          `No registered clinic account found for mobile number ${rawId}. Please register your clinic first or log in with your email.`,
-        );
-      }
-
-      targetEmail = profile.email.toLowerCase().trim();
-      const maskedEmail = targetEmail.replace(/(.{2})(.*)(?=@)/, "$1***");
-      displayTarget = `${maskedEmail} (linked to +91 ${phoneDigits})`;
-    }
-
-    // Generate a cryptographically secure 6-digit OTP
-    const localOtp = Math.floor(100000 + Math.random() * 900000).toString();
-
-    // Store securely in session for verification (never sent to client in response)
-    if (typeof window !== "undefined") {
-      try {
-        sessionStorage.setItem(
-          "ddd_otp_" + targetEmail,
-          JSON.stringify({
-            otp: localOtp,
-            expiresAt: Date.now() + 10 * 60 * 1000,
-          }),
-        );
-        if (!isEmail) {
-          // Also link the mobile query to this verification
-          const cleanPhone = rawId.replace(/\D/g, "").slice(-10);
-          sessionStorage.setItem("ddd_phone_email_" + cleanPhone, targetEmail);
-        }
-      } catch {
-        // ignore
-      }
-    }
-
-    // Attempt to trigger Supabase native email dispatch
-    try {
-      await supabase.auth.signInWithOtp({
-        email: targetEmail,
-        options: {
-          shouldCreateUser: false,
-        },
-      });
-    } catch {
-      // Supabase email server check
-    }
-
-    // Attempt to trigger backend/server email dispatcher
-    try {
-      await fetch("/api/send-email-otp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: targetEmail, otp: localOtp }),
-      });
-    } catch {
-      // background fetch
-    }
-
-    const maskedEmail = targetEmail.replace(/(.{2})(.*)(?=@)/, "$1***");
-
-    // Strictly DO NOT expose the OTP code in the response
+    const email = await registeredEmail(data.identifier);
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+      options: {
+        shouldCreateUser: false,
+        emailRedirectTo: window.location.href,
+      },
+    });
+    if (error) throw new ApiError(400, error.message);
     return {
       success: true,
-      type: "email" as const,
-      target: displayTarget,
-      email: targetEmail,
-      message: `A 6-digit verification code has been sent to your registered email: ${maskedEmail}.`,
+      target: email.replace(/(.{2})(.*)(?=@)/, "$1***"),
+      message: "Check your registered email for a sign-in link or code.",
     };
   },
 
-  verifyLoginOtp: async (data: { identifier: string; otp: string }) => {
-    const rawId = data.identifier.trim();
-    const isEmail = rawId.includes("@");
-    let targetEmail = "";
-
-    if (isEmail) {
-      targetEmail = rawId.toLowerCase();
-    } else {
-      const cleanPhone = rawId.replace(/\D/g, "").slice(-10);
-      let cachedEmail = "";
-      if (typeof window !== "undefined") {
-        cachedEmail = sessionStorage.getItem("ddd_phone_email_" + cleanPhone) || "";
-      }
-      if (cachedEmail) {
-        targetEmail = cachedEmail;
-      } else {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("email")
-          .or(`phone.eq.${cleanPhone},phone.eq.+91${cleanPhone},phone.eq.91${cleanPhone}`)
-          .limit(1)
-          .maybeSingle();
-
-        if (!profile || !profile.email) {
-          throw new ApiError(404, "No registered account found for this mobile number.");
-        }
-        targetEmail = profile.email.toLowerCase().trim();
-      }
-    }
-
-    let verified = false;
-
-    // 1. Verify session-stored secure OTP
-    if (typeof window !== "undefined") {
-      try {
-        const rawSaved = sessionStorage.getItem("ddd_otp_" + targetEmail);
-        if (rawSaved) {
-          const saved = JSON.parse(rawSaved);
-          if (saved.otp === data.otp.trim() && saved.expiresAt > Date.now()) {
-            verified = true;
-            sessionStorage.removeItem("ddd_otp_" + targetEmail);
-          }
-        }
-      } catch {
-        // ignore
-      }
-    }
-
-    // 2. Try Supabase OTP verification if not session-verified
-    if (!verified) {
-      try {
-        const { data: authData, error } = await supabase.auth.verifyOtp({
-          email: targetEmail,
-          token: data.otp.trim(),
-          type: "email",
-        });
-
-        if (!error && authData?.user && authData?.session) {
-          verified = true;
-          const { data: prof } = await supabase
-            .from("profiles")
-            .select("*")
-            .eq("id", authData.user.id)
-            .maybeSingle();
-          const user = mapProfileToUser(prof || {}, authData.user.email);
-          setTokens(authData.session.access_token, authData.session.refresh_token);
-
-          return {
-            success: true,
-            message: "Login successful",
-            data: {
-              user,
-              accessToken: authData.session.access_token,
-              refreshToken: authData.session.refresh_token,
-            },
-          };
-        }
-      } catch {
-        // ignore
-      }
-    }
-
-    if (verified) {
-      const { data: prof } = await supabase
-        .from("profiles")
-        .select("*")
-        .eq("email", targetEmail)
-        .maybeSingle();
-      if (!prof) {
-        throw new ApiError(400, "Doctor profile record not found.");
-      }
-      const user = mapProfileToUser(prof, targetEmail);
-      const token = prof.id;
-      setTokens(token, token);
-
-      return {
-        success: true,
-        message: "Login successful",
-        data: {
-          user,
-          accessToken: token,
-          refreshToken: "",
-        },
-      };
-    }
-
-    throw new ApiError(400, "Invalid or expired OTP code. Please check your email and try again.");
-  },
+  verifyLoginOtp: async (data: { identifier: string; otp: string }) =>
+    verifyEmailCode(await registeredEmail(data.identifier), data.otp, "email"),
 
   logout: async () => {
     await supabase.auth.signOut();
-    phoneAuth.clearSession();
+
     clearTokens();
     return { success: true };
   },
@@ -945,65 +809,15 @@ export const authApi = {
   },
 
   getMe: async () => {
-    const { data: userData } = await supabase.auth.getUser();
-    if (userData?.user) {
-      let { data: profile } = await supabase
-        .from("profiles")
-        .select("*")
-        .eq("id", userData.user.id)
-        .maybeSingle();
-      if (!profile) {
-        // Auto-provision profile record if newly authenticated via OAuth
-        const meta = userData.user.user_metadata || {};
-        const newProf = {
-          id: userData.user.id,
-          email: userData.user.email || "",
-          full_name: meta.fullName || meta.full_name || meta.name || "Doctor",
-          role: (meta.role as any) || "doctor",
-          phone: meta.phone || "",
-          clinic_name: meta.clinicName || "",
-          address: meta.address || "",
-          medical_registration_number: meta.medicalRegistrationNumber || "",
-          is_verified: true,
-          is_active: true,
-        };
-        try {
-          await supabase.from("profiles").insert([newProf]);
-          profile = newProf as any;
-        } catch {
-          profile = { ...newProf, id: userData.user.id } as any;
-        }
-      }
-      const user = mapProfileToUser(profile || { id: userData.user.id }, userData.user.email);
-      return {
-        success: true,
-        message: "Profile loaded",
-        data: user,
-      };
-    }
-
-    const token = getAccessToken();
-    if (token) {
-      const cleanToken = token.startsWith("ddd_token_") ? token.replace("ddd_token_", "") : token;
-      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-      if (uuidRegex.test(cleanToken)) {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("*")
-          .eq("id", cleanToken)
-          .maybeSingle();
-        if (profile) {
-          const user = mapProfileToUser(profile, profile.email);
-          return {
-            success: true,
-            message: "Profile loaded",
-            data: user,
-          };
-        }
-      }
-    }
-
-    throw new ApiError(401, "Unauthorized");
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) throw new ApiError(401, "Please sign in.");
+    return {
+      success: true,
+      message: "Profile loaded",
+      data: await activeProfile(user.id, user.email),
+    };
   },
 
   forgotPassword: async (email: string) => {
@@ -1020,117 +834,30 @@ export const authApi = {
   },
 
   sendPasswordResetOtp: async (identifier: string) => {
-    const rawId = identifier.trim();
-    const isEmail = rawId.includes("@");
-
-    if (isEmail) {
-      const cleanEmail = rawId.toLowerCase();
-      const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
-        redirectTo:
-          typeof window !== "undefined" ? `${window.location.origin}/reset-password` : undefined,
-      });
-
-      if (error) {
-        throw new ApiError(
-          400,
-          error.message || "Failed to send reset code. Please check your email.",
-        );
-      }
-
-      return {
-        success: true,
-        type: "email" as const,
-        target: cleanEmail,
-        message: `A 6-digit password reset code has been sent to ${cleanEmail}.`,
-      };
-    } else {
-      let cleanPhone = rawId.replace(/\D/g, "");
-      if (cleanPhone.length === 10) {
-        cleanPhone = "+91" + cleanPhone;
-      } else if (!cleanPhone.startsWith("+")) {
-        cleanPhone = "+" + cleanPhone;
-      }
-
-      const phoneDigits = cleanPhone.slice(-10);
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("id, email, phone")
-        .or(`phone.eq.${phoneDigits},phone.eq.${cleanPhone}`)
-        .limit(1)
-        .maybeSingle();
-
-      if (!profile) {
-        throw new ApiError(400, "No registered doctor account found with this mobile number.");
-      }
-
-      const res = await phoneAuth.sendOtp(cleanPhone);
-      return {
-        success: true,
-        type: "phone" as const,
-        target: cleanPhone,
-        message: `A 6-digit password reset OTP has been sent via SMS to ${cleanPhone}.`,
-      };
-    }
+    const email = await registeredEmail(identifier);
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.origin + "/reset-password",
+    });
+    if (error) throw new ApiError(400, error.message);
+    return {
+      success: true,
+      type: "email" as const,
+      target: email.replace(/(.{2})(.*)(?=@)/, "$1***"),
+      message: "Check your email for a recovery link or code.",
+    };
   },
 
   verifyPasswordResetOtp: async (data: { identifier: string; otp: string; password: string }) => {
-    const rawId = data.identifier.trim();
-    const isEmail = rawId.includes("@");
-
-    if (isEmail) {
-      const cleanEmail = rawId.toLowerCase();
-      const { data: authData, error: otpError } = await supabase.auth.verifyOtp({
-        email: cleanEmail,
-        token: data.otp.trim(),
-        type: "recovery",
-      });
-
-      if (otpError || !authData.session) {
-        throw new ApiError(400, otpError?.message || "Invalid or expired 6-digit OTP code.");
-      }
-
-      const { error: updateError } = await supabase.auth.updateUser({
-        password: data.password,
-      });
-
-      if (updateError) {
-        throw new ApiError(400, updateError.message || "Failed to update password.");
-      }
-    } else {
-      let cleanPhone = rawId.replace(/\D/g, "");
-      if (cleanPhone.length === 10) {
-        cleanPhone = "+91" + cleanPhone;
-      } else if (!cleanPhone.startsWith("+")) {
-        cleanPhone = "+" + cleanPhone;
-      }
-
-      await phoneAuth.verifyOtp(data.otp.trim());
-
-      const phoneDigits = cleanPhone.slice(-10);
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("id, email")
-        .or(`phone.eq.${phoneDigits},phone.eq.${cleanPhone}`)
-        .limit(1)
-        .maybeSingle();
-
-      if (!profile) {
-        throw new ApiError(404, "Account not found for this mobile number.");
-      }
-
-      // If email exists, update password on user profile
-      if (profile.email) {
-        await supabase
-          .from("profiles")
-          .update({ updated_at: new Date().toISOString() })
-          .eq("id", profile.id);
-      }
-    }
-
-    return {
-      success: true,
-      message: "Your password has been successfully reset! You can now log in.",
-    };
+    const email = await registeredEmail(data.identifier);
+    const { data: result, error } = await supabase.auth.verifyOtp({
+      email,
+      token: data.otp.trim(),
+      type: "recovery",
+    });
+    if (error || !result.session) throw new ApiError(400, "Invalid or expired recovery code.");
+    const update = await supabase.auth.updateUser({ password: data.password });
+    if (update.error) throw new ApiError(400, update.error.message);
+    return { success: true, message: "Your password has been reset." };
   },
 
   resetPassword: async (_token: string, password: string, _confirm: string) => {
@@ -1144,22 +871,27 @@ export const authApi = {
 
 export const productsApi = {
   getProducts: async (_recommended = false) => {
+    return { success: true as const, message: "OK", data: await catalog() };
+  },
+  related: async (id: string, category: string) => {
     const { data, error } = await supabase
       .from("products")
       .select("*")
-      .order("created_at", { ascending: false });
-
-    if (error) {
-      console.error("Failed to fetch products:", error);
-      return { success: true as const, message: "OK", data: [] };
-    }
-
-    const mapped = (data || []).map(mapProduct);
-    return { success: true as const, message: "OK", data: mapped };
+      .eq("status", "active")
+      .eq("category", category)
+      .neq("id", id)
+      .limit(4);
+    if (error) throw new ApiError(503, error.message);
+    return data.map((p) => mapProduct(p));
   },
 
   getProductById: async (id: string) => {
-    const { data, error } = await supabase.from("products").select("*").eq("id", id).single();
+    const { data, error } = await supabase
+      .from("products")
+      .select("*")
+      .neq("status", "inactive")
+      .eq("id", id)
+      .single();
 
     if (error || !data) {
       throw new ApiError(404, "Product not found");
@@ -1216,14 +948,18 @@ export const doctorApi = {
     let totalSpent = 0;
 
     if (userData?.user) {
-      const { data: orders } = await supabase
-        .from("orders")
-        .select("total_price, order_status")
-        .eq("user_id", userData.user.id);
+      const orders = await readPages((from, to) =>
+        supabase
+          .from("orders")
+          .select("total_price, order_status", { count: "exact" })
+          .eq("user_id", userData.user.id)
+          .order("id")
+          .range(from, to),
+      );
 
       if (orders) {
         orders.forEach((o) => {
-          totalSpent += Number(o.total_price || 0);
+          if (o.order_status !== "cancelled") totalSpent += Number(o.total_price || 0);
           if (o.order_status !== "delivered" && o.order_status !== "cancelled") {
             activeOrdersCount += 1;
           }
@@ -1246,6 +982,35 @@ export const doctorApi = {
 
   getCart: async () => {
     const items = getLocalCart();
+    if (items.length) {
+      const before = JSON.stringify(items);
+      const { data, error } = await supabase
+        .from("products")
+        .select("*")
+        .in(
+          "id",
+          items.map((i) => i.productId),
+        );
+      if (error) throw new ApiError(503, "Unable to refresh prices. Please retry.");
+      for (const i of items) {
+        const row = data.find((p) => p.id === i.productId);
+        if (!row) {
+          i.stock = 0;
+          continue;
+        }
+        const product = mapProduct(row);
+        Object.assign(i, {
+          price: product.price,
+          stock: product.stock,
+          name: product.name,
+          brand: product.brand,
+          imageUrl: product.imageUrl,
+        });
+      }
+      if (JSON.stringify(getLocalCart()) !== before)
+        return { success: true as const, message: "Cart updated", data: getLocalCart() };
+      if (JSON.stringify(items) !== before) saveLocalCart(items);
+    }
     return { success: true as const, message: "OK", data: items };
   },
 
@@ -1260,7 +1025,14 @@ export const doctorApi = {
     const cart = getLocalCart();
     const existing = cart.find((i) => i.productId === productId);
 
-    if (p.status !== "active" || p.stock < quantity + (existing?.quantity ?? 0)) {
+    if (
+      (!existing && cart.length >= 50) ||
+      !Number.isInteger(quantity) ||
+      quantity < 1 ||
+      quantity + (existing?.quantity ?? 0) > 1000 ||
+      p.status !== "active" ||
+      p.stock < quantity + (existing?.quantity ?? 0)
+    ) {
       throw new ApiError(400, "The requested quantity is unavailable.");
     }
     const price =
@@ -1290,6 +1062,13 @@ export const doctorApi = {
 
   updateCartItem: async (id: string, quantity: number) => {
     let cart = getLocalCart();
+    const line = cart.find((i) => i.cartItemId === id || i.productId === id);
+    if (
+      !Number.isInteger(quantity) ||
+      quantity > 1000 ||
+      (quantity > (line?.stock ?? 1000) && quantity > (line?.quantity ?? 0))
+    )
+      throw new ApiError(400, "Requested quantity is unavailable.");
     if (quantity <= 0) {
       cart = cart.filter((i) => i.cartItemId !== id && i.productId !== id);
     } else {
@@ -1345,95 +1124,28 @@ export const doctorApi = {
     const { data: userData } = await supabase.auth.getUser();
     if (!userData?.user) return { success: true as const, message: "OK", data: null };
 
-    const { data: order } = await supabase
+    const { data, error } = await supabase
       .from("orders")
-      .select("*, order_items(*)")
+      .select("*,order_items(*)")
       .eq("user_id", userData.user.id)
-      .neq("order_status", "delivered")
-      .neq("order_status", "cancelled")
+      .not("order_status", "in", "(delivered,cancelled)")
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-
-    if (!order) return { success: true as const, message: "OK", data: null };
-
-    return {
-      success: true as const,
-      message: "OK",
-      data: {
-        id: order.id,
-        orderId: order.order_number,
-        itemCount: (order.order_items || []).length,
-        total: Number(order.total_price),
-        subtotal: Number(order.subtotal || order.total_price || 0),
-        taxAmount: Number(order.tax_amount || 0),
-        status: order.order_status,
-        paymentStatus:
-          order.payment_status || (order.payment_method === "cod" ? "pending" : "paid"),
-        paymentMethod: order.payment_method || "cod",
-        paymentId: order.payment_id || "",
-        shippingAddress: order.shipping_address,
-        products: (order.order_items || []).map((item: any) => ({
-          name: item.name,
-          brand: "Darsh Dental Depot",
-          image: item.image,
-          quantity: item.quantity,
-          price: Number(item.price),
-          hsn: "90184900",
-          gstRate: 18,
-        })),
-        createdAt: order.created_at,
-      },
-    };
+    if (error) throw new ApiError(503, error.message);
+    return { success: true as const, message: "OK", data: data ? orderSummary(data) : null };
   },
-
   getOrderHistory: async () => {
-    const { data: userData } = await supabase.auth.getUser();
-    if (!userData?.user) return { success: true as const, message: "OK", data: [] };
-
-    const { data: orders, error } = await supabase
-      .from("orders")
-      .select("*, order_items(*)")
-      .eq("user_id", userData.user.id)
-      .order("created_at", { ascending: false });
-    if (error) throw new ApiError(502, "Couldn’t load your order history.");
-
-    const mapped: DoctorOrderHistoryItem[] = (orders || []).map((o: any) => ({
-      id: o.id,
-      orderId: o.order_number,
-      itemCount: (o.order_items || []).length,
-      total: Number(o.total_price),
-      subtotal: Number(o.subtotal || o.total_price || 0),
-      taxAmount: Number(o.tax_amount || 0),
-      status: o.order_status,
-      paymentStatus: o.payment_status || (o.payment_method === "cod" ? "pending" : "paid"),
-      paymentMethod: o.payment_method || "cod",
-      paymentId: o.payment_id || "",
-      shippingAddress: o.shipping_address,
-      rawDate: o.created_at,
-      date: new Date(o.created_at).toLocaleDateString("en-IN", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      }),
-      items: (o.order_items || []).map((item: any) => ({
-        id: item.id,
-        productId: item.product_id,
-        name: item.name,
-        quantity: Number(item.quantity || 1),
-        price: Number(item.price || 0),
-        image: item.image,
-        brand: "Darsh Dental Depot",
-        hsn: "90184900",
-        gstRate: 18,
-      })),
-    }));
-
-    return { success: true as const, message: "OK", data: mapped };
+    const rows = await readPages((from, to) =>
+      supabase
+        .from("orders")
+        .select("*,order_items(*)", { count: "exact" })
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, to),
+    );
+    return { success: true as const, message: "OK", data: rows.map(orderSummary) };
   },
-
   placeOrder: async (payload: PlaceOrderPayload) => {
     const { data: userData } = await supabase.auth.getUser();
     if (!userData?.user) throw new ApiError(401, "Please log in to place an order");
@@ -1444,13 +1156,19 @@ export const doctorApi = {
     const items = cart.map((item) => ({
       product_id: item.productId,
       quantity: item.quantity,
+      expected_price: item.price,
     }));
-
+    const key = getCartKey() + "_checkout";
+    const fingerprint = JSON.stringify({ items, payload });
+    const previous = sessionStorage.getItem(key);
+    const requestId =
+      previous?.slice(36) === fingerprint ? previous.slice(0, 36) : crypto.randomUUID();
+    sessionStorage.setItem(key, requestId + fingerprint);
     // 1. Primary: Use secure server-side RPC to create order with database-verified prices and atomic stock deduction
     const { data: rpcData, error: rpcErr } = await supabase.rpc("create_doctor_order", {
       p_items: items,
       p_payment_method: payload.paymentMethod,
-      p_shipping_address: payload.address,
+      p_shipping_address: { ...payload.address, requestId },
       p_notes: payload.notes || "",
     });
 
@@ -1464,7 +1182,8 @@ export const doctorApi = {
     }
 
     // Clear cart only upon verified order creation
-    saveLocalCart([]);
+    if (JSON.stringify(cart) === JSON.stringify(getLocalCart())) saveLocalCart([]);
+    sessionStorage.removeItem(key);
 
     return {
       success: true as const,
@@ -1562,8 +1281,7 @@ export const doctorApi = {
 
 export const shopApi = {
   getProducts: async () => {
-    const res = await productsApi.getProducts();
-    return { success: true as const, message: "OK", data: res.data as ShopProduct[] };
+    return { success: true as const, message: "OK", data: await catalog(true) };
   },
 
   createProduct: async (data: CreateProductPayload) => {
@@ -1581,7 +1299,12 @@ export const shopApi = {
           stock: data.stock || 0,
           images: data.images || (data.imageUrl ? [data.imageUrl] : []),
           hsn_code: data.hsnCode,
-          gst_percentage: data.gstPercentage || 18,
+          gst_percentage: data.gstPercentage,
+          price_before_gst: data.priceBeforeGst,
+          expiry_date: data.expiryDate || null,
+          sku: data.sku || undefined,
+          unit: data.unit,
+          mrp: data.mrp ?? null,
           batch_number: data.batchNumber,
           status: data.stock > 0 ? "active" : "out_of_stock",
         },
@@ -1596,6 +1319,11 @@ export const shopApi = {
 
   updateProduct: async (id: string, data: Partial<CreateProductPayload>) => {
     const updateObj: any = {};
+    if (data.priceBeforeGst !== undefined) updateObj.price_before_gst = data.priceBeforeGst;
+    if (data.unit) updateObj.unit = data.unit;
+    if (data.sku) updateObj.sku = data.sku;
+    if (data.expiryDate !== undefined) updateObj.expiry_date = data.expiryDate || null;
+    if ("mrp" in data) updateObj.mrp = data.mrp ?? null;
     if (data.name) updateObj.name = data.name;
     if (data.category) updateObj.category = data.category;
     if (data.description !== undefined) updateObj.description = data.description;
@@ -1625,82 +1353,58 @@ export const shopApi = {
   },
 
   deleteProduct: async (id: string) => {
-    const { error } = await supabase.from("products").delete().eq("id", id);
+    const { error } = await supabase.from("products").delete().eq("id", id).select("id").single();
     if (error) throw new ApiError(400, error.message);
     void siteContentApi.refreshPublicSite();
     return { success: true as const, message: "Product deleted", data: null };
   },
 
   getOrders: async () => {
-    const { data: orders } = await supabase
-      .from("orders")
-      .select("*, profiles(full_name, email, phone, clinic_name), order_items(*)")
-      .order("created_at", { ascending: false });
-
-    const mapped: ShopOrder[] = (orders || []).map((o: any) => {
-      const orderDate = new Date(o.created_at);
-      const items: ShopOrderItem[] = (o.order_items || []).map((it: any) => ({
-        id: it.id,
-        name: it.product_name || "Dental Product",
-        brand: it.brand || "Darsh Dental Depot",
-        hsn: it.hsn_code || "90184900",
-        gstRate: it.gst_rate || 5,
-        price: Number(it.price || it.unit_price || 0),
-        quantity: Number(it.quantity || 1),
-        image: it.image_url,
-        unit: it.unit || "NOS",
-      }));
-
-      return {
-        _id: o.id,
-        orderId: o.order_number,
-        customerName: o.profiles?.full_name || o.shipping_address?.contactName || "Doctor",
-        customerEmail: o.profiles?.email || "",
-        clinicName: o.profiles?.clinic_name || o.shipping_address?.clinicName || "",
-        contactPhone: o.profiles?.phone || o.shipping_address?.contactPhone || "",
-        itemCount: items.length > 0 ? items.length : 1,
-        subtotal: Number(o.subtotal || o.total_price),
-        taxAmount: Number(o.tax_amount || 0),
-        total: Number(o.total_price),
-        status: o.order_status,
-        paymentStatus: o.payment_status || (o.payment_method === "cod" ? "pending" : "paid"),
-        paymentMethod: o.payment_method || "cod",
-        paymentId: o.payment_id || "",
-        date: orderDate.toLocaleDateString("en-IN", {
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
-        rawDate: o.created_at,
-        shippingAddress: {
-          street: o.shipping_address?.street || o.shipping_address?.address || "",
-          city: o.shipping_address?.city || "Vadodara",
-          state: o.shipping_address?.state || "Gujarat",
-          pincode: o.shipping_address?.pincode || "390001",
-          gstin: o.profiles?.gstin || o.shipping_address?.gstin || "",
-        },
-        items,
-      };
-    });
-
-    return { success: true as const, message: "OK", data: mapped };
+    const rows = await readPages((from, to) =>
+      supabase
+        .from("orders")
+        .select("*, profiles(full_name, email, phone, clinic_name), order_items(*)", {
+          count: "exact",
+        })
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, to),
+    );
+    return { success: true as const, message: "OK", data: rows.map(orderSummary) as ShopOrder[] };
   },
-
   updateOrderStatus: async (id: string, status: string) => {
-    await supabase.from("orders").update({ order_status: status.toLowerCase() }).eq("id", id);
-    return { success: true as const, message: "Order status updated", data: null };
+    if (status.toLowerCase() === "cancelled") await doctorApi.cancelOrder(id);
+    else {
+      const { error } = await supabase
+        .from("orders")
+        .update({ order_status: status.toLowerCase(), updated_at: new Date().toISOString() })
+        .eq("id", id)
+        .select("id")
+        .single();
+      if (error)
+        throw new ApiError(
+          400,
+          "Unable to update this order. Check its payment and current status.",
+        );
+    }
+    return { success: true as const, message: "Order updated", data: null };
   },
-
   getStats: async () => {
-    const { data: orders } = await supabase
-      .from("orders")
-      .select("total_price, order_status, created_at");
-    const { data: customers } = await supabase
-      .from("profiles")
-      .select("id, created_at")
-      .eq("role", "doctor");
+    const orders = await readPages((from, to) =>
+      supabase
+        .from("orders")
+        .select("total_price, order_status, created_at", { count: "exact" })
+        .order("id")
+        .range(from, to),
+    );
+    const customers = await readPages((from, to) =>
+      supabase
+        .from("profiles")
+        .select("id, created_at", { count: "exact" })
+        .eq("role", "doctor")
+        .order("id")
+        .range(from, to),
+    );
 
     const validOrders = (orders || []).filter((o) => o.order_status !== "cancelled");
     const revenue = validOrders.reduce((sum, o) => sum + Number(o.total_price || 0), 0);
@@ -1745,11 +1449,14 @@ export const shopApi = {
   },
 
   getInventory: async () => {
-    const { data: products } = await supabase
-      .from("products")
-      .select("id, sku, name, stock, status")
-      .order("created_at", { ascending: false });
-
+    const products = await readPages((from, to) =>
+      supabase
+        .from("products")
+        .select("id,sku,name,stock,status", { count: "exact" })
+        .order("name")
+        .order("id")
+        .range(from, to),
+    );
     const mapped = (products || []).map((p: any) => ({
       _id: p.id,
       sku: p.sku || `DDD-${p.id.slice(0, 6)}`,
@@ -1761,16 +1468,24 @@ export const shopApi = {
   },
 
   getCustomers: async () => {
-    const { data: profiles } = await supabase
-      .from("profiles")
-      .select("*")
-      .eq("role", "doctor")
-      .order("created_at", { ascending: false });
+    const profiles = await readPages((from, to) =>
+      supabase
+        .from("profiles")
+        .select("*", { count: "exact" })
+        .eq("role", "doctor")
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, to),
+    );
 
-    const { data: orders } = await supabase
-      .from("orders")
-      .select("user_id, total_price, order_status, created_at")
-      .order("created_at", { ascending: false });
+    const orders = await readPages((from, to) =>
+      supabase
+        .from("orders")
+        .select("user_id, total_price, order_status, created_at", { count: "exact" })
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, to),
+    );
 
     // Aggregate real orders and spending per doctor
     const ordersByUser: Record<
@@ -2112,11 +1827,15 @@ export const shopApi = {
     startOfWeek.setDate(now.getDate() - diffToMonday);
     startOfWeek.setHours(0, 0, 0, 0);
 
-    const { data: orders } = await supabase
-      .from("orders")
-      .select("total_price, created_at, order_status")
-      .gte("created_at", startOfWeek.toISOString())
-      .neq("order_status", "cancelled");
+    const orders = await readPages((from, to) =>
+      supabase
+        .from("orders")
+        .select("total_price, created_at, order_status", { count: "exact" })
+        .gte("created_at", startOfWeek.toISOString())
+        .neq("order_status", "cancelled")
+        .order("id")
+        .range(from, to),
+    );
 
     const daysOrder = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
     const salesByDay: Record<string, number> = {
@@ -2171,10 +1890,14 @@ export const shopApi = {
     }
 
     const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
-    const { data: orders } = await supabase
-      .from("orders")
-      .select("total_price, created_at, order_status")
-      .gte("created_at", sixMonthsAgo.toISOString());
+    const orders = await readPages((from, to) =>
+      supabase
+        .from("orders")
+        .select("total_price, created_at, order_status", { count: "exact" })
+        .gte("created_at", sixMonthsAgo.toISOString())
+        .order("id")
+        .range(from, to),
+    );
 
     (orders || []).forEach((o) => {
       const d = new Date(o.created_at);
@@ -2193,7 +1916,9 @@ export const shopApi = {
   },
 
   getCategoryShare: async () => {
-    const { data: products } = await supabase.from("products").select("category");
+    const products = await readPages((from, to) =>
+      supabase.from("products").select("category", { count: "exact" }).order("id").range(from, to),
+    );
 
     const counts: Record<string, number> = {};
     (products || []).forEach((p) => {
@@ -2206,7 +1931,13 @@ export const shopApi = {
   },
 
   getProductPerformance: async () => {
-    const { data: items } = await supabase.from("order_items").select("name, quantity");
+    const items = await readPages((from, to) =>
+      supabase
+        .from("order_items")
+        .select("name, quantity", { count: "exact" })
+        .order("id")
+        .range(from, to),
+    );
 
     const unitsByName: Record<string, number> = {};
     (items || []).forEach((item) => {
@@ -2225,22 +1956,20 @@ export const shopApi = {
 
     return { success: true as const, message: "OK", data: mapped };
   },
-
-  getOrderInvoice: async (_id: string) => ({
-    success: true as const,
-    message: "OK",
-    data: {},
-  }),
 };
 
 // ─── Admin API ──────────────────────────────────────────────────────────────
 
 const userApi = {
   getAllUsers: async () => {
-    const { data: profiles } = await supabase
-      .from("profiles")
-      .select("*")
-      .order("created_at", { ascending: false });
+    const profiles = await readPages((from, to) =>
+      supabase
+        .from("profiles")
+        .select("*", { count: "exact" })
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, to),
+    );
     const users: User[] = (profiles || []).map((p: any) => ({
       _id: p.id,
       id: p.id,
@@ -2291,7 +2020,7 @@ const userApi = {
   },
 
   updateUser: async (id: string, data: Partial<User>) => {
-    await supabase
+    const { error } = await supabase
       .from("profiles")
       .update({
         full_name: data.fullName,
@@ -2302,28 +2031,40 @@ const userApi = {
         is_active: data.isActive,
         role: data.role,
       })
-      .eq("id", id);
+      .eq("id", id)
+      .select("id")
+      .single();
+    if (error) throw new ApiError(400, error.message);
     return userApi.getUserById(id);
-  },
-
-  deleteUser: async (id: string) => {
-    await supabase.from("profiles").delete().eq("id", id);
-    return { success: true as const, message: "User deleted" };
   },
 };
 
 export const adminApi = {
   ...userApi,
   getDashboardData: async () => {
-    const { data: profiles } = await supabase
-      .from("profiles")
-      .select("*")
-      .order("created_at", { ascending: false });
-    const { data: orders } = await supabase
-      .from("orders")
-      .select("*, profiles(full_name, email)")
-      .order("created_at", { ascending: false });
-    const { data: products } = await supabase.from("products").select("stock, low_stock_threshold");
+    const profiles = await readPages((from, to) =>
+      supabase
+        .from("profiles")
+        .select("*", { count: "exact" })
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, to),
+    );
+    const orders = await readPages((from, to) =>
+      supabase
+        .from("orders")
+        .select("*, profiles(full_name, email)", { count: "exact" })
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, to),
+    );
+    const products = await readPages((from, to) =>
+      supabase
+        .from("products")
+        .select("stock,low_stock_threshold", { count: "exact" })
+        .order("id")
+        .range(from, to),
+    );
 
     const totalUsers = (profiles || []).length;
     const totalOrders = (orders || []).length;
@@ -2412,18 +2153,18 @@ export const adminApi = {
   },
   getOrders: shopApi.getOrders,
   updateOrderStatus: shopApi.updateOrderStatus,
-  deleteUser: async (id: string) => {
-    await userApi.deleteUser(id);
-    return { success: true as const, message: "Deleted", data: { id } };
-  },
+
   updateUserStatus: async (id: string, data: { isActive?: boolean; isVerified?: boolean }) => {
-    await supabase
+    const { error } = await supabase
       .from("profiles")
       .update({
         is_active: data.isActive,
         is_verified: data.isVerified,
       })
-      .eq("id", id);
+      .eq("id", id)
+      .select("id")
+      .single();
+    if (error) throw new ApiError(400, error.message);
     const updated = await userApi.getUserById(id);
     return { success: true as const, message: "Status updated", data: updated.data };
   },

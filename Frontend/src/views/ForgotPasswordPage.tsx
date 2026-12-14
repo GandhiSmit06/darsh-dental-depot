@@ -40,7 +40,7 @@ export default function ForgotPasswordPage() {
     e.preventDefault();
     const cleanId = identifier.trim();
     if (!cleanId) {
-      toast.error("Please enter your registered Gmail or 10-digit Mobile number");
+      toast.error("Please enter your registered email");
       return;
     }
 
@@ -113,7 +113,7 @@ export default function ForgotPasswordPage() {
     <PortalEntry recovery>
       {isSuccess ? (
         <div className="text-center space-y-4">
-          <div className="mx-auto w-16 h-16 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 grid place-items-center mb-4 shadow-sm">
+          <div className="mx-auto w-16 h-16 rounded-2xl bg-emerald-500/10 text-emerald-800 dark:text-emerald-400 grid place-items-center mb-4 shadow-sm">
             <CheckCircle2 className="h-8 w-8" />
           </div>
           <h1 className="text-2xl font-bold font-heading text-foreground">Password Reset!</h1>
@@ -123,7 +123,7 @@ export default function ForgotPasswordPage() {
           </p>
           <div className="pt-4">
             <Button
-              className="w-full rounded-2xl h-12 text-sm font-bold bg-[#12A488] hover:bg-[#3FD1B3] text-[#04110E] shadow-lg shadow-[#12A488]/20 btn-shine cursor-pointer"
+              className="w-full rounded-2xl h-12 text-sm font-bold bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-[#12A488]/20 btn-shine cursor-pointer"
               onClick={() => nav.push("/login")}
             >
               Sign In to Doctor Portal
@@ -149,7 +149,7 @@ export default function ForgotPasswordPage() {
                   Forgot Password?
                 </h1>
                 <p className="text-xs text-muted-foreground">
-                  Enter your registered email or mobile number to receive a reset OTP code.
+                  Enter your registered email to receive a reset OTP code.
                 </p>
               </div>
 
@@ -159,13 +159,13 @@ export default function ForgotPasswordPage() {
                     htmlFor="recovery-identifier"
                     className="text-xs font-semibold mb-1.5 block"
                   >
-                    Registered Gmail or 10-Digit Mobile *
+                    Registered email *
                   </Label>
                   <div className="relative">
                     <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                       id="recovery-identifier"
-                      placeholder="dr.patel@gmail.com or 9876543210"
+                      placeholder="dr.patel@gmail.com"
                       className="pl-10 rounded-xl bg-background/80 border-border/60 text-sm h-11 focus:border-primary"
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value)}
@@ -179,7 +179,7 @@ export default function ForgotPasswordPage() {
                 <Button
                   type="submit"
                   disabled={isSending}
-                  className="w-full rounded-2xl h-12 text-sm font-bold bg-[#12A488] hover:bg-[#3FD1B3] text-[#04110E] shadow-lg shadow-[#12A488]/20 btn-shine mt-2 cursor-pointer"
+                  className="w-full rounded-2xl h-12 text-sm font-bold bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-[#12A488]/20 btn-shine mt-2 cursor-pointer"
                 >
                   {isSending ? "Sending OTP Code..." : "Send Reset OTP Code"}
                 </Button>
@@ -277,7 +277,7 @@ export default function ForgotPasswordPage() {
                 <Button
                   type="submit"
                   disabled={isResetting}
-                  className="w-full rounded-2xl h-12 text-sm font-bold bg-[#12A488] hover:bg-[#3FD1B3] text-[#04110E] shadow-lg shadow-[#12A488]/20 btn-shine mt-2 cursor-pointer"
+                  className="w-full rounded-2xl h-12 text-sm font-bold bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-[#12A488]/20 btn-shine mt-2 cursor-pointer"
                 >
                   {isResetting ? "Updating Password..." : "Reset & Save Password"}
                 </Button>
@@ -289,7 +289,7 @@ export default function ForgotPasswordPage() {
                     onClick={() => setStep("send_otp")}
                     className="hover:text-primary font-medium hover:underline"
                   >
-                    Change Email/Mobile
+                    Change email
                   </button>
                   <button
                     type="button"

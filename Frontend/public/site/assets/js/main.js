@@ -37,7 +37,7 @@ function navLink(href, label, key) {
 }
 
 function buildHeader() {
-  const page = document.body.dataset.page || '';
+  const portal = {doctor: '/doctor', shop_owner: '/shop', admin: '/admin'}[localStorage.getItem('ddd_portal_role')];
   const links = [
     navLink('/', 'Home', 'home'),
     navLink('/products', 'Products', 'products'),
@@ -65,9 +65,15 @@ function buildHeader() {
       </a>
       <nav class="main-nav" aria-label="Primary">${links.join('')}</nav>
       <div class="header-actions">
+        <button class="icon-btn" id="themeBtn" aria-label="Toggle color theme">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <path class="moon" d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/>
+            <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
+          </svg>
+        </button>
         <button class="icon-btn" id="cartBtn" aria-label="Open order list">${ICONS.bag}<span class="badge" id="cartBadge">0</span></button>
-        <a class="icon-btn hide-m" href="/login" aria-label="Doctor portal sign in" title="Doctor Portal Sign In">${ICONS.user}</a>
-        <a class="btn btn-sm" href="/register">Register Clinic</a>
+        <a class="icon-btn hide-m" href="${portal || '/login'}" aria-label="${portal ? 'Open dashboard' : 'Sign in'}">${ICONS.user}</a>
+        <a class="btn btn-sm" href="${portal || '/register'}">${portal ? 'Dashboard' : 'Register Clinic'}</a>
         <button class="icon-btn hamburger" id="menuBtn" aria-label="Open menu">${ICONS.menu}</button>
       </div>
     </div>
@@ -84,7 +90,7 @@ function buildHeader() {
       <a href="/about">About ${ICONS.arrow}</a>
       <a href="/location">Location ${ICONS.arrow}</a>
       <a href="/contact">Contact ${ICONS.arrow}</a>
-      <a href="/doctor">Doctor Portal ${ICONS.arrow}</a>
+      <a href="${portal || '/login'}">${portal ? 'Dashboard' : 'Sign in'} ${ICONS.arrow}</a>
     </nav>
     <div class="mm-foot">
       <a class="btn btn-wa" href="${DDD.wa('Hello Darsh Dental Depot! I would like to place an order.')}" target="_blank" rel="noopener">${ICONS.wa} Order on WhatsApp</a>
@@ -147,7 +153,7 @@ function buildFooter() {
         <div class="fb-links">
           <a href="/login">Doctor Portal</a>
           <a href="/doctor">Dashboard</a>
-          <a href="${DDD.mapsQuery ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(DDD.mapsQuery) : '#'}" target="_blank" rel="noopener">Google Maps</a>
+          <a href="${escapeCardText(DDD.directions)}" target="_blank" rel="noopener">Google Maps</a>
         </div>
       </div>
     </div>
@@ -163,7 +169,7 @@ function buildFooter() {
     <div class="cart-items" id="cartItems"></div>
     <div class="cart-foot" id="cartFoot">
       <div class="cart-total"><span class="t-label">Order total (incl. GST)</span><span class="t-amt" id="cartTotal">₹0</span></div>
-      <span class="small">Direct depot pricing — final bill shared on WhatsApp before dispatch.</span>
+      <a class="btn" href="/doctor?tab=cart">Review cart and check out ${ICONS.arrow}</a>
       <a class="btn btn-wa" id="cartWaBtn" href="#" target="_blank" rel="noopener">${ICONS.wa} Send Order on WhatsApp</a>
       <span class="wa-note">${ICONS.wa} Order goes to +91 97270 76119 — confirmed in minutes</span>
     </div>
@@ -174,20 +180,51 @@ function buildFooter() {
 
 /* ---------- Cart state ---------- */
 const Cart = {
-  key: 'ddd_cart_v1',
-  read() { try { return JSON.parse(localStorage.getItem(this.key)) || {}; } catch { return {}; } },
-  write(c) { localStorage.setItem(this.key, JSON.stringify(c)); renderCartBadge(); },
-  add(id, qty = 1) {
+  get key() {
+    const scope = localStorage.getItem('ddd_current_user_id');
+    return scope && localStorage.getItem('ddd_portal_role') === 'doctor' ? 'ddd_cart_' + scope : 'ddd_cart_guest';
+  },
+  read() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(this.key) || '[]');
+      const quantities = {};
+      for (const {productId, quantity} of saved) {
+        if (DDD.product(productId) && Number.isInteger(quantity) && quantity > 0) quantities[productId] = quantity;
+      }
+      return quantities;
+    } catch { return {}; }
+  },
+  write(cart) {
+    const items = Object.entries(cart).map(([productId, quantity]) => {
+      const p = DDD.product(productId);
+      return { cartItemId: 'cart-' + productId, productId, name: p.name, brand: p.brand,
+        imageUrl: p.img, price: p.price, quantity, stock: p.available };
+    });
+    localStorage.setItem(this.key, JSON.stringify(items));
+    renderCartBadge();
+  },
+  add(id) {
     const c = this.read();
-    c[id] = (c[id] || 0) + qty;
-    this.write(c);
-    const p = DDD.product(id);
-    if (p) toast(`${p.name.split('—')[0].trim()} added to your order`, 'wa');
+    if (!this.setQty(id, (c[id] || 0) + 1)) return false;
+    toast(DDD.product(id).name + ' added to your cart');
+    return true;
   },
   setQty(id, qty) {
     const c = this.read();
+    const product = DDD.product(id);
+    if (!product || !Number.isInteger(qty)) return false;
+    if (!c[id] && Object.keys(c).length >= 50) {
+      toast('Each order can contain up to 50 different products.');
+      return false;
+    }
+    if (qty > product.available && qty > (c[id] || 0)) {
+      toast('Only ' + product.available + ' units are available for this order.');
+      return false;
+    }
     if (qty <= 0) delete c[id]; else c[id] = qty;
-    this.write(c); renderCart();
+    this.write(c);
+    renderCart();
+    return true;
   },
   count() { return Object.values(this.read()).reduce((a, b) => a + b, 0); },
   total() { return Object.entries(this.read()).reduce((sum, [id, q]) => { const p = DDD.product(id); return p ? sum + p.price * q : sum; }, 0); },
@@ -216,7 +253,7 @@ function renderCart() {
         <div>
           <div class="ce-ico">${ICONS.bag}</div>
           <h4>Your order list is empty</h4>
-          <p>Add materials from the catalog and send the whole list to us on WhatsApp.</p>
+          <p>Add supplies from the catalog, then check out or send your list on WhatsApp.</p>
           <a class="btn btn-sm" href="/products">Browse the Catalog</a>
         </div>
       </div>`;
@@ -229,10 +266,10 @@ function renderCart() {
     const q = cart[id];
     return `
     <div class="cart-item">
-      <img src="${p.img}" alt="${p.name}">
+      <img src="${escapeCardText(p.img)}" alt="">
       <div class="ci-info">
         <span class="ci-brand">${escapeCardText(p.brand)}</span>
-        <div class="ci-name">${p.name}</div>
+        <div class="ci-name">${escapeCardText(p.name)}</div>
         <div class="ci-price">${DDD.money(p.price)}</div>
       </div>
       <div class="qty-stepper" aria-label="Quantity">
@@ -240,7 +277,7 @@ function renderCart() {
         <span class="q">${q}</span>
         <button data-inc="${id}" aria-label="Increase">${ICONS.plus}</button>
       </div>
-      <button class="ci-remove" data-rm="${id}" aria-label="Remove ${p.name}">${ICONS.trash}</button>
+      <button class="ci-remove" data-rm="${id}" aria-label="Remove ${escapeCardText(p.name)}">${ICONS.trash}</button>
     </div>`;
   }).join('');
 
@@ -248,16 +285,24 @@ function renderCart() {
   document.getElementById('cartTotal').textContent = DDD.money(total);
   const lines = Object.entries(cart).map(([id, q]) => { const p = DDD.product(id); return `• ${q} × ${p.name} — ${DDD.money(p.price * q)}`; }).join('\n');
   const msg = `Hello Darsh Dental Depot! I would like to place an order:\n\n${lines}\n\nOrder total: ${DDD.money(total)}\n\nName: \nClinic: \nDelivery area: `;
-  document.getElementById('cartWaBtn').href = DDD.wa(msg);
+  const valid = ids.every(id => cart[id] <= DDD.product(id).available);
+  const wa = document.getElementById('cartWaBtn');
+  wa.hidden = !valid;
+  wa.href = valid ? DDD.wa(msg) : '#';
+  footEl.querySelector('.wa-note').textContent = valid ? 'WhatsApp orders are confirmed by the depot.' : 'Review the quantity of items with limited stock.';
 }
 
 function openCart() {
   renderCart();
+  document.getElementById('cartDrawer').setAttribute('aria-hidden', 'false');
+  document.getElementById('cartClose').focus();
   document.getElementById('cartDrawer').classList.add('open');
   document.getElementById('cartOverlay').classList.add('open');
   document.body.style.overflow = 'hidden';
 }
 function closeCart() {
+  document.getElementById('cartDrawer').setAttribute('aria-hidden', 'true');
+  document.getElementById('cartBtn').focus();
   document.getElementById('cartDrawer').classList.remove('open');
   document.getElementById('cartOverlay').classList.remove('open');
   document.body.style.overflow = '';
@@ -269,7 +314,7 @@ function toast(msg, variant = '') {
   if (!zone) return;
   const el = document.createElement('div');
   el.className = 'toast ' + variant;
-  el.innerHTML = (variant === 'wa' ? ICONS.wa : ICONS.check) + `<span>${msg}</span>`;
+  el.innerHTML = (variant === 'wa' ? ICONS.wa : ICONS.check) + `<span>${escapeCardText(msg)}</span>`;
   zone.appendChild(el);
   requestAnimationFrame(() => el.classList.add('show'));
   setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 400); }, 2600);
@@ -282,6 +327,40 @@ document.addEventListener('DOMContentLoaded', () => {
   const footer = document.getElementById('siteFooter');
   if (header) header.innerHTML = buildHeader();
   if (footer) footer.innerHTML = buildFooter();
+
+  const themeButton = document.getElementById('themeBtn');
+  const applyTheme = dark => {
+    document.documentElement.classList.toggle('dark', dark);
+    document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+    themeButton.setAttribute('aria-pressed', String(dark));
+  };
+  applyTheme(document.documentElement.classList.contains('dark'));
+  themeButton.addEventListener('click', () => {
+    const dark = !document.documentElement.classList.contains('dark');
+    applyTheme(dark);
+    try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch {}
+  });
+  window.addEventListener('storage', event => {
+    if (event.key === 'theme') applyTheme(event.newValue === 'dark');
+    if (event.key === Cart.key) { renderCartBadge(); renderCart(); }
+  });
+  window.addEventListener('pageshow', () => {
+    const theme = localStorage.getItem('theme');
+    if (theme) applyTheme(theme === 'dark');
+    renderCartBadge();
+    renderCart();
+  });
+  if (DDD.catalogAvailable && localStorage.getItem('ddd_cart_v1')) {
+    try {
+      const legacy = JSON.parse(localStorage.getItem('ddd_cart_v1'));
+      const cart = Cart.read();
+      for (const [id, qty] of Object.entries(legacy)) {
+        if (DDD.product(id) && Number.isInteger(qty) && qty > 0) cart[id] = (cart[id] || 0) + qty;
+      }
+      Cart.write(cart);
+      localStorage.removeItem('ddd_cart_v1');
+    } catch { /* Keep the old list if storage is unavailable. */ }
+  }
 
   // Active nav
   const page = document.body.dataset.page;
@@ -305,6 +384,11 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('menuClose')?.addEventListener('click', closeMM);
   mm?.querySelectorAll('a').forEach(a => a.addEventListener('click', closeMM));
 
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (document.getElementById('cartDrawer').classList.contains('open')) closeCart();
+    if (mm.classList.contains('open')) { closeMM(); document.getElementById('menuBtn').focus(); }
+  });
   // Cart events
   document.getElementById('cartBtn')?.addEventListener('click', openCart);
   if (new URLSearchParams(location.search).get('order') === 'open') openCart();
@@ -361,7 +445,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const id = btn.dataset.add;
     const p = DDD.product(id);
     if (p && p.stock === 'out') return;
-    Cart.add(id);
+    if (btn.classList.contains('added') || !Cart.add(id)) return;
     btn.classList.add('added');
     const prev = btn.innerHTML;
     btn.innerHTML = ICONS.check + ' Added';
@@ -377,7 +461,7 @@ function escapeCardText(value) {
 }
 
 function productCard(p, { compact = false } = {}) {
-  const stockLabel = { in: '<span class="pc-stock in"><span class="dot"></span>In Stock</span>', low: '<span class="pc-stock low"><span class="dot"></span>Low Stock</span>', out: '<span class="pc-stock out"><span class="dot"></span>On Order</span>' }[p.stock];
+  const stockLabel = { in: '<span class="pc-stock in"><span class="dot"></span>In Stock</span>', low: '<span class="pc-stock low"><span class="dot"></span>Low Stock</span>', out: '<span class="pc-stock out"><span class="dot"></span>Out of stock</span>' }[p.stock];
   const stars = '★★★★★'.slice(0, Math.round(p.rating));
   const name = escapeCardText(p.name);
   const detail = '/products/' + encodeURIComponent(p.id);
@@ -399,7 +483,7 @@ function productCard(p, { compact = false } = {}) {
       <div class="pc-rating">${p.reviews ? `<span class="stars" aria-hidden="true">${stars}</span> ${p.rating} (${p.reviews})` : 'No reviews yet'}</div>
       <div class="pc-foot">
         <div class="pc-price"><span class="now">${DDD.money(p.price)}</span>${p.mrp > p.price ? `<span class="was">${DDD.money(p.mrp)}</span>` : ''}</div>
-        ${compact ? '' : `<button class="add-btn" data-add="${escapeCardText(p.id)}" ${out ? 'disabled' : ''}>${out ? 'Enquire' : ICONS.plus + ' Add'}</button>`}
+        ${compact ? '' : `<button class="add-btn" data-add="${escapeCardText(p.id)}" ${out ? 'disabled' : ''}>${out ? 'Sold out' : ICONS.plus + ' Add'}</button>`}
       </div>
     </div>
   </article>`;

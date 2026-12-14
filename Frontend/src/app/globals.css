@@ -70,7 +70,7 @@
   --secondary: #ECF3F1;
   --secondary-foreground: #152A2C;
   --muted: #ECF3F1;
-  --muted-foreground: #64748b;
+  --muted-foreground: #53636a;
   --accent: #D9E7E5;
   --accent-foreground: #0369a1;
   --destructive: #ef4444;
@@ -99,20 +99,20 @@
 
 .dark {
   /* Clinical Dark Teal Palette */
-  --background: #070b0a;
+  --background: #0d1c1e;
   --foreground: #f2f6f4;
-  --card: #0a100f;
+  --card: #172e30;
   --card-foreground: #f2f6f4;
-  --popover: #0b1210;
+  --popover: #203b3d;
   --popover-foreground: #f2f6f4;
-  --primary: #12a488;
+  --primary: #afd5cf;
   --primary-foreground: #04110e;
-  --secondary: #0b1210;
+  --secondary: #203b3d;
   --secondary-foreground: #f2f6f4;
-  --muted: #0b1210;
-  --muted-foreground: #9db0a9;
-  --accent: #3fd1b3;
-  --accent-foreground: #04110e;
+  --muted: #203b3d;
+  --muted-foreground: #b5cdcb;
+  --accent: #284849;
+  --accent-foreground: #f2f6f4;
   --destructive: #f87171;
   --destructive-foreground: #04110e;
   --success: #3fd1b3;
@@ -121,16 +121,16 @@
   --warning-foreground: #04110e;
   --border: rgba(255, 255, 255, 0.1);
   --input: rgba(255, 255, 255, 0.08);
-  --ring: #12a488;
-  --sidebar: #070b0a;
+  --ring: #afd5cf;
+  --sidebar: #0d1c1e;
   --sidebar-foreground: #f2f6f4;
-  --sidebar-primary: #12a488;
+  --sidebar-primary: #afd5cf;
   --sidebar-primary-foreground: #04110e;
-  --sidebar-accent: #0b1210;
+  --sidebar-accent: #203b3d;
   --sidebar-accent-foreground: #f2f6f4;
   --sidebar-border: rgba(255, 255, 255, 0.08);
-  --sidebar-ring: #12a488;
-  --chart-1: #12a488;
+  --sidebar-ring: #afd5cf;
+  --chart-1: #afd5cf;
   --chart-2: #3fd1b3;
   --chart-3: #2dd4bf;
   --chart-4: #0d9488;
@@ -257,7 +257,7 @@ h6 {
 }
 
 .dark .text-gradient {
-  background: linear-gradient(135deg, #3fd1b3 0%, #12a488 50%, #f2f6f4 100%);
+  background: linear-gradient(135deg, #3fd1b3 0%, #afd5cf 50%, #f2f6f4 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
@@ -269,7 +269,7 @@ h6 {
 }
 
 .dark .text-gradient-cyan {
-  background: linear-gradient(135deg, #3fd1b3 0%, #12a488 100%);
+  background: linear-gradient(135deg, #3fd1b3 0%, #afd5cf 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
@@ -286,7 +286,7 @@ h6 {
 }
 
 .dark .card-gradient {
-  background: linear-gradient(135deg, #10201c 0%, #0a100f 100%);
+  background: linear-gradient(135deg, #10201c 0%, #172e30 100%);
 }
 
 .alt-section {
@@ -294,7 +294,7 @@ h6 {
 }
 
 .dark .alt-section {
-  background-color: #0b1210;
+  background-color: #203b3d;
 }
 
 /* Background Gradients */

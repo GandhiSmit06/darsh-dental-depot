@@ -1,4 +1,5 @@
 "use client";
+import { ProductsSection } from "./ShopDashboard";
 
 import { ProfileSettings } from "@/components/dashboard/ProfileSettings";
 import { RedirectTo } from "@/components/RedirectTo";
@@ -290,7 +291,7 @@ export default function AdminDashboard() {
               </div>
               <Badge
                 variant="outline"
-                className="w-fit text-xs text-emerald-600 dark:text-emerald-400 border-emerald-500/20 bg-emerald-500/10"
+                className="w-fit text-xs text-emerald-800 dark:text-emerald-400 border-emerald-500/20 bg-emerald-500/10"
               >
                 <TrendingUp className="h-3 w-3 mr-1" /> Live Metrics
               </Badge>
@@ -413,7 +414,6 @@ export default function AdminDashboard() {
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState("");
     const [roleFilter, setRoleFilter] = useState<string>("all");
-    const [deletingId, setDeletingId] = useState<string | null>(null);
 
     const loadUsers = async () => {
       setLoading(true);
@@ -430,26 +430,6 @@ export default function AdminDashboard() {
     useEffect(() => {
       loadUsers();
     }, []);
-
-    const handleDeleteUser = async (userId: string, userName: string) => {
-      if (
-        !confirm(
-          `Are you sure you want to permanently delete user "${userName}"? This cannot be undone.`,
-        )
-      ) {
-        return;
-      }
-      setDeletingId(userId);
-      try {
-        await adminApi.deleteUser(userId);
-        toast.success(`User "${userName}" deleted successfully`);
-        setUsers((prev) => prev.filter((u) => u._id !== userId));
-      } catch (err: any) {
-        toast.error(err.message || "Failed to delete user");
-      } finally {
-        setDeletingId(null);
-      }
-    };
 
     const handleToggleStatus = async (userId: string, currentActive: boolean) => {
       try {
@@ -582,22 +562,10 @@ export default function AdminDashboard() {
                           size="sm"
                           variant="ghost"
                           className="text-xs h-8 px-2"
+                          disabled={u.role === "admin"}
                           onClick={() => handleToggleStatus(u._id, u.isActive)}
                         >
                           {u.isActive ? "Suspend" : "Activate"}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="text-destructive hover:text-destructive hover:bg-destructive/10 h-8 px-2"
-                          disabled={deletingId === u._id || u.role === "admin"}
-                          onClick={() => handleDeleteUser(u._id, u.fullName)}
-                          title={
-                            u.role === "admin" ? "Admin accounts cannot be deleted" : "Delete user"
-                          }
-                        >
-                          <Trash2 className="h-4 w-4 mr-1" />
-                          Delete
                         </Button>
                       </div>
                     </TableCell>
@@ -609,60 +577,6 @@ export default function AdminDashboard() {
         </Card>
       </div>
     );
-  }
-
-  function ProductsSection() {
-    return (
-      <div className="space-y-5">
-        <h1 className="text-2xl font-bold">All products</h1>
-        <Card className="p-6 text-sm text-muted-foreground">
-          Manage the global catalog across all shops. Use the Shop dashboard for per-store product
-          editing.
-        </Card>
-      </div>
-    );
-  }
-
-  // Helper to format admin order for Tally ERP GST Invoice
-  function buildInvoiceDataFromAdminOrder(o: ShopOrder): InvoiceOrderData {
-    const items = (o.items || []).map((it: any) => ({
-      name: it.name,
-      brand: it.brand || "Darsh Dental Depot",
-      hsn: it.hsn || "90184900",
-      gstRate: it.gstRate || 18,
-      mrp: Number(it.price || 0),
-      quantity: Number(it.quantity || 1),
-      sellingPrice: Number(it.price || 0),
-      unit: "Unit",
-      batchNumber: it.batchNumber || it.batch_number,
-      expiryDate: it.expiryDate || it.expiry_date,
-    }));
-
-    return {
-      orderNumber: o.orderId,
-      invoiceNumber: `T/${(o.orderId || "").replace(/[^0-9]/g, "").slice(-4) || "2674"}/26-27`,
-      invoiceDate: o.rawDate || new Date().toISOString(),
-      deliveryNoteNumber: `DC/26-27/${(o.orderId || "").replace(/[^0-9]/g, "").slice(-3) || "140"}`,
-      paymentMethod: o.paymentMethod,
-      paymentStatus: o.paymentStatus,
-      paymentId: o.paymentId,
-      totalAmount: Number(o.total || 0),
-      subtotal: Number(o.subtotal || o.total || 0),
-      taxAmount: Number(o.taxAmount || 0),
-      customer: {
-        fullName: o.customerName || "Doctor",
-        clinicName: o.clinicName,
-        phone: o.contactPhone,
-        email: o.customerEmail,
-        address: {
-          street: o.shippingAddress?.street,
-          city: o.shippingAddress?.city || "Vadodara",
-          state: o.shippingAddress?.state || "Gujarat",
-          pincode: o.shippingAddress?.pincode || "390001",
-        },
-      },
-      items,
-    };
   }
 
   function OrdersSection() {
@@ -946,11 +860,11 @@ export default function AdminDashboard() {
                         )}
                         <div>
                           {o.paymentStatus?.toLowerCase() === "paid" ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 dark:text-emerald-400">
                               <CheckCircle2 className="h-3 w-3" /> Paid
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 dark:text-amber-400">
                               🟡 Payment Pending
                             </span>
                           )}
@@ -974,7 +888,7 @@ export default function AdminDashboard() {
                           size="sm"
                           variant="outline"
                           className="h-8 text-xs px-2.5 rounded-xl gap-1 border-primary/30 text-primary hover:bg-primary/10"
-                          onClick={() => setSelectedInvoiceOrder(buildInvoiceDataFromAdminOrder(o))}
+                          onClick={() => setSelectedInvoiceOrder(o)}
                           title="View & Download Tally GST Tax Invoice"
                         >
                           <FileText className="h-3.5 w-3.5" />
@@ -1186,7 +1100,7 @@ export default function AdminDashboard() {
               </div>
               <Badge
                 variant="outline"
-                className="text-xs border-[#12A488]/20 bg-[#12A488]/10 text-[#12A488] dark:text-[#3FD1B3] w-fit"
+                className="text-xs border-[#12A488]/20 bg-[#12A488]/10 text-[#12A488] dark:text-primary w-fit"
               >
                 Depot Stocking
               </Badge>
@@ -1390,8 +1304,8 @@ export default function AdminDashboard() {
                       n.type === "order"
                         ? "bg-primary/15 text-primary"
                         : n.type === "stock"
-                          ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
-                          : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                          ? "bg-amber-500/15 text-amber-800 dark:text-amber-400"
+                          : "bg-emerald-500/15 text-emerald-800 dark:text-emerald-400"
                     }`}
                   >
                     {n.type === "order" ? (

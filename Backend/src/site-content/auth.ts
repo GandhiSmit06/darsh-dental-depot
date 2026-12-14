@@ -20,9 +20,13 @@ export async function verifyStaffRequest(
   const user = (await userRes.json()) as { id: string };
 
   const profileRes = await fetch(
-    `${supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(user.id)}&select=role`,
+    `${supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(user.id)}&select=role,is_active`,
     { headers, cache: "no-store" },
   );
-  const [profile] = profileRes.ok ? ((await profileRes.json()) as { role: string }[]) : [];
-  return profile && STAFF_ROLES.includes(profile.role) ? { ok: true } : { ok: false, status: 403 };
+  const [profile] = profileRes.ok
+    ? ((await profileRes.json()) as { role: string; is_active: boolean }[])
+    : [];
+  return profile?.is_active && STAFF_ROLES.includes(profile.role)
+    ? { ok: true }
+    : { ok: false, status: 403 };
 }

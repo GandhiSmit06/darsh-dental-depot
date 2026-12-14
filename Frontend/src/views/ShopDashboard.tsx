@@ -1,4 +1,5 @@
 "use client";
+import { usePages } from "@/components/dashboard/usePages";
 
 import { ProfileSettings } from "@/components/dashboard/ProfileSettings";
 import { RedirectTo } from "@/components/RedirectTo";
@@ -253,9 +254,14 @@ export default function ShopDashboard() {
       role="Shop Owner"
       items={items}
       active={active}
-      onChange={setActive}
+      onChange={(tab) => {
+        setActive(tab);
+        setSearch("");
+      }}
       search={search}
-      onSearchChange={setSearch}
+      onSearchChange={
+        ["products", "inventory", "orders", "customers"].includes(active) ? setSearch : undefined
+      }
     >
       {active === "dashboard" && <DashboardSection />}
       {active === "products" && <ProductsSection search={search} />}
@@ -463,26 +469,23 @@ function ProductForm({
     initialData?.brand && !isPredefinedBrand ? initialData.brand : "",
   );
 
-  // Auto-calculation state for Purchase Price, GST & Selling Price
-  const [purchasePrice, setPurchasePrice] = useState<number | string>(
-    initialData?.purchasePrice || initialData?.price || "",
-  );
-  const [gstPercentage, setGstPercentage] = useState<number | string>(
-    initialData?.gstPercentage ?? 12,
-  );
-  const [manualSellingPrice, setManualSellingPrice] = useState<string | null>(
-    initialData?.sellingPrice ? String(initialData.sellingPrice) : null,
-  );
-
-  // Compute calculated selling price: Purchase Price + (Purchase Price * GST%)
-  const numPurchase = Number(purchasePrice) || 0;
-  const numGst = Number(gstPercentage) || 0;
-  const gstAmount = (numPurchase * numGst) / 100;
-  const autoSellingPrice = numPurchase > 0 ? Math.round((numPurchase + gstAmount) * 100) / 100 : 0;
-  const finalSellingPrice =
-    manualSellingPrice !== null && manualSellingPrice !== ""
-      ? Number(manualSellingPrice)
-      : autoSellingPrice;
+  const oldRate = initialData?.gstPercentage ?? 0;
+  const oldGross = initialData?.price ?? initialData?.sellingPrice ?? 0;
+  const oldBase =
+    initialData?.priceBeforeGst ??
+    (initialData ? Number((oldGross / (1 + oldRate / 100)).toFixed(2)) : "");
+  const [base, setBase] = useState(String(oldBase));
+  const [rate, setRate] = useState(String(initialData?.gstPercentage ?? ""));
+  const numGst = Number(rate);
+  const legacy =
+    initialData &&
+    initialData.priceBeforeGst == null &&
+    Number(base) === oldBase &&
+    numGst === oldRate;
+  const computedPrice = legacy
+    ? oldGross
+    : Math.round((Math.round(Number(base) * 100) * (10000 + Math.round(numGst * 100))) / 10000) /
+      100;
 
   // Product Images state
   const [images, setImages] = useState<string[]>(
@@ -543,15 +546,19 @@ function ProductForm({
 
     const finalBrand = brand === "Other" ? customBrand.trim() : brand || "";
 
-    const computedPrice = finalSellingPrice || numPurchase;
+    if (!computedPrice || rate === "") return toast.error("Enter the price and GST percentage.");
 
     const payload = {
       name: formData.get("name") as string,
       category: finalCategory,
       brand: finalBrand,
       price: computedPrice,
-      sellingPrice: computedPrice,
-      purchasePrice: numPurchase > 0 ? numPurchase : computedPrice,
+      sellingPrice: legacy ? initialData.sellingPrice : computedPrice,
+      priceBeforeGst: legacy ? undefined : Number(base),
+      purchasePrice: initialData?.purchasePrice ?? 0,
+      sku: String(formData.get("sku") || "").trim() || undefined,
+      expiryDate: String(formData.get("expiryDate") || ""),
+      unit: String(formData.get("unit") || "").trim() || "Unit",
       stock: Number(formData.get("stock") || 1),
       images: images,
       imageUrl: images[0] || "",
@@ -675,95 +682,53 @@ function ProductForm({
         />
       </div>
 
-      {/* Purchase Price & GST inputs */}
-      <div className="col-span-2 sm:col-span-1">
-        <Label className="mb-1.5 font-semibold text-xs text-foreground">Purchase Price (₹) *</Label>
+      <label className="text-sm">
+        Price before GST (₹) *
         <Input
           type="number"
-          value={purchasePrice}
-          onChange={(e) => {
-            setPurchasePrice(e.target.value);
-            setManualSellingPrice(null); // auto recalculate
-          }}
-          placeholder="e.g. 400"
-          required
-          min="0"
+          min="0.01"
           step="0.01"
-          className="font-semibold"
+          required
+          value={base}
+          onChange={(e) => setBase(e.target.value)}
+          placeholder="0.00"
         />
-      </div>
-
-      <div className="col-span-2 sm:col-span-1">
-        <div className="flex items-center justify-between mb-1.5">
-          <Label className="font-semibold text-xs text-foreground">GST Rate (%) *</Label>
-          <div className="flex gap-1">
-            {[5, 12, 18, 28].map((g) => (
-              <button
-                key={g}
-                type="button"
-                onClick={() => {
-                  setGstPercentage(g);
-                  setManualSellingPrice(null);
-                }}
-                className={`text-[10px] px-1.5 py-0.5 rounded font-medium border transition-colors ${
-                  Number(gstPercentage) === g
-                    ? "bg-primary text-white border-primary"
-                    : "bg-secondary text-muted-foreground border-border/60 hover:bg-muted"
-                }`}
-              >
-                {g}%
-              </button>
-            ))}
-          </div>
-        </div>
+      </label>
+      <label className="text-sm">
+        GST (%) *
         <Input
           type="number"
-          value={gstPercentage}
-          onChange={(e) => {
-            setGstPercentage(e.target.value);
-            setManualSellingPrice(null); // auto recalculate
-          }}
-          placeholder="e.g. 12"
           min="0"
           max="100"
+          step="0.01"
+          required
+          value={rate}
+          onChange={(e) => setRate(e.target.value)}
+          placeholder="Enter rate"
         />
-      </div>
-
-      {/* Live Calculated Selling Price Display Card */}
-      <div className="col-span-2 bg-gradient-to-br from-primary/10 via-sky-500/10 to-indigo-500/10 p-3.5 rounded-2xl border border-primary/25 space-y-2">
-        <div className="flex items-center justify-between">
-          <div>
-            <span className="text-xs font-bold text-primary block">
-              💰 Auto-Calculated Selling Price
-            </span>
-            <span className="text-[11px] text-muted-foreground">
-              Base (₹{numPurchase.toFixed(2)}) + GST {numGst}% (₹{gstAmount.toFixed(2)})
-            </span>
-          </div>
-          <div className="text-right">
-            <span className="text-xl font-extrabold text-foreground tracking-tight">
-              ₹{autoSellingPrice.toFixed(2)}
-            </span>
-          </div>
-        </div>
-
-        <div className="pt-1.5 border-t border-primary/15 flex items-center justify-between text-xs">
-          <span className="text-muted-foreground text-[11px]">
-            Override Selling Price (optional):
-          </span>
-          <div className="w-32">
-            <Input
-              type="number"
-              value={manualSellingPrice ?? autoSellingPrice}
-              onChange={(e) => setManualSellingPrice(e.target.value)}
-              placeholder={String(autoSellingPrice)}
-              className="h-8 text-xs font-bold text-right bg-background/90"
-              step="0.01"
-            />
-          </div>
-        </div>
-      </div>
-
+      </label>
+      <output className="col-span-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-muted p-4">
+        <span className="text-sm">
+          Doctor price including GST
+          <br />
+          <small>GST per unit ₹{(computedPrice - Number(base)).toFixed(2)}</small>
+        </span>
+        <strong className="text-xl">
+          {rate !== "" && base ? "₹" + computedPrice.toFixed(2) : "—"}
+        </strong>
+      </output>
+      <label className="text-sm">
+        SKU
+        <Input name="sku" defaultValue={initialData?.sku} placeholder="Auto-generated" />
+      </label>
+      <label className="text-sm">
+        Unit *
+        <Input name="unit" defaultValue={initialData?.unit || "PCS"} maxLength={12} required />
+      </label>
+      <label className="text-sm col-span-2">
+        Batch expiry
+        <Input name="expiryDate" type="date" defaultValue={initialData?.expiryDate} />
+      </label>
       {/* Product Images Upload Section */}
       <div className="col-span-2 space-y-2.5 border border-border/80 rounded-2xl p-3.5 bg-muted/20">
         <div className="flex items-center justify-between">
@@ -908,7 +873,9 @@ function ProductForm({
   );
 }
 
-function ProductsSection({ search }: { search?: string }) {
+export function ProductsSection({ search: external }: { search?: string }) {
+  const [local, setLocal] = useState("");
+  const search = external ?? local;
   const [open, setOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<ShopProduct | null>(null);
   const { data: products, loading, error, retry } = useApiData<ShopProduct[]>(shopApi.getProducts);
@@ -925,6 +892,7 @@ function ProductsSection({ search }: { search?: string }) {
       );
     }) || [];
 
+  const page = usePages(filteredProducts, search);
   const handleEdit = (p: ShopProduct) => {
     setEditingProduct(p);
     setOpen(true);
@@ -964,6 +932,14 @@ function ProductsSection({ search }: { search?: string }) {
           </DialogContent>
         </Dialog>
       </div>
+      {external === undefined && (
+        <Input
+          type="search"
+          placeholder="Find by SKU, product, brand or category"
+          value={local}
+          onChange={(e) => setLocal(e.target.value)}
+        />
+      )}
       {loading ? (
         <LoadingSpinner label="Loading products..." />
       ) : error ? (
@@ -984,13 +960,13 @@ function ProductsSection({ search }: { search?: string }) {
                 <TableHead>Product</TableHead>
                 <TableHead>Category</TableHead>
                 <TableHead>Brand</TableHead>
-                <TableHead>Price</TableHead>
+                <TableHead>Price incl. GST</TableHead>
                 <TableHead>Stock</TableHead>
                 <TableHead></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredProducts.map((p) => (
+              {page.rows.map((p) => (
                 <TableRow key={p._id}>
                   <TableCell className="flex items-center gap-3 min-w-[220px]">
                     {p.imageUrl || (p.images && p.images[0]) ? (
@@ -1008,7 +984,7 @@ function ProductsSection({ search }: { search?: string }) {
                   </TableCell>
                   <TableCell>{p.category}</TableCell>
                   <TableCell>{p.brand}</TableCell>
-                  <TableCell>₹{(p.sellingPrice ?? p.price ?? 0).toFixed(2)}</TableCell>
+                  <TableCell>₹{(p.price ?? p.sellingPrice ?? 0).toFixed(2)}</TableCell>
                   <TableCell>{p.stock}</TableCell>
                   <TableCell className="text-right">
                     <Button size="sm" variant="ghost" onClick={() => handleEdit(p)}>
@@ -1039,6 +1015,7 @@ function ProductsSection({ search }: { search?: string }) {
               ))}
             </TableBody>
           </Table>
+          {page.controls}
         </Card>
       )}
     </div>
@@ -1062,6 +1039,7 @@ function InventorySection({ search }: { search?: string }) {
       return p.productName.toLowerCase().includes(s) || p.sku?.toLowerCase().includes(s);
     }) || [];
 
+  const page = usePages(filteredInventory, search);
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-bold">Inventory</h1>
@@ -1089,7 +1067,7 @@ function InventorySection({ search }: { search?: string }) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredInventory.map((p) => (
+              {page.rows.map((p) => (
                 <TableRow key={p._id}>
                   <TableCell className="font-mono text-xs">{p.sku}</TableCell>
                   <TableCell className="font-medium">{p.productName}</TableCell>
@@ -1106,55 +1084,12 @@ function InventorySection({ search }: { search?: string }) {
               ))}
             </TableBody>
           </Table>
+          {page.controls}
         </Card>
       )}
     </div>
   );
 }
-
-// Helper to format shop order for Tally ERP GST Invoice
-function buildInvoiceDataFromShopOrder(o: ShopOrder): InvoiceOrderData {
-  const items = (o.items || []).map((it: any) => ({
-    name: it.name,
-    brand: it.brand || "Darsh Dental Depot",
-    hsn: it.hsn || "90184900",
-    gstRate: it.gstRate || 18,
-    mrp: Number(it.price || 0),
-    quantity: Number(it.quantity || 1),
-    sellingPrice: Number(it.price || 0),
-    unit: "Unit",
-    batchNumber: it.batchNumber || it.batch_number,
-    expiryDate: it.expiryDate || it.expiry_date,
-  }));
-
-  return {
-    orderNumber: o.orderId,
-    invoiceNumber: `T/${(o.orderId || "").replace(/[^0-9]/g, "").slice(-4) || "2674"}/26-27`,
-    invoiceDate: o.rawDate || new Date().toISOString(),
-    deliveryNoteNumber: `DC/26-27/${(o.orderId || "").replace(/[^0-9]/g, "").slice(-3) || "140"}`,
-    paymentMethod: o.paymentMethod,
-    paymentStatus: o.paymentStatus,
-    paymentId: o.paymentId,
-    totalAmount: Number(o.total || 0),
-    subtotal: Number(o.subtotal || o.total || 0),
-    taxAmount: Number(o.taxAmount || 0),
-    customer: {
-      fullName: o.customerName || "Doctor",
-      clinicName: o.clinicName,
-      phone: o.contactPhone,
-      email: o.customerEmail,
-      address: {
-        street: o.shippingAddress?.street,
-        city: o.shippingAddress?.city || "Vadodara",
-        state: o.shippingAddress?.state || "Gujarat",
-        pincode: o.shippingAddress?.pincode || "390001",
-      },
-    },
-    items,
-  };
-}
-
-// ─── PAGE 4: Orders & Payment Records ──────────────────────────────────────
 
 function OrdersSection({ search }: { search?: string }) {
   const {
@@ -1431,11 +1366,11 @@ function OrdersSection({ search }: { search?: string }) {
                       )}
                       <div>
                         {o.paymentStatus?.toLowerCase() === "paid" ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 dark:text-emerald-400">
                             <CheckCircle2 className="h-3 w-3" /> Paid
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 dark:text-amber-400">
                             🟡 Payment Pending
                           </span>
                         )}
@@ -1449,11 +1384,11 @@ function OrdersSection({ search }: { search?: string }) {
                   </TableCell>
                   <TableCell>
                     {o.status.toLowerCase() === "delivered" ? (
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-800 dark:text-emerald-400 border border-emerald-500/20">
                         <CheckCircle2 className="h-3.5 w-3.5" /> Delivered
                       </span>
                     ) : o.status.toLowerCase() === "cancelled" ? (
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20">
                         <XCircle className="h-3.5 w-3.5" /> Cancelled
                       </span>
                     ) : (
@@ -1484,7 +1419,7 @@ function OrdersSection({ search }: { search?: string }) {
                         size="sm"
                         variant="outline"
                         className="h-8 text-xs px-2.5 rounded-xl gap-1 border-primary/30 text-primary hover:bg-primary/10"
-                        onClick={() => setSelectedInvoiceOrder(buildInvoiceDataFromShopOrder(o))}
+                        onClick={() => setSelectedInvoiceOrder(o)}
                         title="View & Download Tally GST Tax Invoice"
                       >
                         <FileText className="h-3.5 w-3.5" />
@@ -1642,7 +1577,7 @@ function CustomersSection({ search: globalSearch }: { search?: string }) {
           <div className="text-2xl font-extrabold font-heading text-primary mt-1">
             {activeClinics}
           </div>
-          <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold mt-0.5">
+          <div className="text-[11px] text-emerald-800 dark:text-emerald-400 font-semibold mt-0.5">
             {totalClinics > 0
               ? `${Math.round((activeClinics / totalClinics) * 100)}% active rate`
               : "0%"}
@@ -1820,7 +1755,7 @@ function CustomersSection({ search: globalSearch }: { search?: string }) {
                               href={`https://wa.me/91${c.phone.replace(/[^0-9]/g, "").replace(/^91/, "")}`}
                               target="_blank"
                               rel="noreferrer"
-                              className="text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 px-1.5 py-0.5 rounded hover:bg-emerald-500/20"
+                              className="text-[10px] font-bold bg-emerald-500/10 text-emerald-800 dark:text-emerald-400 px-1.5 py-0.5 rounded hover:bg-emerald-500/20"
                               title="Chat on WhatsApp"
                             >
                               WA
@@ -2145,8 +2080,8 @@ function NotificationsSection({ onNavigate }: { onNavigate: (tab: string) => voi
                     n.type === "order"
                       ? "bg-primary/15 text-primary"
                       : n.type === "stock"
-                        ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
-                        : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                        ? "bg-amber-500/15 text-amber-800 dark:text-amber-400"
+                        : "bg-emerald-500/15 text-emerald-800 dark:text-emerald-400"
                   }`}
                 >
                   {n.type === "order" ? (

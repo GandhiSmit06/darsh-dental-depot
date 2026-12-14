@@ -7,7 +7,7 @@ import {
   resolveSettings,
   slugify,
 } from "./content";
-import type { Category } from "./defaults";
+import { defaultSettings, type Category } from "./defaults";
 
 /** Builds the `window.DDD` script consumed by the marketing pages. */
 export async function buildSiteDataScript(): Promise<string> {
@@ -32,8 +32,14 @@ export async function buildSiteDataScript(): Promise<string> {
         };
   });
 
+  const settings = resolveSettings(overrides);
   const data = {
-    ...resolveSettings(overrides),
+    ...settings,
+    directions:
+      settings.mapsQuery === defaultSettings.mapsQuery
+        ? "https://www.google.com/maps/dir//FF-10%2F11,+Darsh+Dental+Depot,+Vraj+Vihar+Complex,+Char+rasta,+opp.+Kachhia+patel+wadi,+Shiyabaug,+Vadodara,+Gujarat+390001/data=!4m6!4m5!1m1!4e2!1m2!1m1!1s0x395fc50752550793:0xff8cbe3bb9f64be5"
+        : "https://www.google.com/maps/search/?api=1&query=" +
+          encodeURIComponent(settings.mapsQuery),
     categories,
     brands: resolveList(overrides, "brands"),
     testimonials: resolveList(overrides, "testimonials"),
@@ -49,7 +55,8 @@ DDD.wa = text => 'https://wa.me/' + DDD.phoneRaw + '?text=' + encodeURIComponent
 DDD.catName = id => (DDD.categories.find(c => c.id === id) || {}).name || id;
 DDD.byCategory = id => DDD.products.filter(p => p.cat === id);
 DDD.featured = () => DDD.products.filter(p => p.featured);
-DDD.product = id => DDD.products.find(p => p.id === id);
+const catalogIndex = new Map(DDD.products.map(p => [p.id, p]));
+DDD.product = id => catalogIndex.get(id);
 `;
 
   return js;

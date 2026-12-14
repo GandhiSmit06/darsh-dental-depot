@@ -435,3 +435,92 @@ test("Order lifecycle & cart aggregation simulation suite", async (t) => {
     assert.equal(tamperedCurrency.currency === expectedCurrency, false);
   });
 });
+
+test("Checkout disables unconfigured and test-only production gateways", async () => {
+  const { paymentAvailable, handleCreateRazorpayOrderRequest } = await import("./razorpay.ts");
+  const env = {
+    SUPABASE_URL: "https://example.invalid",
+    RAZORPAY_KEY_ID: "rzp_test_stub",
+    RAZORPAY_KEY_SECRET: "stub",
+    NODE_ENV: "production",
+  };
+  assert.equal(paymentAvailable(env), false);
+  env.SUPABASE_SERVICE_ROLE_KEY = "stub";
+  assert.equal(paymentAvailable(env), false);
+  env.RAZORPAY_KEY_ID = "rzp_live_stub";
+  assert.equal(paymentAvailable(env), true);
+  const response = await handleCreateRazorpayOrderRequest(
+    new Request("https://example.invalid", { method: "POST" }),
+    env,
+  );
+  assert.equal(response.status, 401);
+});
+
+test("Only an exact captured Razorpay receipt settles its bound pending order", async (t) => {
+  const { handleVerifyPaymentRequest } = await import("./razorpay.ts");
+  const env = {
+    SUPABASE_URL: "https://example.invalid",
+    SUPABASE_SERVICE_ROLE_KEY: "stub",
+    RAZORPAY_KEY_ID: "rzp_live_stub",
+    RAZORPAY_KEY_SECRET: "testsecret",
+  };
+  const { createHmac } = await import("node:crypto");
+  const signature = createHmac("sha256", "testsecret").update("order_1|pay_1").digest("hex");
+  const payload = {
+    orderId: "1",
+    razorpayOrderId: "order_1",
+    razorpayPaymentId: "pay_1",
+    razorpaySignature: signature,
+  };
+  const call = () =>
+    handleVerifyPaymentRequest(
+      new Request("https://example.invalid", {
+        method: "POST",
+        headers: { authorization: "Bearer stub" },
+        body: JSON.stringify(payload),
+      }),
+      env,
+    );
+  let updates = 0;
+  const receipt = {
+    id: "pay_1",
+    order_id: "order_1",
+    amount: 12345,
+    currency: "INR",
+    status: "captured",
+    captured: true,
+  };
+  const order = {
+    id: "1",
+    order_status: "pending",
+    payment_method: "razorpay",
+    payment_status: "pending",
+    total_price: 123.45,
+    razorpay_order_id: "order_2",
+  };
+  t.mock.method(globalThis, "fetch", async (input, init) => {
+    const path = new URL(input.url || input).pathname;
+    if (path === "/auth/v1/user") return Response.json({ id: "doctor" });
+    if (path === "/rest/v1/profiles") return Response.json([{ id: "doctor" }]);
+    if (path === "/v1/payments/pay_1") return Response.json(receipt);
+    if (path === "/rest/v1/orders") {
+      if ((init?.method || input.method) === "PATCH") {
+        updates++;
+        return Response.json([{ id: "1" }]);
+      }
+      return Response.json([order]);
+    }
+    throw Error("Unknown request");
+  });
+  assert.equal((await call()).status, 400);
+  order.razorpay_order_id = "order_1";
+  receipt.amount = 100;
+  assert.equal((await call()).status, 409);
+  receipt.amount = 12345;
+  receipt.captured = false;
+  assert.equal((await call()).status, 409);
+  assert.equal(updates, 0);
+  receipt.captured = true;
+  assert.equal((await call()).status, 200);
+  assert.equal(updates, 1);
+});

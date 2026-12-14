@@ -1,0 +1,152 @@
+.ddd-bill {
+  color-scheme: light;
+  background: white;
+  color: #111;
+  padding: 6mm;
+  min-width: 740px;
+  font:
+    9pt/1.18 Arial,
+    sans-serif;
+  overflow-wrap: anywhere;
+  --rule: 1px solid #aaa;
+}
+.ddd-bill h2,
+.ddd-bill p {
+  color: #111;
+  text-align: center;
+  line-height: 2;
+}
+.ddd-bill h2 {
+  font: 700 13pt Arial;
+  margin-bottom: 4mm;
+}
+.bill-info,
+.bill-foot {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  border: var(--rule);
+  border-bottom: none;
+}
+.bill-info section,
+.bill-meta > div,
+.ddd-bill footer > div,
+.bill-foot > div {
+  padding: 3px;
+}
+.bill-info section + section {
+  border-top: var(--rule);
+  min-height: 38mm;
+}
+.bill-info strong,
+.ddd-bill footer strong {
+  font-size: 10pt;
+}
+.bill-meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  font-size: 8pt;
+}
+.bill-meta > div {
+  border-left: var(--rule);
+  border-bottom: var(--rule);
+  min-height: 8mm;
+}
+.bill-meta > div:last-child {
+  grid-column: span 2;
+  border-bottom: none;
+  min-height: 20mm;
+}
+.bill-meta strong {
+  display: block;
+  font-size: 8.5pt;
+}
+.ddd-bill table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font:
+    8pt/1.35 Arial,
+    sans-serif;
+}
+.ddd-bill :is(th, td) {
+  border-inline: var(--rule);
+  text-align: center;
+  padding: 1px 2px;
+  vertical-align: top;
+}
+.ddd-bill th {
+  border-block: var(--rule);
+  font-weight: 400;
+  padding-block: 4px;
+}
+.ddd-bill td:nth-child(2) {
+  text-align: left;
+  font-size: 9.5pt;
+}
+.ddd-bill td:is(:last-child, :nth-child(6)),
+.ddd-bill .bill-totals td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ddd-bill .bill-totals {
+  font-weight: bold;
+}
+.bill-totals tr:first-child td {
+  padding-block: 3mm;
+}
+.bill-totals tr:last-child {
+  border-block: var(--rule);
+  line-height: 2;
+}
+.ddd-bill footer {
+  border: var(--rule);
+  border-top: none;
+  background: white;
+  color: #111;
+  font-size: 8pt;
+}
+.bill-foot {
+  grid-template-columns: 1fr 1fr;
+  align-items: end;
+  border: none;
+  gap: 4mm;
+}
+.bill-sign {
+  border: var(--rule);
+  text-align: right;
+  margin-top: 1mm;
+  padding: 1mm;
+}
+.ddd-bill :is(tr, footer, .bill-info, .bill-totals) {
+  break-inside: avoid;
+}
+@media print {
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+  body:has(.bill-dialog) > :not(.bill-dialog),
+  .bill-dialog > :not(.bill-scroll) {
+    display: none !important;
+  }
+  body:has(.bill-dialog),
+  .bill-dialog,
+  .bill-scroll,
+  .ddd-bill {
+    display: block !important;
+    position: static !important;
+    transform: none !important;
+    translate: none !important;
+    overflow: visible !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+    background: white !important;
+    border: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+  }
+}

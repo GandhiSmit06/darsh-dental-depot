@@ -55,6 +55,17 @@ The page routes apply saved values from `site_content` before sending the HTML. 
 new element editable, add a unique `data-cms` key to it (and `data-cms-type="image"` for
 images); it appears in the editor automatically.
 
+## Render deployment
+
+Deploy the `main` branch as one Node web service. Leave **Root Directory** empty.
+Next.js compiles the shared `Backend` package together with the storefront and API routes.
+
+- Build command `npm ci --include=dev && npm run build`
+- Start command `npm start` (uses Render's `PORT`, default 3000 locally)
+
+Configure Supabase environment variables on the service before building.
+Keep privileged keys server-side. Cloudflare uses the separate `build:worker` command.
+
 ## Scripts
 
 | Command (repo root) | Description |

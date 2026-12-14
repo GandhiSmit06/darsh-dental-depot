@@ -47,13 +47,32 @@ begin
  assert not (public.create_doctor_order(lines,'cod',addr-'requestId')->>'success')::boolean;
  perform public.cancel_doctor_order((result->>'order_id')::uuid);
  perform public.cancel_doctor_order((result->>'order_id')::uuid);
+ assert not (public.create_doctor_order(lines,'cod',jsonb_set(addr,'{requestId}','"90000000-0000-0000-0000-000000000002"')||'{"gstin":"INVALID"}'::jsonb)->>'success')::boolean;
  assert (select stock from public.products where name='Test')=3;
- result:=public.create_doctor_order(lines,'razorpay',addr-'requestId');
+ result:=public.create_doctor_order(jsonb_set(lines,'{0,quantity}','2'),'razorpay',addr-'requestId');
  assert result->>'invoice_number' is null;
 end$$;
 reset role;
 update public.orders set payment_status='paid' where payment_method='razorpay';
 do $$begin
  assert (select invoice_number from public.orders where payment_method='razorpay') like 'WEB/2/%';
+end$$;
+set local role authenticated;
+do $$
+declare oid uuid;
+begin
+  select (public.create_doctor_order('[{"product_id":"20000000-0000-0000-0000-000000000001","quantity":1}]','cod',
+  '{"street":"Example","contactPhone":"9999999999","city":"Vadodara","state":"Gujarat","contactName":"Doc","pincode":"390001","requestId":"90000000-0000-0000-0000-000000000003"}')->>'order_id')::uuid into oid;
+  begin
+    perform public.record_cod_collection(oid,129.62);
+    raise check_violation;
+  exception when raise_exception then null; end;
+  perform set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',true);
+  assert not public.record_cod_collection(oid,129.62);
+  update public.orders set order_status='delivered' where id=oid;
+  assert not public.record_cod_collection(oid,50);
+  assert public.record_cod_collection(oid,129.62);
+  assert not public.record_cod_collection(oid,129.62);
+  assert (select cod_collected_by=auth.uid() and payment_status='paid' and invoice_number like 'WEB/3/%' from public.orders where id=oid);
 end$$;
 rollback;

@@ -89,14 +89,7 @@ export default function ProductDetail() {
   const inStock = product.stock > 0 && product.status === "active";
 
   const handleAddToCart = async () => {
-    // Require authentication before adding to cart / purchasing
-    if (!isAuthenticated || !user) {
-      toast.info("Please sign in with your doctor account to add items to cart and place orders");
-      navigate.push(`/login?redirect=${encodeURIComponent(`/products/${id}`)}`);
-      return;
-    }
-
-    if (user.role !== "doctor") {
+    if (user && user.role !== "doctor") {
       toast.error("Ordering is reserved for registered doctor accounts");
       return;
     }
@@ -211,7 +204,9 @@ export default function ProductDetail() {
             <div className="depot-product-price">
               <strong>₹{price.toLocaleString("en-IN")}</strong>
               {discountPercent > 0 && <s>₹{originalPrice.toLocaleString("en-IN")}</s>}
-              <small>Per unit · Inclusive of GST</small>
+              <small>
+                Per {product.unit || "unit"} · Includes {product.gstPercentage}% GST
+              </small>
             </div>
 
             {user?.role === "admin" || user?.role === "shop_owner" ? (
@@ -222,31 +217,29 @@ export default function ProductDetail() {
               </Button>
             ) : (
               <div className="flex flex-wrap items-center gap-2">
-                {user && (
-                  <div className="inline-flex items-center rounded-full border bg-card">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="rounded-full"
-                      aria-label="Decrease quantity"
-                      disabled={qty <= 1}
-                      onClick={() => setQty(qty - 1)}
-                    >
-                      <Minus size={16} />
-                    </Button>
-                    <span className="min-w-8 text-center">{qty}</span>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="rounded-full"
-                      aria-label="Increase quantity"
-                      disabled={qty >= product.stock}
-                      onClick={() => setQty(qty + 1)}
-                    >
-                      <Plus size={16} />
-                    </Button>
-                  </div>
-                )}
+                <div className="inline-flex items-center rounded-full border bg-card">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="rounded-full"
+                    aria-label="Decrease quantity"
+                    disabled={qty <= 1}
+                    onClick={() => setQty(qty - 1)}
+                  >
+                    <Minus size={16} />
+                  </Button>
+                  <span className="min-w-8 text-center">{qty}</span>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="rounded-full"
+                    aria-label="Increase quantity"
+                    disabled={qty >= Math.min(product.stock, 1000)}
+                    onClick={() => setQty(qty + 1)}
+                  >
+                    <Plus size={16} />
+                  </Button>
+                </div>
                 <Button
                   className="rounded-full"
                   disabled={!inStock || addingToCart}
@@ -259,7 +252,7 @@ export default function ProductDetail() {
                       ? "Adding…"
                       : user
                         ? "Add to clinic cart"
-                        : "Sign in to order"}
+                        : "Add to cart"}
                 </Button>
                 <Button
                   className="rounded-full"
@@ -299,6 +292,7 @@ export default function ProductDetail() {
           <dl className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
               ["Category", product.category],
+              ["HSN/SAC", product.hsnCode],
               ["Manufacturer", product.manufacturer],
               ["Batch number", product.batchNumber],
               ["Expiry date", product.expiryDate],

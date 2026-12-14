@@ -1,4 +1,6 @@
 "use client";
+import { priceIncludingGst } from "@darsh/backend/catalog";
+import { ImportProducts } from "@/components/dashboard/ImportProducts";
 import { usePages } from "@/components/dashboard/usePages";
 
 import { ProfileSettings } from "@/components/dashboard/ProfileSettings";
@@ -24,7 +26,7 @@ import {
   X,
   CheckCircle2,
   XCircle,
-  DollarSign,
+  IndianRupee,
   TrendingUp,
   RefreshCw,
   CreditCard,
@@ -305,7 +307,7 @@ function DashboardSection() {
               label="Non-cancelled orders"
               value={stats.data.totalSales.toLocaleString()}
               change={stats.data.weeklyChanges.sales}
-              icon={DollarSign}
+              icon={IndianRupee}
             />
             <StatCard
               label="Revenue"
@@ -482,10 +484,7 @@ function ProductForm({
     initialData.priceBeforeGst == null &&
     Number(base) === oldBase &&
     numGst === oldRate;
-  const computedPrice = legacy
-    ? oldGross
-    : Math.round((Math.round(Number(base) * 100) * (10000 + Math.round(numGst * 100))) / 10000) /
-      100;
+  const computedPrice = legacy ? oldGross : priceIncludingGst(Number(base), numGst);
 
   // Product Images state
   const [images, setImages] = useState<string[]>(
@@ -549,7 +548,7 @@ function ProductForm({
     if (!computedPrice || rate === "") return toast.error("Enter the price and GST percentage.");
 
     const payload = {
-      name: formData.get("name") as string,
+      name: String(formData.get("name") || "").trim(),
       category: finalCategory,
       brand: finalBrand,
       price: computedPrice,
@@ -571,7 +570,7 @@ function ProductForm({
     setLoading(true);
     try {
       if (initialData) {
-        await shopApi.updateProduct(initialData._id, payload);
+        await shopApi.updateProduct(initialData._id, payload, initialData.stock);
         toast.success("Product updated successfully!");
       } else {
         await shopApi.createProduct(payload);
@@ -829,8 +828,13 @@ function ProductForm({
       </div>
 
       <div>
-        <Label className="mb-1.5 font-semibold text-xs">HSN Code (optional)</Label>
-        <Input name="hsnCode" defaultValue={initialData?.hsnCode} placeholder="e.g. 90184900" />
+        <Label className="mb-1.5 font-semibold text-xs">HSN Code *</Label>
+        <Input
+          name="hsnCode"
+          required
+          defaultValue={initialData?.hsnCode}
+          placeholder="e.g. 90184900"
+        />
       </div>
       <div>
         <Label className="mb-1.5 font-semibold text-xs">Batch Number (optional)</Label>
@@ -905,8 +909,11 @@ export function ProductsSection({ search: external }: { search?: string }) {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Products</h1>
+      <div className="flex items-center gap-2 flex-wrap">
+        <h1 className="text-2xl font-bold mr-auto">Products</h1>
+        {products && !error && (
+          <ImportProducts existing={products.map((p) => p.sku || "")} onImported={() => retry()} />
+        )}
         <Dialog
           open={open}
           onOpenChange={(v) => {
@@ -1091,7 +1098,31 @@ function InventorySection({ search }: { search?: string }) {
   );
 }
 
-function OrdersSection({ search }: { search?: string }) {
+export function OrdersSection({ search: external }: { search?: string }) {
+  const [local, setLocal] = useState("");
+  const search = external ?? local;
+  async function collect(order: ShopOrder) {
+    if (
+      !confirm(
+        "Confirm that the depot received ₹" +
+          order.total.toFixed(2) +
+          " for " +
+          order.orderId +
+          "? This records payment in full.",
+      )
+    )
+      return;
+    setUpdatingId(order._id);
+    try {
+      await shopApi.collectCod(order);
+      toast.success("Payment recorded");
+      await retry();
+    } catch (error) {
+      toast.error((error as Error).message);
+    } finally {
+      setUpdatingId(null);
+    }
+  }
   const {
     data: orders,
     loading,
@@ -1120,6 +1151,11 @@ function OrdersSection({ search }: { search?: string }) {
     newStatus: string,
     orderObj?: ShopOrder,
   ) => {
+    if (
+      newStatus === "cancelled" &&
+      !confirm("Cancel " + orderNumber + " and return these units to stock?")
+    )
+      return;
     setUpdatingId(orderId);
     try {
       await shopApi.updateOrderStatus(orderId, newStatus);
@@ -1162,7 +1198,7 @@ function OrdersSection({ search }: { search?: string }) {
   const codOrders = allOrders.filter((o) => o.paymentMethod?.toLowerCase() === "cod");
   const paidOrders = allOrders.filter((o) => o.paymentStatus?.toLowerCase() === "paid");
   const pendingPaymentOrders = allOrders.filter(
-    (o) => o.paymentStatus?.toLowerCase() === "pending",
+    (o) => o.status !== "cancelled" && o.paymentStatus?.toLowerCase() === "pending",
   );
 
   const totalRevenue = allOrders.reduce(
@@ -1172,18 +1208,25 @@ function OrdersSection({ search }: { search?: string }) {
   const razorpayPaidRevenue = razorpayOrders
     .filter((o) => o.paymentStatus?.toLowerCase() === "paid")
     .reduce((sum, o) => sum + o.total, 0);
-  const codRevenue = codOrders.reduce((sum, o) => sum + o.total, 0);
+  const codRevenue = codOrders
+    .filter((o) => o.status !== "cancelled")
+    .reduce((sum, o) => sum + o.total, 0);
 
   const filteredOrders = allOrders.filter((o) => {
     if (paymentFilter === "razorpay" && o.paymentMethod?.toLowerCase() !== "razorpay") return false;
     if (paymentFilter === "cod" && o.paymentMethod?.toLowerCase() !== "cod") return false;
     if (paymentFilter === "paid" && o.paymentStatus?.toLowerCase() !== "paid") return false;
-    if (paymentFilter === "pending" && o.paymentStatus?.toLowerCase() !== "pending") return false;
+    if (
+      paymentFilter === "pending" &&
+      (o.status === "cancelled" || o.paymentStatus?.toLowerCase() !== "pending")
+    )
+      return false;
 
     if (!search) return true;
     const s = search.toLowerCase();
     return (
       o.orderId.toLowerCase().includes(s) ||
+      o.invoiceNumber?.toLowerCase().includes(s) ||
       o.customerName.toLowerCase().includes(s) ||
       o.customerEmail.toLowerCase().includes(s) ||
       (o.clinicName && o.clinicName.toLowerCase().includes(s)) ||
@@ -1201,7 +1244,7 @@ function OrdersSection({ search }: { search?: string }) {
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
             </span>
-            Real-time live audit • Live order sync from Vadodara clinics
+            Updates every 10 seconds
           </p>
         </div>
         <Button
@@ -1210,10 +1253,18 @@ function OrdersSection({ search }: { search?: string }) {
           onClick={() => retry()}
           className="text-xs rounded-xl gap-1.5"
         >
-          <RefreshCw className="h-3.5 w-3.5" /> Refresh Live
+          <RefreshCw className="h-3.5 w-3.5" /> Refresh
         </Button>
       </div>
 
+      {external === undefined && (
+        <Input
+          type="search"
+          placeholder="Find an order, invoice or clinic"
+          value={local}
+          onChange={(e) => setLocal(e.target.value)}
+        />
+      )}
       {/* Payment & Order Summary KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="p-4 rounded-2xl border bg-card shadow-2xs space-y-1.5">
@@ -1371,10 +1422,23 @@ function OrdersSection({ search }: { search?: string }) {
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 dark:text-amber-400">
-                            🟡 Payment Pending
+                            {o.status === "cancelled" ? "Cancelled" : "Payment pending"}
                           </span>
                         )}
                       </div>
+                      {o.invoiceNumber &&
+                        o.paymentMethod === "cod" &&
+                        o.status === "delivered" &&
+                        o.paymentStatus === "pending" && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={updatingId === o._id}
+                            onClick={() => void collect(o)}
+                          >
+                            Record payment
+                          </Button>
+                        )}
                       {o.paymentId && (
                         <div className="text-[10px] font-mono text-muted-foreground bg-muted/60 px-1.5 py-0.5 rounded w-fit">
                           ID: {o.paymentId}
@@ -1405,7 +1469,9 @@ function OrdersSection({ search }: { search?: string }) {
                           <SelectItem value="processing">⚙️ Processing (Packing)</SelectItem>
                           <SelectItem value="shipped">🚚 Shipped (Out for delivery)</SelectItem>
                           <SelectItem value="delivered">🟢 Delivered (Completed)</SelectItem>
-                          <SelectItem value="cancelled">🔴 Cancelled</SelectItem>
+                          <SelectItem disabled={o.paymentStatus === "paid"} value="cancelled">
+                            🔴 Cancelled
+                          </SelectItem>
                         </SelectContent>
                       </Select>
                     )}
@@ -1420,10 +1486,10 @@ function OrdersSection({ search }: { search?: string }) {
                         variant="outline"
                         className="h-8 text-xs px-2.5 rounded-xl gap-1 border-primary/30 text-primary hover:bg-primary/10"
                         onClick={() => setSelectedInvoiceOrder(o)}
-                        title="View & Download Tally GST Tax Invoice"
+                        title={o.invoiceNumber ? "Open GST invoice" : "View order summary"}
                       >
                         <FileText className="h-3.5 w-3.5" />
-                        Tally Bill
+                        {o.invoiceNumber ? "GST Bill" : "Summary"}
                       </Button>
 
                       <Button

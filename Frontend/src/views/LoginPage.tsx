@@ -83,7 +83,9 @@ export default function LoginPage() {
     if (
       redirectTarget &&
       /^\/(?![\\/])/.test(redirectTarget) &&
-      (!redirectTarget.startsWith("/doctor") || role === "doctor")
+      (!redirectTarget.startsWith("/doctor") || role === "doctor") &&
+      (!redirectTarget.startsWith("/shop") || role === "shop_owner") &&
+      (!redirectTarget.startsWith("/admin") || role === "admin")
     ) {
       return redirectTarget;
     }
@@ -254,7 +256,7 @@ export default function LoginPage() {
                     htmlFor="otp-identifier"
                     className="text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 block"
                   >
-                    {"Email Address"}
+                    Email address
                   </Label>
 
                   <div className="relative">
@@ -332,7 +334,7 @@ export default function LoginPage() {
                     onClick={() => setOtpStep("enter_id")}
                     className="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white underline"
                   >
-                    Change {"Email"}
+                    Change email
                   </button>
 
                   {countdown > 0 ? (

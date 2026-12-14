@@ -1102,3 +1102,18 @@ h2.title em{font-style:normal;color:var(--slate)}
 @media(max-width:1190px){.main-nav a{padding-inline:9px}.site-header .container-wide{gap:12px}}
 @media(max-width:560px){.brand .b-sub{letter-spacing:.1em}.header-actions{gap:6px}}
 @media(max-width:370px){.brand .b-sub{max-width:104px}.icon-btn{width:36px;height:36px}}
+
+/* Keep quantity controls below the product text within the narrow cart drawer. */
+.cart-item{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:10px;flex:none}
+.cart-item img{width:56px;height:56px;object-fit:contain;align-self:start}
+.cart-item .ci-name{display:block;overflow-wrap:anywhere}
+.cart-item .qty-stepper{grid-column:2;justify-self:start}
+.cart-item .ci-remove{grid-area:1/3}
+.cart-item .qty-stepper button{width:32px;height:32px}
+@media(max-width:560px){
+  .container,.container-wide{width:calc(100% - 32px)}
+  .site-header .container-wide{gap:6px}
+  .brand .b-sub{letter-spacing:.07em}
+  .cart-items,.cart-head,.cart-foot{padding-inline:16px}
+}
+@media(max-width:355px){.brand .b-sub{display:none}}

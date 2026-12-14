@@ -184,6 +184,7 @@ export interface DoctorOrderHistoryItem {
 }
 
 export interface PlaceOrderPayload {
+  reviewedItems: DoctorCartItem[];
   address: {
     gstin?: string;
     clinicName?: string;
@@ -207,7 +208,6 @@ export interface PlaceOrderResponse {
   currency?: string;
   keyId?: string;
   total?: number;
-  simulation?: boolean;
   paymentMethod: "razorpay" | "cod";
   message?: string;
 }
@@ -1153,13 +1153,20 @@ export const doctorApi = {
     const cart = getLocalCart();
     if (cart.length === 0) throw new ApiError(400, "Your cart is empty");
 
+    if (JSON.stringify(cart) !== JSON.stringify(payload.reviewedItems))
+      throw new ApiError(409, "Your cart changed. Review the latest total before ordering.");
     const items = cart.map((item) => ({
       product_id: item.productId,
       quantity: item.quantity,
       expected_price: item.price,
     }));
     const key = getCartKey() + "_checkout";
-    const fingerprint = JSON.stringify({ items, payload });
+    const fingerprint = JSON.stringify([
+      items,
+      payload.address,
+      payload.paymentMethod,
+      payload.notes,
+    ]);
     const previous = sessionStorage.getItem(key);
     const requestId =
       previous?.slice(36) === fingerprint ? previous.slice(0, 36) : crypto.randomUUID();
@@ -1317,7 +1324,11 @@ export const shopApi = {
     return { success: true as const, message: "Product created", data: mapProduct(prod) };
   },
 
-  updateProduct: async (id: string, data: Partial<CreateProductPayload>) => {
+  updateProduct: async (
+    id: string,
+    data: Partial<CreateProductPayload>,
+    previousStock?: number,
+  ) => {
     const updateObj: any = {};
     if (data.priceBeforeGst !== undefined) updateObj.price_before_gst = data.priceBeforeGst;
     if (data.unit) updateObj.unit = data.unit;
@@ -1340,12 +1351,11 @@ export const shopApi = {
     if (data.gstPercentage !== undefined) updateObj.gst_percentage = data.gstPercentage;
     if (data.batchNumber !== undefined) updateObj.batch_number = data.batchNumber;
 
-    const { data: prod, error } = await supabase
-      .from("products")
-      .update(updateObj)
-      .eq("id", id)
-      .select()
-      .single();
+    let update = supabase.from("products").update(updateObj).eq("id", id);
+    if (previousStock != null) update = update.eq("stock", previousStock);
+    const { data: prod, error } = await update.select().maybeSingle();
+    if (!error && !prod)
+      throw new ApiError(409, "Stock changed while editing. Reload products before saving.");
 
     if (error || !prod) throw new ApiError(400, error?.message || "Failed to update product");
     void siteContentApi.refreshPublicSite();
@@ -1371,6 +1381,14 @@ export const shopApi = {
         .range(from, to),
     );
     return { success: true as const, message: "OK", data: rows.map(orderSummary) as ShopOrder[] };
+  },
+  collectCod: async (order: ShopOrder) => {
+    const { data, error } = await supabase.rpc("record_cod_collection", {
+      p_order_id: order._id,
+      p_total: order.total,
+    });
+    if (error || data !== true)
+      throw new ApiError(409, "Cannot record this payment. Refresh the order to check its status.");
   },
   updateOrderStatus: async (id: string, status: string) => {
     if (status.toLowerCase() === "cancelled") await doctorApi.cancelOrder(id);

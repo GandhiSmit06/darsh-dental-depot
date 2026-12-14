@@ -604,6 +604,7 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
   };
 
   const handleProcessOrder = async () => {
+    if (isCheckingOut) return;
     if (!streetAddress.trim()) {
       toast.error("Please enter your clinic street address in Vadodara");
       return;
@@ -632,6 +633,7 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
           gstin: gstin || undefined,
         },
         paymentMethod,
+        reviewedItems: cart || [],
         notes: deliveryNotes.trim() || undefined,
       });
 
@@ -829,6 +831,14 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
                 </span>
               </div>
 
+              <label className="block text-sm">
+                Doctor or billing contact
+                <Input
+                  value={contactName}
+                  onChange={(e) => setContactName(e.target.value)}
+                  placeholder="Name for this order"
+                />
+              </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label className="text-xs text-muted-foreground dark:text-muted-foreground">
@@ -969,7 +979,7 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
                     )}
                   </div>
                   <p className="text-[11px] text-muted-foreground dark:text-muted-foreground">
-                    Pay cash or scan courier UPI QR
+                    Pay the depot when your order arrives
                   </p>
                 </button>
               </div>
@@ -1304,21 +1314,21 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
                       WhatsApp
                     </Button>
 
-                    {(activeOrder.data.status.toLowerCase() === "pending" ||
-                      activeOrder.data.status.toLowerCase() === "processing") && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={isCanceling}
-                        onClick={() => handleCancelOrder(activeOrder.data!.id)}
-                        className="text-destructive border-destructive/30 hover:bg-destructive/10 text-xs h-9"
-                      >
-                        {isCanceling ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
-                        ) : null}
-                        Cancel Order
-                      </Button>
-                    )}
+                    {activeOrder.data.status === "pending" &&
+                      activeOrder.data.paymentStatus !== "paid" && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={isCanceling}
+                          onClick={() => handleCancelOrder(activeOrder.data!.id)}
+                          className="text-destructive border-destructive/30 hover:bg-destructive/10 text-xs h-9"
+                        >
+                          {isCanceling ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                          ) : null}
+                          Cancel Order
+                        </Button>
+                      )}
                   </div>
                 </div>
 
@@ -1523,7 +1533,7 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 dark:text-amber-400">
-                              🟡 Pending
+                              {o.status === "cancelled" ? "Cancelled" : "Payment pending"}
                             </span>
                           )}
                         </div>

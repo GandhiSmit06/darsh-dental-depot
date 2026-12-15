@@ -2,7 +2,8 @@ import { supabase } from "./supabase";
 
 export type Fix = { lat: number; lng: number; accuracy: number; time: number };
 type Signal =
-  { type: "request" | "stop" | "end"; sent: number } | { type: "fix"; sent: number; fix: Fix };
+  | { type: "request" | "stop" | "end" | "ready" | "locating" | "weak"; sent: number }
+  | { type: "fix"; sent: number; fix: Fix };
 const encoder = new TextEncoder();
 const hex = (data: ArrayBuffer) =>
   Array.from(new Uint8Array(data), (b) => b.toString(16).padStart(2, "0")).join("");
@@ -63,7 +64,7 @@ export async function connectTrip(
         if (
           event.type === "fix"
             ? !fresh(event.fix)
-            : !["request", "stop", "end"].includes(event.type)
+            : !["request", "stop", "end", "ready", "locating", "weak"].includes(event.type)
         )
           return;
         receive(event);

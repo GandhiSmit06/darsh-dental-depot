@@ -387,7 +387,7 @@ export default function RegisterPage() {
                           >
                             <SelectValue placeholder="Select Vadodara Area" />
                           </SelectTrigger>
-                          <SelectContent className="glass-card dark:bg-background dark:border-white/10 max-h-56">
+                          <SelectContent className="max-h-64">
                             {VADODARA_AREAS.map((area) => (
                               <SelectItem key={area} value={area} className="text-xs">
                                 {area}

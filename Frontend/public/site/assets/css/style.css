@@ -1094,7 +1094,9 @@ h2.title em{font-style:normal;color:var(--slate)}
 :root.dark :is(.pc-wa svg,.hero-note svg,.wa-note svg) {color:#84d9aa}
 :root.dark .hero::before {opacity:.26}
 :root.dark .switch input:checked+.track {background:#3c867c}
-:root.dark select, :root.dark option {background:var(--white);color:var(--ink)}
+select option,select optgroup {background-color:#fffefa;color:#152a2c}
+:root.dark select, :root.dark option, :root.dark optgroup {background-color:#252f3e;color:#f8f5ee;color-scheme:dark}
+:root.dark .f-select {background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23b7c4d4' stroke-width='2.4'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
 :root.dark ::selection {color:#10292b}
 .cart-foot .btn {margin-top:10px}
 .catalog-more {display:flex;margin:28px auto 0}

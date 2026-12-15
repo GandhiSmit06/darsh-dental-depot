@@ -30,9 +30,11 @@ function Photo({ src }: { src?: string }) {
 export function DispatchCard({
   order: o,
   manage = false,
+  autoOpen = false,
   children,
 }: {
   manage?: boolean;
+  autoOpen?: boolean;
   order: DoctorOrderHistoryItem | ShopOrder;
   children: ReactNode;
 }) {
@@ -125,7 +127,13 @@ export function DispatchCard({
         </div>
         {o.paymentId && <small>Payment ID · {o.paymentId}</small>}
         {o.status === "shipped" && id && o.dispatchVersion && (
-          <Tracking key={o.dispatchVersion} id={id} updated={o.dispatchVersion} staff={staff} />
+          <Tracking
+            key={o.dispatchVersion}
+            id={id}
+            updated={o.dispatchVersion}
+            staff={staff}
+            autoOpen={autoOpen}
+          />
         )}
       </section>
       <footer>{children}</footer>

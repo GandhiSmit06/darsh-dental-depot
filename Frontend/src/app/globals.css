@@ -61,7 +61,7 @@
   --foreground: #152A2C;
   --card: rgba(255, 255, 255, 0.85);
   --card-foreground: #152A2C;
-  --popover: rgba(255, 255, 255, 0.95);
+  --popover: #fffefa;
   --popover-foreground: #152A2C;
 
   /* Evergreen */
@@ -787,3 +787,27 @@ html.ddd-seen .neoleaf-loader-overlay {
   .depot-header .depot-action { padding-inline: .55rem; }
   .depot-header .depot-tool { width: 30px; }
 }
+
+/* Radix renders menus in body portals, outside the form or dashboard. */
+:root :is([role="listbox"], [role="menu"]){
+  background:var(--popover);color:var(--popover-foreground);
+  border:1px solid color-mix(in srgb,var(--foreground) 18%,transparent);
+  box-shadow:0 12px 36px -10px #07132145;z-index:90;
+  max-width:calc(100vw - 20px);backdrop-filter:none;
+}
+:root [role=listbox]{border-radius:16px}
+:root [role=listbox] [role=option]{
+  min-height:40px;cursor:pointer;line-height:1.35;white-space:normal;overflow-wrap:anywhere;
+  color:var(--popover-foreground);border-radius:10px
+}
+:root [role=listbox] [role=option][data-state=checked]{
+  background:var(--accent);color:var(--foreground);font-weight:650
+}
+:root [role=listbox] [role=option][data-highlighted],
+:root [role=menu] :is([role=menuitem],[role=menuitemcheckbox],[role=menuitemradio])[data-highlighted]{
+  color:var(--primary-foreground);background:var(--primary)
+}
+:root [role=menu] [role=menuitem][data-highlighted] :is(svg,span){color:inherit}
+:root [role=listbox] [role=option][data-disabled]{opacity:.6;cursor:default}
+:root select option,:root select optgroup{color:var(--popover-foreground);background-color:var(--popover)}
+@media(pointer:coarse){:root [role=listbox] [role=option]{min-height:44px}}

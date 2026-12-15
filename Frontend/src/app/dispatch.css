@@ -376,3 +376,43 @@
 .stock-note span:first-child {
   text-transform: none;
 }
+
+.dispatch-card[data-state="shipped"] {
+  --ink: var(--primary);
+}
+.trip-box {
+  border: 1px solid var(--border);
+  background: var(--muted);
+  color: var(--foreground);
+}
+.trip-title {
+  font: 600 1.15rem/1.2 var(--font-heading);
+}
+.trip-options {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.trip-options button {
+  flex: 1 1 10rem;
+}
+.trip-box .share-location [role="status"] {
+  background: var(--card);
+}
+.trip-box :is(p, span) {
+  color: var(--muted-foreground);
+}
+.trip-box button {
+  min-height: 44px;
+  white-space: normal;
+  height: auto;
+  padding-block: 0.6rem;
+}
+.trip-box input {
+  max-width: 100%;
+  border-radius: 10px;
+  padding: 0.65rem;
+}
+.trip-box .leaflet-container span {
+  color: inherit;
+}

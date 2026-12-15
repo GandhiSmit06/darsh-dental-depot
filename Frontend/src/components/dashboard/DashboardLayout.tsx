@@ -521,7 +521,7 @@ function NotificationsDropdown({
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
-        className="w-80 max-w-[94vw] sm:w-96 glass-card dark:bg-background rounded-2xl p-2 shadow-2xl border-border/70 dark:border-white/10"
+        className="w-80 max-w-[94vw] sm:w-96 rounded-2xl p-2 shadow-2xl border-border/70 dark:border-white/10"
       >
         <div className="flex items-center justify-between px-3 py-2">
           <span className="font-heading font-bold text-xs uppercase tracking-wider text-muted-foreground dark:text-muted-foreground">
@@ -638,10 +638,7 @@ function ProfileDropdown({
           </div>
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        className="glass-card dark:bg-background dark:border-white/10 w-56 rounded-2xl p-2"
-      >
+      <DropdownMenuContent align="end" className="dark:border-white/10 w-56 rounded-2xl p-2">
         <DropdownMenuLabel className="px-3 py-2">
           <div className="font-bold text-xs text-foreground dark:text-foreground">
             {user?.fullName || "Doctor Profile"}

@@ -1249,7 +1249,8 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
       case "shipped":
         return {
           title: "Out for Delivery in Vadodara!",
-          description: "Use Track delivery on the order card below to see shared GPS.",
+          description:
+            "Your delivery map is on the order card below. It updates when the driver shares GPS.",
           color: "text-emerald-500",
           badge: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
         };
@@ -1570,8 +1571,8 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
         ) : (
           <>
             <div className="dispatch-grid">
-              {orderPage.rows.map((o) => (
-                <DispatchCard key={o.orderId} order={o}>
+              {orderPage.rows.map((o, index) => (
+                <DispatchCard autoOpen={!invoicesOnly && index === 0} key={o.orderId} order={o}>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {online &&
                       o.id &&

@@ -33,7 +33,9 @@ import {
   Search,
   Sun,
   User,
-  Sparkles,
+  LayoutGrid,
+  Check,
+  ArrowUpRight,
   Home,
   ShoppingBag,
   Package,
@@ -73,10 +75,7 @@ export function DashboardLayout({
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
   }, [active]);
-  const shortcuts =
-    role === "Doctor"
-      ? ["dashboard", "browse", "cart", "orders"]
-      : ["dashboard", "products", "orders", "inventory"];
+  const admin = role === "Admin";
   const { user, logout } = useAuth();
   const nav = useRouter();
   const [count, setCount] = useState(0);
@@ -145,35 +144,59 @@ export function DashboardLayout({
   return (
     <SidebarProvider>
       <div className="portal-shell min-h-screen flex flex-col md:flex-row w-full bg-background text-foreground relative">
-        <DashboardSidebarContent
-          role={role}
-          items={items}
-          active={active}
-          onChange={onChange}
-          unreadCount={unreadCount}
-          user={user}
-          handleSignOut={handleSignOut}
-        />
+        {admin && (
+          <DashboardSidebarContent
+            role={role}
+            items={items}
+            active={active}
+            onChange={onChange}
+            unreadCount={unreadCount}
+            user={user}
+            handleSignOut={handleSignOut}
+          />
+        )}
 
         <div className="flex-1 flex flex-col min-w-0">
-          <header className="portal-toolbar h-16 border-b border-border/50 dark:border-white/10 bg-card dark:bg-background sticky top-0 z-30 flex items-center gap-3 px-4 sm:px-6 justify-between">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="hidden md:block">
-                <SidebarTrigger />
+          <header
+            data-floating={!admin || undefined}
+            className="portal-toolbar h-16 border-b border-border/50 dark:border-white/10 bg-card dark:bg-background sticky top-0 z-30 flex items-center gap-3 px-4 sm:px-6 justify-between"
+          >
+            {admin ? (
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="hidden md:block">
+                  <SidebarTrigger />
+                </div>
+                <nav className="flex items-center text-xs font-semibold text-muted-foreground gap-1.5 min-w-0">
+                  <span className="text-muted-foreground dark:text-muted-foreground truncate">
+                    {title}
+                  </span>
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-50" />
+                  <span className="text-foreground dark:text-foreground font-bold truncate">
+                    {current?.label}
+                  </span>
+                </nav>
               </div>
-              <nav className="flex items-center text-xs font-semibold text-muted-foreground gap-1.5 min-w-0">
-                <span className="text-muted-foreground dark:text-muted-foreground truncate">
-                  {title}
-                </span>
-                <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-50" />
-                <span className="text-foreground dark:text-foreground font-bold truncate">
-                  {current?.label}
-                </span>
-              </nav>
-            </div>
+            ) : (
+              <>
+                <Link href="/" className="orbit-brand" aria-label="Darsh Dental Depot storefront">
+                  <span aria-hidden="true" />
+                  <strong>
+                    Darsh<small>Dental Depot</small>
+                  </strong>
+                </Link>
+                <PortalNavigation
+                  items={items}
+                  role={role}
+                  active={active}
+                  onChange={onChange}
+                  count={count}
+                  unread={unreadCount}
+                />
+              </>
+            )}
 
             <div className="flex items-center gap-2.5">
-              {onSearchChange !== undefined && (
+              {admin && onSearchChange !== undefined && (
                 <div className="relative hidden md:block">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground dark:text-muted-foreground" />
                   <Input
@@ -185,21 +208,6 @@ export function DashboardLayout({
                 </div>
               )}
 
-              {role === "Doctor" && (
-                <button
-                  type="button"
-                  className="depot-tool relative"
-                  aria-label="Open clinic cart"
-                  onClick={() => onChange("cart")}
-                >
-                  <ShoppingBag size={17} />
-                  {count > 0 && (
-                    <b className="absolute -top-2 -right-2 rounded-full bg-primary text-primary-foreground px-1.5 text-xs">
-                      {count}
-                    </b>
-                  )}
-                </button>
-              )}
               <button
                 type="button"
                 className="depot-tool"
@@ -223,12 +231,16 @@ export function DashboardLayout({
             </div>
           </header>
           {onSearchChange && (
-            <div className="px-4 pt-3 md:hidden">
+            <div className={admin ? "px-4 pt-3 md:hidden" : "orbit-search"}>
+              {!admin && <Search size={18} aria-hidden="true" />}
               <Input
                 type="search"
                 value={search ?? ""}
                 onChange={(e) => onSearchChange(e.target.value)}
-                placeholder="Search records…"
+                aria-label={"Search " + current?.label}
+                placeholder={
+                  admin ? "Search records…" : "Search " + current?.label.toLowerCase() + "…"
+                }
               />
             </div>
           )}
@@ -249,29 +261,104 @@ export function DashboardLayout({
               </motion.div>
             </AnimatePresence>
           </main>
-          {role !== "Admin" && (
-            <nav className="portal-dock" aria-label="Quick navigation">
-              {shortcuts.map((key) => {
-                const item = items.find((i) => i.key === key);
-                if (!item) return null;
-                return (
-                  <button
-                    type="button"
-                    key={key}
-                    aria-current={active === key ? "page" : undefined}
-                    onClick={() => onChange(key)}
-                  >
-                    <item.icon size={19} strokeWidth={1.8} />
-                    {key === "browse" ? "Browse" : key === "dashboard" ? "Home" : item.label}
-                    {key === "cart" && count > 0 && <b>{count}</b>}
-                  </button>
-                );
-              })}
-            </nav>
-          )}
         </div>
       </div>
     </SidebarProvider>
+  );
+}
+
+export function PortalNavigation({
+  items,
+  role,
+  active,
+  onChange,
+  count,
+  unread,
+}: {
+  items: NavItem[];
+  role: string;
+  active: string;
+  onChange: (key: string) => void;
+  count: number;
+  unread: number;
+}) {
+  const reduce = useReducedMotion();
+  const keys =
+    role === "Doctor"
+      ? ["dashboard", "browse", "cart", "orders"]
+      : ["dashboard", "products", "orders", "inventory"];
+  const more = items.filter((item) => !keys.includes(item.key));
+  const selected = more.find((item) => item.key === active);
+  const marker = (
+    <motion.span
+      aria-hidden="true"
+      className="orbit-marker"
+      layoutId={reduce ? undefined : "orbit-current"}
+      transition={{ type: "spring", stiffness: 410, damping: 34 }}
+    />
+  );
+  return (
+    <nav className="orbit-nav" aria-label={role + " navigation"}>
+      {keys.map((key) => {
+        const item = items.find((entry) => entry.key === key);
+        if (!item) return null;
+        const label = key === "browse" ? "Browse" : key === "dashboard" ? "Home" : item.label;
+        return (
+          <button
+            key={key}
+            type="button"
+            aria-current={active === key ? "page" : undefined}
+            onClick={() => onChange(key)}
+          >
+            {active === key && marker}
+            <item.icon size={18} strokeWidth={1.85} />
+            <span>{label}</span>
+            {key === "cart" && count > 0 && <b key={count}>{count > 99 ? "99+" : count}</b>}
+          </button>
+        );
+      })}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            aria-label={selected ? "More, current section " + selected.label : "More sections"}
+            aria-current={selected ? "page" : undefined}
+          >
+            {selected && marker}
+            <LayoutGrid size={18} />
+            <span>More</span>
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          className="orbit-menu"
+          align="end"
+          sideOffset={12}
+          collisionPadding={12}
+        >
+          <DropdownMenuLabel>{role} menu</DropdownMenuLabel>
+          {more.map((item) => (
+            <DropdownMenuItem
+              key={item.key}
+              onSelect={() => onChange(item.key)}
+              data-current={active === item.key}
+            >
+              <item.icon />
+              {item.label}
+              {item.key === "notifications" && unread > 0 && <strong>{unread}</strong>}
+              {item.key === active && <Check className="ml-auto" />}
+            </DropdownMenuItem>
+          ))}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem asChild>
+            <Link href="/">
+              <Home />
+              Storefront
+              <ArrowUpRight className="ml-auto" />
+            </Link>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </nav>
   );
 }
 
@@ -524,7 +611,10 @@ function ProfileDropdown({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button className="flex items-center gap-2 rounded-2xl hover:bg-secondary/80 dark:hover:bg-[#10201C] p-1.5 pr-3 transition-colors border border-border/40 dark:border-white/10">
+        <button
+          aria-label="Account and sign out"
+          className="orbit-account flex items-center gap-2 rounded-2xl hover:bg-secondary/80 dark:hover:bg-[#10201C] p-1.5 pr-3 transition-colors border border-border/40 dark:border-white/10"
+        >
           <Avatar className="h-8 w-8 rounded-full bg-primary text-primary-foreground font-bold text-xs">
             <AvatarFallback className="bg-transparent text-white dark:text-primary-foreground text-[11px] font-bold">
               {initials}

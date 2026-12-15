@@ -1,27 +1,13 @@
 import { supabase } from "./supabase";
 
-export type Fix = { lat: number; lng: number; accuracy: number; time: number };
-type Signal =
-  | { type: "request" | "stop" | "end" | "ready" | "locating" | "weak"; sent: number }
-  | { type: "fix"; sent: number; fix: Fix };
+import { tripSignals, type Signal, type Fix } from "./tripSignals";
+export { fresh, type Fix } from "./tripSignals";
 const encoder = new TextEncoder();
 const hex = (data: ArrayBuffer) =>
   Array.from(new Uint8Array(data), (b) => b.toString(16).padStart(2, "0")).join("");
 const digest = async (value: string) =>
   hex(await crypto.subtle.digest("SHA-256", encoder.encode(value)));
 export const lifetime = 4 * 60 * 60 * 1000;
-export function fresh(f: Fix, now = Date.now()) {
-  return (
-    !!f &&
-    [f.lat, f.lng, f.accuracy, f.time].every(Number.isFinite) &&
-    Math.abs(f.lat) <= 90 &&
-    Math.abs(f.lng) <= 180 &&
-    f.accuracy >= 0 &&
-    f.accuracy <= 500 &&
-    now - f.time < 45000 &&
-    f.time <= now + 5000
-  );
-}
 // Only a signed-in reader of the shipped order can derive this per-dispatch
 // capability. The partner receives the capability in a fragment, never order IDs.
 export async function dispatch(id: string, updated: string) {
@@ -33,13 +19,19 @@ export async function dispatch(id: string, updated: string) {
   };
 }
 export type Trip = Awaited<ReturnType<typeof dispatch>>;
+// The Realtime client reuses channels by topic until unsubscribe completes.
+// Serialize a rapid stop/restart so the new listener isn't torn down by the old one.
+const leaving = new Map<string, Promise<void>>();
 export async function connectTrip(
   trip: Trip,
   receive: (event: Signal) => void,
   status: (ready: boolean) => void,
 ) {
   const key = await tripKey(trip);
-  const channel = supabase.channel("dispatch-" + (await digest(trip.secret)), {
+  const signals = tripSignals();
+  const topic = "dispatch-" + (await digest(trip.secret));
+  while (leaving.has(topic)) await leaving.get(topic);
+  const channel = supabase.channel(topic, {
     config: { broadcast: { ack: true } },
   });
   let closed = false;
@@ -53,20 +45,9 @@ export async function connectTrip(
           key,
           bytes.slice(12),
         );
-        const event = JSON.parse(new TextDecoder().decode(plain)) as Signal;
-        if (
-          closed ||
-          Date.now() > trip.expires ||
-          !Number.isFinite(event.sent) ||
-          Math.abs(Date.now() - event.sent) > 30000
-        )
-          return;
-        if (
-          event.type === "fix"
-            ? !fresh(event.fix)
-            : !["request", "stop", "end", "ready", "locating", "weak"].includes(event.type)
-        )
-          return;
+        if (closed || Date.now() >= trip.expires) return;
+        const event = signals.incoming(JSON.parse(new TextDecoder().decode(plain)));
+        if (!event) return;
         receive(event);
       } catch {
         /* Ignore unrelated or invalid packets. */
@@ -75,22 +56,39 @@ export async function connectTrip(
     .subscribe((state) => {
       if (!closed) status(state === "SUBSCRIBED");
     });
+  async function send(type: Signal["type"], fix?: Fix, replyTo?: string) {
+    if (closed || Date.now() >= trip.expires) return false;
+    const payload = await seal(key, signals.outgoing(type, fix, replyTo));
+    if (closed) return false;
+    return (
+      (await channel.send({
+        type: "broadcast",
+        event: "signal",
+        payload,
+      })) === "ok"
+    );
+  }
   return {
-    async send(type: Signal["type"], fix?: Fix) {
-      if (closed || Date.now() >= trip.expires) return false;
-      const payload = await seal(key, type, fix);
-      if (closed) return false;
-      return (
-        (await channel.send({
-          type: "broadcast",
-          event: "signal",
-          payload,
-        })) === "ok"
-      );
-    },
-    close() {
+    send,
+    close(final?: "stop" | "end") {
+      if (closed) return;
       closed = true;
-      void supabase.removeChannel(channel);
+      const shutdown = async () => {
+        try {
+          if (final && Date.now() < trip.expires) {
+            const payload = await seal(key, signals.outgoing(final));
+            await channel.send({ type: "broadcast", event: "signal", payload }, { timeout: 2500 });
+          }
+        } finally {
+          await supabase.removeChannel(channel);
+        }
+      };
+      leaving.set(
+        topic,
+        shutdown()
+          .catch(() => {})
+          .finally(() => leaving.delete(topic)),
+      );
     },
   };
 }
@@ -106,12 +104,12 @@ async function tripKey(trip: Trip) {
   );
   return key;
 }
-async function seal(key: CryptoKey, type: Signal["type"], fix?: Fix) {
+async function seal(key: CryptoKey, signal: Signal) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const encrypted = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv },
     key,
-    encoder.encode(JSON.stringify({ type, sent: Date.now(), fix })),
+    encoder.encode(JSON.stringify(signal)),
   );
   return btoa(String.fromCharCode(...iv, ...new Uint8Array(encrypted)));
 }
@@ -122,7 +120,10 @@ export async function endDispatch(id: string, updated: string) {
   const existing = supabase.getChannels().find((c) => c.topic === "realtime:" + name);
   const channel = existing ?? supabase.channel(name);
   try {
-    await channel.httpSend("signal", await seal(await tripKey(trip), "end"));
+    await channel.httpSend(
+      "signal",
+      await seal(await tripKey(trip), { type: "end", sent: Date.now() }),
+    );
   } finally {
     if (!existing) void supabase.removeChannel(channel);
   }

@@ -35,8 +35,8 @@ export function Tracking({
   const [manual, setManual] = useState(false);
   const [problem, setProblem] = useState("");
   const waiting = staff
-    ? "No GPS yet. Send the link to the driver and ask them to start sharing."
-    : "The driver hasn’t shared a location yet. The map will appear here automatically. You don’t need to share your location.";
+    ? "Waiting for GPS. Ask the driver to keep the sharing page open."
+    : "Waiting for a live GPS update. The map refreshes automatically. You don’t need to share your location.";
   const [fix, setFix] = useState<Fix>();
   const [now, setNow] = useState(Date.now);
   const [info, setInfo] = useState("Connecting…");
@@ -89,39 +89,50 @@ export function Tracking({
       checking = false,
       connection: Connection | undefined,
       verified = 0,
-      last = 0;
+      last = 0,
+      lastRequest = 0,
+      epoch = 0;
+    function reset() {
+      epoch++;
+      verified = 0;
+      lastRequest = 0;
+      setFix(undefined);
+    }
     async function request() {
       if (document.hidden || !connection || !ready || checking || closed) return;
+      const session = epoch;
       checking = true;
       try {
-        const { data, error } = await supabase
-          .from("orders")
-          .select("order_status,updated_at")
-          .eq("id", id)
-          .maybeSingle();
-        if (closed) return;
-        if (error || !data) {
-          verified = 0;
-          setFix(undefined);
-          setInfo("Cannot confirm this delivery. Retrying…");
-          return;
+        if (Date.now() - verified >= 9500) {
+          const { data, error } = await supabase
+            .from("orders")
+            .select("order_status,updated_at")
+            .eq("id", id)
+            .maybeSingle();
+          if (closed || session !== epoch || document.hidden) return;
+          if (error || !data) {
+            reset();
+            setInfo("Cannot confirm this delivery. Retrying…");
+            return;
+          }
+          if (
+            data.order_status !== "shipped" ||
+            Date.parse(data.updated_at) !== Date.parse(updated)
+          ) {
+            ready = false;
+            reset();
+            setInfo("Dispatch closed.");
+            connection.close("end");
+            return;
+          }
+          if (!verified) setInfo(waiting);
+          verified = Date.now();
         }
-        if (
-          data.order_status !== "shipped" ||
-          Date.parse(data.updated_at) !== Date.parse(updated)
-        ) {
-          ready = false;
-          verified = 0;
-          setFix(undefined);
-          setInfo("Dispatch closed.");
-          await connection.send("end");
-          connection.close();
-          return;
-        }
-        verified = Date.now();
-        if (!(await connection.send("request"))) setInfo("Connection interrupted. Retrying…");
+        lastRequest = Date.now();
+        if (!(await connection.send("request")) && !closed && epoch === session)
+          setInfo("Connection interrupted. Retrying…");
       } catch {
-        if (!closed) setInfo("Connection interrupted. Retrying…");
+        if (!closed && epoch === session) setInfo("Connection interrupted. Retrying…");
       } finally {
         checking = false;
       }
@@ -136,18 +147,19 @@ export function Tracking({
       connection = await connectTrip(
         trip,
         (event) => {
+          if (closed || document.hidden || event.type === "request" || event.type === "received")
+            return;
           if (event.type === "ready") {
-            if (!closed) void request();
+            if (Date.now() - lastRequest > 1000) void request();
             return;
           }
-          if (
-            event.type === "request" ||
-            closed ||
-            document.hidden ||
-            Date.now() - verified > 20000 ||
-            event.sent < last
-          )
+          if (event.type === "stop" || event.type === "end") {
+            last = 0;
+            setFix(undefined);
+            setInfo("Location sharing stopped.");
             return;
+          }
+          if (!ready || !verified || Date.now() - verified > 20000 || event.sent < last) return;
           last = event.sent;
           if (event.type === "weak" || event.type === "locating") {
             setFix(undefined);
@@ -161,22 +173,25 @@ export function Tracking({
             setFix(event.fix);
             setNow(Date.now());
             setInfo("Last location is out of date. Waiting for fresh GPS…");
-          }
-          if (event.type === "stop" || event.type === "end") {
-            setFix(undefined);
-            setInfo("Location sharing stopped.");
+            if (!staff && event.ticket)
+              void connection?.send("received", undefined, event.ticket).catch(() => false);
           }
         },
         (connected) => {
+          if (closed) return;
           ready = connected;
+          if (!ready) reset();
           setInfo(ready ? waiting : "Reconnecting…");
           if (ready) void request();
         },
       );
       if (closed) connection.close();
+      else if (ready) void request();
     }
-    void listen().catch(() => setInfo("Tracking unavailable. Close and reopen to retry."));
-    const timer = setInterval(request, 10000);
+    void listen().catch(() => {
+      if (!closed) setInfo("Tracking unavailable. Close and reopen to retry.");
+    });
+    const timer = setInterval(request, 5000);
     const clock = setInterval(() => {
       setNow(Date.now());
       if (Date.now() - verified > 20000) setFix(undefined);
@@ -190,10 +205,11 @@ export function Tracking({
       }
     }, 2000);
     const change = () => {
-      if (document.hidden) {
-        verified = 0;
-        setFix(undefined);
-      } else void request();
+      if (document.hidden) reset();
+      else if (ready) {
+        setInfo(waiting);
+        void request();
+      }
     };
     document.addEventListener("visibilitychange", change);
     return () => {
@@ -203,7 +219,7 @@ export function Tracking({
       document.removeEventListener("visibilitychange", change);
       connection?.close();
     };
-  }, [id, updated, open, waiting]);
+  }, [id, updated, open, waiting, staff]);
   return (
     <div className="trip-box">
       <strong className="trip-title">{staff ? "Delivery setup" : "Live delivery map"}</strong>

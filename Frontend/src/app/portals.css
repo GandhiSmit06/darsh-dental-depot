@@ -1,0 +1,641 @@
+/* Darsh portals share the storefront's typography, palette and photography. */
+.portal-shell {
+  --rise: 0 10px 28px -19px rgb(21 42 44 / 0.24);
+  --paper: color-mix(in srgb, var(--card) 83%, transparent);
+  background:
+    radial-gradient(
+      ellipse at 92% 0%,
+      color-mix(in srgb, var(--primary) 8%, transparent),
+      transparent 38rem
+    ),
+    var(--background);
+  font-variant-numeric: tabular-nums;
+}
+.portal-shell .depot-side {
+  background: linear-gradient(165deg, #1c393b, #142b2d 48%, #102324);
+  height: 100dvh;
+  border: 0;
+}
+.portal-wordmark {
+  margin-inline: 0.3rem;
+  font: 500 1.7rem/0.96 var(--font-heading);
+  letter-spacing: -0.03em;
+}
+.portal-wordmark small {
+  display: block;
+  color: #c2dedd;
+  font: 700 0.58rem/1.6 var(--font-sans);
+  letter-spacing: 0.19em;
+  text-transform: uppercase;
+}
+.portal-shell .portal-wordmark img {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: transparent;
+}
+.portal-shell .depot-portal-user {
+  border-color: #ffffff25;
+  padding-block: 1.2rem;
+  margin-bottom: 1.1rem;
+}
+.portal-shell .depot-side :is(a, button):not(.portal-wordmark) {
+  min-height: 43px;
+  border-radius: 14px;
+}
+.portal-shell .depot-side :is(a, button) > span.truncate {
+  font-size: 0.86rem;
+}
+.portal-shell .depot-side [aria-current="page"] {
+  background: #c6e1dc;
+  box-shadow: 0 4px 16px #0001;
+}
+.portal-shell .depot-side [aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  right: 12px;
+  width: 5px;
+  height: 5px;
+  background: #34605d;
+  border-radius: 50%;
+}
+.portal-shell .depot-side [title][aria-current]::after {
+  display: none;
+}
+.portal-shell .portal-toolbar {
+  background: var(--paper);
+  backdrop-filter: blur(20px);
+  height: 72px;
+  border-color: var(--border);
+}
+.portal-toolbar nav {
+  font-size: 0.84rem;
+}
+.portal-toolbar button {
+  border-radius: 50px;
+}
+.portal-toolbar .depot-tool {
+  background: var(--card);
+  border-color: var(--border);
+}
+.portal-toolbar button:hover {
+  background: var(--muted);
+}
+.portal-dock {
+  display: none;
+}
+.portal-welcome {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  background: #152a2c;
+  color: #faf9f5;
+  border-radius: 26px;
+  box-shadow: var(--rise);
+  padding: clamp(1.5rem, 3.2vw, 3.15rem);
+}
+.portal-copy {
+  position: relative;
+  width: 65%;
+  overflow-wrap: anywhere;
+}
+.portal-art {
+  position: absolute;
+  inset: 0 0 0 42%;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, #152a2c 0%, rgba(21, 42, 44, 0.74) 22%, rgba(21, 42, 44, 0.04) 87%),
+    url("/site/assets/img/dental-mirror.jpg") center 48% / cover;
+}
+.portal-art::after {
+  content: "";
+  position: absolute;
+  width: 64%;
+  aspect-ratio: 1;
+  right: -9%;
+  top: -40%;
+  border: 1px solid #fcfffa75;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 30px #effffd0d,
+    0 0 0 62px #effffd0a;
+}
+.portal-kicker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.56rem;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  font-size: 0.68rem;
+  line-height: 1.5;
+  font-weight: 700;
+  color: #bcdbd8;
+}
+.portal-kicker span {
+  width: 22px;
+  height: 1px;
+  background: currentColor;
+}
+.portal-welcome .portal-copy h1 {
+  color: #fffaf1;
+  margin: 0.85rem 0 0.45rem;
+  font: 500 clamp(2.15rem, 3.55vw, 3.75rem)/1.04 var(--font-heading);
+  letter-spacing: -0.036em;
+}
+.portal-copy p {
+  color: #d8e7e4;
+  font-size: 0.92rem;
+}
+.portal-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem 1.35rem;
+  flex-wrap: wrap;
+  margin-top: 1.6rem;
+}
+.portal-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 40px;
+  min-height: 44px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #fff;
+}
+.portal-actions button:first-child {
+  background: #c6e1dc;
+  color: #152a2c;
+  padding: 0 1.15rem;
+}
+.portal-actions button:first-child:hover {
+  background: #edf6ee;
+}
+.portal-actions button:hover svg {
+  transform: translate(2px, -2px);
+}
+.depot-workspace {
+  min-width: 0;
+}
+.depot-workspace :is(.depot-panel, .portal-card) {
+  border-radius: 21px;
+  box-shadow: var(--rise);
+  border-color: var(--border);
+  min-width: 0;
+}
+.depot-workspace .depot-panel-heading h2 {
+  font-size: 1.35rem;
+  font-weight: 500;
+}
+.depot-workspace .depot-dash-stats .portal-card {
+  height: 100%;
+  padding: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: var(--card);
+}
+.depot-dash-stats .portal-card > div:first-child {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.4rem;
+}
+.depot-dash-stats .portal-card > div:first-child > div:first-child {
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--primary);
+  flex-shrink: 0;
+}
+.depot-dash-stats .portal-card > div:first-child > div:last-child {
+  min-width: 0;
+}
+.depot-dash-stats .portal-card .font-heading {
+  font-size: clamp(1.5rem, 2vw, 2.15rem);
+  letter-spacing: -0.036em;
+  overflow-wrap: anywhere;
+}
+.depot-dash-stats .portal-card > div + div {
+  margin-top: 0.15rem;
+  gap: 0.25rem;
+  flex-wrap: wrap;
+}
+.depot-workspace .depot-tracker li {
+  position: relative;
+}
+.depot-tracker li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 14px;
+  left: calc(50% + 20px);
+  width: calc(100% - 34px);
+  height: 1px;
+  background: var(--border);
+}
+.depot-tracker li:has(+ li[data-reached="true"])::after {
+  background: #699e98;
+}
+.depot-workspace :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  border-radius: 14px;
+}
+.depot-workspace table {
+  font-size: 0.86rem;
+}
+.depot-workspace th {
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+.depot-workspace td {
+  padding-block: 1.05rem;
+}
+.depot-workspace :is(h1, h2, h3, td) {
+  overflow-wrap: anywhere;
+}
+.depot-workspace :is(button, a)[class*="bg-gradient-to-"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.portal-shell button:not(:disabled) {
+  cursor: pointer;
+}
+.portal-shell :is(button, a, svg) {
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    transform 0.2s,
+    box-shadow 0.2s;
+}
+.portal-shell button:not(:disabled):active {
+  transform: scale(0.97);
+}
+.portal-shell :focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .portal-art {
+    animation: depot-focus 0.85s ease-out both;
+  }
+  .depot-dash-stats > div {
+    animation: depot-arrive 0.46s ease-out backwards;
+  }
+  .depot-dash-stats > div:nth-child(2) {
+    animation-delay: 60ms;
+  }
+  .depot-dash-stats > div:nth-child(3) {
+    animation-delay: 120ms;
+  }
+  .depot-dash-stats > div:nth-child(4) {
+    animation-delay: 180ms;
+  }
+  @keyframes depot-focus {
+    from {
+      opacity: 0;
+      transform: scale(1.06);
+    }
+  }
+  @keyframes depot-arrive {
+    from {
+      opacity: 0;
+      translate: 0 9px;
+    }
+  }
+}
+@media (max-width: 1000px) {
+  .portal-toolbar > div:first-child nav > span:first-child,
+  .portal-toolbar nav > svg {
+    display: none;
+  }
+  .portal-toolbar input {
+    max-width: 20vw;
+  }
+  .portal-copy {
+    width: 84%;
+  }
+  .portal-art {
+    opacity: 0.64;
+  }
+}
+@media (max-width: 767px) {
+  .portal-shell .portal-toolbar {
+    height: 58px;
+    position: relative;
+    top: auto;
+    padding-inline: 14px;
+    gap: 6px;
+    z-index: 20;
+  }
+  .portal-toolbar > div:last-child {
+    gap: 6px;
+  }
+  .portal-toolbar .depot-tool {
+    height: 37px;
+    width: 37px;
+  }
+  .portal-toolbar button:has([data-slot="avatar"]),
+  .portal-toolbar button:has(.rounded-full.bg-primary) {
+    padding: 3px;
+  }
+  .portal-shell .depot-workspace {
+    padding: 16px 14px calc(7rem + env(safe-area-inset-bottom));
+  }
+  .portal-dock {
+    display: flex;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 35;
+    justify-content: space-evenly;
+    gap: 4px;
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+    background: var(--card);
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -8px 30px #102b2b0b;
+  }
+  .portal-dock button {
+    flex: 1;
+    min-height: 52px;
+    display: grid;
+    position: relative;
+    justify-items: center;
+    align-content: center;
+    gap: 3px;
+    font-size: 0.71rem;
+    font-weight: 600;
+    border-radius: 15px;
+    color: var(--muted-foreground);
+  }
+  .portal-dock button[aria-current] {
+    background: var(--accent);
+    color: var(--foreground);
+  }
+  .portal-dock b {
+    position: absolute;
+    left: 58%;
+    top: 0;
+    background: var(--primary);
+    color: var(--primary-foreground);
+    border-radius: 40px;
+    padding: 0 5px;
+  }
+  body:has(.portal-dock) .depot-chat {
+    bottom: calc(80px + env(safe-area-inset-bottom));
+  }
+  .portal-shell .depot-side.fixed {
+    padding: 14px;
+    max-width: min(94vw, 340px);
+  }
+  .portal-welcome {
+    padding: 1.4rem;
+    border-radius: 21px;
+  }
+  .portal-copy {
+    width: 100%;
+  }
+  .portal-copy p {
+    font-size: 0.82rem;
+    max-width: 80%;
+  }
+  .portal-kicker {
+    font-size: 0.6rem;
+    letter-spacing: 0.11em;
+  }
+  .portal-art {
+    inset: 0 0 0 30%;
+    opacity: 0.4;
+  }
+  .portal-welcome .portal-copy h1 {
+    font-size: clamp(1.8rem, 7.8vw, 2.55rem);
+  }
+  .portal-actions {
+    gap: 0.4rem 0.85rem;
+    margin-top: 1.1rem;
+  }
+  .portal-actions button {
+    font-size: 0.78rem;
+  }
+  .portal-actions button:first-child {
+    padding: 0 0.9rem;
+  }
+  .depot-dash-stats {
+    gap: 0.65rem;
+  }
+  .depot-workspace .depot-dash-stats .portal-card {
+    padding: 0.85rem;
+    border-radius: 17px;
+  }
+  .depot-dash-stats .portal-card > div:first-child {
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+  .depot-dash-stats .portal-card > div:first-child > div:first-child {
+    width: 32px;
+    height: 32px;
+  }
+  .depot-dash-stats .portal-card > div:first-child > div:last-child {
+    max-width: 100%;
+  }
+  .depot-workspace .depot-panel-heading h2 {
+    font-size: 1.13rem;
+  }
+  .depot-workspace .portal-card:has(table) {
+    max-width: 100%;
+  }
+  .depot-workspace :is(.flex, .grid) > div:not(.shrink-0) {
+    min-width: 0;
+  }
+  .depot-workspace h1 {
+    font-size: 1.78rem;
+  }
+  .depot-workspace :is(.flex, .inline-flex):has(> h1) {
+    flex-wrap: wrap;
+    gap: 0.65rem;
+  }
+  .depot-workspace [data-catalog] :is(tbody, table) {
+    display: block;
+  }
+  .depot-workspace [data-catalog] thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .depot-workspace [data-catalog] tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.7rem;
+    padding: 1rem;
+  }
+  .depot-workspace [data-catalog] td {
+    padding: 0;
+    white-space: normal;
+    min-width: 0;
+    font-size: 0.81rem;
+  }
+  .depot-workspace [data-catalog] td:is(:first-child, :last-child) {
+    grid-column: span 2;
+  }
+  .depot-workspace [data-catalog] td:last-child {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.6rem;
+  }
+  .depot-workspace [data-catalog] td:nth-child(4) {
+    font-weight: 700;
+    font-size: 1rem;
+  }
+  .depot-workspace [data-catalog] td:nth-child(5)::before {
+    content: "Stock · ";
+  }
+  .depot-workspace [data-catalog] td:nth-child(4)::after {
+    content: " incl. GST";
+    font-size: 0.66rem;
+    font-weight: 400;
+  }
+  :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]) {
+    font-size: 16px;
+  }
+  [role="dialog"] {
+    max-width: calc(100vw - 20px);
+    max-height: 94dvh;
+    overflow-y: auto;
+  }
+}
+@media print {
+  .portal-dock,
+  .portal-toolbar,
+  .portal-shell .depot-side {
+    display: none !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .portal-shell * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.portal-filters {
+  display: grid;
+  grid-template-columns: minmax(10rem, 2fr) minmax(8rem, 1fr) minmax(8rem, 0.8fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  background: var(--card);
+  border-radius: 20px;
+  border: 1px solid var(--border);
+}
+.portal-filters :is(select, input[type="search"]) {
+  height: 44px;
+  border: 1px solid var(--border);
+  min-width: 0;
+  width: 100%;
+  color: var(--foreground);
+  background-color: var(--background);
+  padding-inline: 0.8rem;
+}
+.portal-filters label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.88rem;
+  min-height: 42px;
+  cursor: pointer;
+}
+.portal-filters input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: #23494a;
+}
+.depot-workspace article.group {
+  border-radius: 22px;
+  box-shadow: var(--rise);
+}
+.depot-workspace article.group img {
+  transition: transform 0.45s ease;
+}
+.depot-workspace article.group:hover img {
+  transform: scale(1.045);
+}
+.depot-workspace article.group h3 {
+  font-size: 1.1rem;
+  overflow-wrap: anywhere;
+}
+.depot-workspace article.group > button:last-child {
+  border-radius: 50px;
+  min-height: 44px;
+}
+@media (max-width: 1000px) {
+  .portal-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    padding: 0.8rem;
+  }
+  .portal-filters input[type="search"] {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 1000px) {
+  .depot-workspace table.depot-records,
+  .depot-records tbody {
+    display: block;
+  }
+  .depot-records thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .depot-records tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    padding: 1.1rem;
+  }
+  .depot-workspace .depot-records td {
+    min-width: 0;
+    padding: 0;
+    white-space: normal;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .depot-records td::before {
+    display: block;
+    content: attr(data-label);
+    color: var(--muted-foreground);
+    font: 600 0.72rem var(--font-sans);
+    margin-bottom: 0.3rem;
+  }
+  .depot-records td[data-label^="Payment"],
+  .depot-records td[data-label^="Action"],
+  .depot-records td[data-label^="Contact"],
+  .depot-records td[data-label^="Doctor"] {
+    grid-column: span 2;
+  }
+  .depot-records td[data-label^="Action"] > div {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .depot-records td[data-label^="Action"]::before {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  .depot-chat > div {
+    max-height: calc(100dvh - 120px);
+  }
+  .depot-workspace .depot-records td[data-label="Order Status"] {
+    grid-column: span 2;
+  }
+  .depot-workspace .depot-records button {
+    max-width: 100%;
+  }
+}

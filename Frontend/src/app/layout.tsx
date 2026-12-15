@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { bootScript } from "@/lib/site/theme";
 import { Providers } from "./providers";
 import "./globals.css";
+import "./portals.css";
 
 export const metadata: Metadata = {
   title: "Darsh Dental Depot — Premium Dental Materials Supplier",

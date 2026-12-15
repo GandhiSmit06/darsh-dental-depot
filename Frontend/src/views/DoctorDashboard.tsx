@@ -1,4 +1,5 @@
 "use client";
+import { PortalWelcome } from "@/components/dashboard/PortalWelcome";
 import { usePages } from "@/components/dashboard/usePages";
 
 import { ProfileSettings } from "@/components/dashboard/ProfileSettings";
@@ -277,13 +278,11 @@ function Overview({ onNavigate }: { onNavigate: (tab: string) => void }) {
 
   return (
     <div className="space-y-6">
-      <header className="depot-dash-heading">
-        <div>
-          <h1>Welcome, {profile.data?.name || user?.fullName || "Doctor"}</h1>
-          <p>Here’s your clinic’s depot activity at a glance.</p>
-        </div>
-        {profile.data?.clinicName && <span>{profile.data.clinicName}</span>}
-      </header>
+      <PortalWelcome
+        doctor={profile.data?.name || user?.fullName || "Doctor"}
+        clinic={profile.data?.clinicName || undefined}
+        onNavigate={onNavigate}
+      />
       {stats.loading ? (
         <LoadingSpinner />
       ) : stats.error ? (
@@ -423,24 +422,71 @@ function Browse() {
   } = useApiData<ProductResponse[]>(() => productsApi.getProducts());
 
   const [search, setSearch] = useState("");
-  const page = usePages(
-    (products || []).filter((p) =>
+  const [category, setCategory] = useState("");
+  const [available, setAvailable] = useState(false);
+  const [sort, setSort] = useState("");
+  const categories = Array.from(
+    new Set((products || []).map((p) => p.category).filter(Boolean)),
+  ).sort();
+  const matches = (products || []).filter(
+    (p) =>
+      (!available || p.stock > 0) &&
+      (!category || p.category === category) &&
       [p.name, p.brand, p.category, p.sku]
         .join(" ")
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
-    ),
-    search,
   );
+  if (sort)
+    matches.sort(
+      (a, b) =>
+        ((a.price ?? a.sellingPrice) - (b.price ?? b.sellingPrice)) * (sort === "asc" ? 1 : -1),
+    );
+  const page = usePages(matches, JSON.stringify([search, category, available, sort]));
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold">Browse products</h1>
-      <Input
-        type="search"
-        placeholder="Search by product, brand, category or SKU"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-      />
+      <div className="depot-dash-heading">
+        <h1>Browse products</h1>
+        {!loading && !error && (
+          <span aria-live="polite">
+            {matches.length} {matches.length === 1 ? "product" : "products"}
+          </span>
+        )}
+      </div>
+      <div className="portal-filters">
+        <Input
+          type="search"
+          aria-label="Search products"
+          placeholder="Find a product, brand or SKU"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <select
+          aria-label="Category"
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+        >
+          <option value="">All categories</option>
+          {categories.map((c) => (
+            <option value={c} key={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+        <select aria-label="Sort products" value={sort} onChange={(e) => setSort(e.target.value)}>
+          <option value="">Newest first</option>
+          <option value="asc">Price ↑</option>
+          <option value="desc">Price ↓</option>
+        </select>
+        <label>
+          <input
+            type="checkbox"
+            checked={available}
+            onChange={(e) => setAvailable(e.target.checked)}
+          />
+          In stock
+        </label>
+      </div>
       {loading ? (
         <LoadingSpinner label="Loading products..." />
       ) : error ? (

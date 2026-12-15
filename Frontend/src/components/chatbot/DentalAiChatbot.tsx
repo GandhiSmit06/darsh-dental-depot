@@ -209,7 +209,7 @@ export function DentalAiChatbot() {
   return (
     <>
       {/* ── Floating Glowing Trigger Button ── */}
-      <div className="fixed bottom-5 right-5 z-50 print:hidden flex flex-col items-end">
+      <div className="depot-chat fixed bottom-5 right-5 z-50 print:hidden flex flex-col items-end">
         {!isOpen && (
           <button
             type="button"
@@ -236,7 +236,7 @@ export function DentalAiChatbot() {
 
         {/* ── Chatbot Window Popup ── */}
         {isOpen && (
-          <div className="w-[360px] sm:w-[410px] h-[580px] max-h-[85vh] bg-background/98 dark:bg-[#070B0A] backdrop-blur-xl border border-border/80 dark:border-white/10 shadow-2xl rounded-3xl flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-5 duration-300">
+          <div className="max-w-[calc(100vw-2.5rem)] w-[360px] sm:w-[410px] h-[580px] max-h-[85vh] bg-background/98 dark:bg-[#070B0A] backdrop-blur-xl border border-border/80 dark:border-white/10 shadow-2xl rounded-3xl flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-5 duration-300">
             {/* Header */}
             <div className="p-3.5 bg-gradient-to-r from-primary via-sky-600 to-primary dark:bg-gradient-to-r dark:from-[#10201C] dark:to-[#0A100F] dark:border-b dark:border-white/10 text-white flex items-center justify-between shadow-xs">
               <div className="flex items-center gap-2.5">

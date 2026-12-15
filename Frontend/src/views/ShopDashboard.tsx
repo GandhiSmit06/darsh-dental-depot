@@ -1,4 +1,5 @@
 "use client";
+import { PortalWelcome } from "@/components/dashboard/PortalWelcome";
 import { quotePrice } from "@darsh/backend/catalog";
 import { ProductLookup } from "@/components/dashboard/ProductLookup";
 import { ProductPricing } from "@/components/dashboard/ProductPricing";
@@ -269,7 +270,7 @@ export default function ShopDashboard() {
         ["products", "inventory", "orders", "customers"].includes(active) ? setSearch : undefined
       }
     >
-      {active === "dashboard" && <DashboardSection />}
+      {active === "dashboard" && <DashboardSection onNavigate={setActive} />}
       {active === "products" && <ProductsSection search={search} />}
       {active === "inventory" && <InventorySection search={search} />}
       {active === "orders" && <OrdersSection search={search} />}
@@ -284,7 +285,7 @@ export default function ShopDashboard() {
 
 // ─── PAGE 1: Dashboard ──────────────────────────────────────────────────────
 
-function DashboardSection() {
+function DashboardSection({ onNavigate }: { onNavigate: (tab: string) => void }) {
   const stats = useApiData<ShopStats>(shopApi.getStats);
   const weekly = useApiData<WeeklySalesItem[]>(shopApi.getWeeklySales);
   const catShare = useApiData<CategoryShareItem[]>(shopApi.getCategoryShare);
@@ -292,12 +293,7 @@ function DashboardSection() {
 
   return (
     <div className="space-y-6">
-      <header className="depot-dash-heading">
-        <div>
-          <h1>Shop overview</h1>
-          <p>Depot orders, sales and stock at a glance.</p>
-        </div>
-      </header>
+      <PortalWelcome onNavigate={onNavigate} />
 
       {/* Stat Cards */}
       {stats.loading ? (
@@ -964,7 +960,7 @@ export function ProductsSection({ search: external }: { search?: string }) {
           }
         />
       ) : (
-        <Card className="overflow-hidden">
+        <Card data-catalog="true" className="overflow-hidden">
           <Table>
             <TableHeader>
               <TableRow>
@@ -1068,7 +1064,7 @@ function InventorySection({ search }: { search?: string }) {
         />
       ) : (
         <Card className="overflow-hidden">
-          <Table>
+          <Table className="depot-records">
             <TableHeader>
               <TableRow>
                 <TableHead>SKU</TableHead>
@@ -1080,10 +1076,14 @@ function InventorySection({ search }: { search?: string }) {
             <TableBody>
               {page.rows.map((p) => (
                 <TableRow key={p._id}>
-                  <TableCell className="font-mono text-xs">{p.sku}</TableCell>
-                  <TableCell className="font-medium">{p.productName}</TableCell>
-                  <TableCell>{p.stock}</TableCell>
-                  <TableCell>
+                  <TableCell data-label="SKU" className="font-mono text-xs">
+                    {p.sku}
+                  </TableCell>
+                  <TableCell data-label="Product" className="font-medium">
+                    {p.productName}
+                  </TableCell>
+                  <TableCell data-label="Stock">{p.stock}</TableCell>
+                  <TableCell data-label="Status">
                     <StatusBadge
                       status={
                         p.status ||
@@ -1364,7 +1364,7 @@ export function OrdersSection({ search: external }: { search?: string }) {
         />
       ) : (
         <Card className="overflow-hidden rounded-2xl border shadow-xs">
-          <Table>
+          <Table className="depot-records">
             <TableHeader>
               <TableRow className="bg-muted/30">
                 <TableHead className="font-bold">Order #</TableHead>
@@ -1380,10 +1380,13 @@ export function OrdersSection({ search: external }: { search?: string }) {
             <TableBody>
               {filteredOrders.map((o) => (
                 <TableRow key={o._id} className="hover:bg-muted/40 transition-colors">
-                  <TableCell className="font-mono font-bold text-xs text-primary">
+                  <TableCell
+                    data-label="Order #"
+                    className="font-mono font-bold text-xs text-primary"
+                  >
                     {o.orderId}
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="Doctor / Clinic">
                     <div className="font-bold text-sm text-foreground flex items-center gap-1.5">
                       {o.customerName}
                     </div>
@@ -1400,15 +1403,15 @@ export function OrdersSection({ search: external }: { search?: string }) {
                       </div>
                     )}
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="Items">
                     <span className="text-xs font-semibold bg-muted px-2 py-0.5 rounded-md">
                       {o.itemCount} item{o.itemCount > 1 ? "s" : ""}
                     </span>
                   </TableCell>
-                  <TableCell className="font-extrabold text-sm text-foreground">
+                  <TableCell data-label="Amount" className="font-extrabold text-sm text-foreground">
                     ₹{o.total.toFixed(2)}
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="Payment Details & ID">
                     <div className="space-y-1">
                       {o.paymentMethod?.toLowerCase() === "razorpay" ? (
                         <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/20">
@@ -1450,7 +1453,7 @@ export function OrdersSection({ search: external }: { search?: string }) {
                       )}
                     </div>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="Order Status">
                     {o.status.toLowerCase() === "delivered" ? (
                       <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-800 dark:text-emerald-400 border border-emerald-500/20">
                         <CheckCircle2 className="h-3.5 w-3.5" /> Delivered
@@ -1480,10 +1483,13 @@ export function OrdersSection({ search: external }: { search?: string }) {
                       </Select>
                     )}
                   </TableCell>
-                  <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                  <TableCell
+                    data-label="Date & Time"
+                    className="text-xs text-muted-foreground whitespace-nowrap"
+                  >
                     {o.date}
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell data-label="Actions" className="text-right">
                     <div className="flex items-center justify-end gap-1.5">
                       <Button
                         size="sm"
@@ -1757,7 +1763,7 @@ function CustomersSection({ search: globalSearch }: { search?: string }) {
         />
       ) : (
         <Card className="overflow-hidden rounded-2xl border border-border/80 shadow-xs">
-          <Table>
+          <Table className="depot-records">
             <TableHeader>
               <TableRow className="bg-muted/30">
                 <TableHead className="font-bold text-xs">Doctor & Clinic</TableHead>
@@ -1781,7 +1787,7 @@ function CustomersSection({ search: globalSearch }: { search?: string }) {
                     onClick={() => setSelectedCustomerId(c._id)}
                   >
                     {/* Doctor & Clinic */}
-                    <TableCell>
+                    <TableCell data-label="Doctor & Clinic">
                       <div className="flex items-center gap-3">
                         <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-primary via-sky-600 to-indigo-600 text-white grid place-items-center font-extrabold text-sm shadow-xs shrink-0">
                           {c.name ? c.name.charAt(0).toUpperCase() : "D"}
@@ -1810,7 +1816,7 @@ function CustomersSection({ search: globalSearch }: { search?: string }) {
                     </TableCell>
 
                     {/* Contact Details */}
-                    <TableCell onClick={(e) => e.stopPropagation()}>
+                    <TableCell data-label="Contact Details" onClick={(e) => e.stopPropagation()}>
                       <div className="space-y-1">
                         {c.phone ? (
                           <div className="flex items-center gap-1.5 text-xs font-mono font-medium text-foreground">
@@ -1849,7 +1855,10 @@ function CustomersSection({ search: globalSearch }: { search?: string }) {
                     </TableCell>
 
                     {/* Member Since */}
-                    <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                    <TableCell
+                      data-label="Member Since"
+                      className="text-xs text-muted-foreground whitespace-nowrap"
+                    >
                       <div className="flex items-center gap-1.5">
                         <Calendar className="h-3.5 w-3.5 text-muted-foreground/70" />
                         <span>{c.memberSince || "—"}</span>
@@ -1857,7 +1866,7 @@ function CustomersSection({ search: globalSearch }: { search?: string }) {
                     </TableCell>
 
                     {/* Order Summary */}
-                    <TableCell>
+                    <TableCell data-label="Order Summary">
                       <div className="space-y-1">
                         <div className="flex items-center gap-1.5">
                           <Badge
@@ -1876,7 +1885,7 @@ function CustomersSection({ search: globalSearch }: { search?: string }) {
                     </TableCell>
 
                     {/* Total Spent (LTV) */}
-                    <TableCell>
+                    <TableCell data-label="Total Lifetime Spent">
                       <div>
                         <div className="font-extrabold text-sm text-foreground font-heading">
                           ₹{spentAmount.toFixed(2)}
@@ -1890,7 +1899,11 @@ function CustomersSection({ search: globalSearch }: { search?: string }) {
                     </TableCell>
 
                     {/* Action */}
-                    <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                    <TableCell
+                      data-label="Action"
+                      className="text-right"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       <Button
                         size="sm"
                         variant="outline"

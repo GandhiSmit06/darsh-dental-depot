@@ -157,7 +157,7 @@ export const MobileSidebar = ({ className, children, ...props }: React.Component
             />
           </div>
           <span className="font-extrabold text-sm font-heading tracking-tight text-foreground">
-            Darsh Dental
+            Darsh Dental Depot
           </span>
         </Link>
         <div className="flex justify-end z-20">

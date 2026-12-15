@@ -4,7 +4,7 @@ import { doctorApi } from "@/lib/api";
 import { type ReactNode, useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
+import { useReducedMotion, motion, AnimatePresence } from "framer-motion";
 import {
   Sidebar,
   SidebarBody,
@@ -68,7 +68,15 @@ export function DashboardLayout({
   onSearchChange?: (val: string) => void;
   children: ReactNode;
 }) {
+  const reduce = useReducedMotion();
   const { toggle } = useTheme();
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [active]);
+  const shortcuts =
+    role === "Doctor"
+      ? ["dashboard", "browse", "cart", "orders"]
+      : ["dashboard", "products", "orders", "inventory"];
   const { user, logout } = useAuth();
   const nav = useRouter();
   const [count, setCount] = useState(0);
@@ -136,7 +144,7 @@ export function DashboardLayout({
 
   return (
     <SidebarProvider>
-      <div className="min-h-screen flex flex-col md:flex-row w-full bg-background text-foreground relative">
+      <div className="portal-shell min-h-screen flex flex-col md:flex-row w-full bg-background text-foreground relative">
         <DashboardSidebarContent
           role={role}
           items={items}
@@ -148,7 +156,7 @@ export function DashboardLayout({
         />
 
         <div className="flex-1 flex flex-col min-w-0">
-          <header className="h-16 border-b border-border/50 dark:border-white/10 bg-card dark:bg-background sticky top-0 z-30 flex items-center gap-3 px-4 sm:px-6 justify-between">
+          <header className="portal-toolbar h-16 border-b border-border/50 dark:border-white/10 bg-card dark:bg-background sticky top-0 z-30 flex items-center gap-3 px-4 sm:px-6 justify-between">
             <div className="flex items-center gap-3 min-w-0">
               <div className="hidden md:block">
                 <SidebarTrigger />
@@ -225,19 +233,42 @@ export function DashboardLayout({
             </div>
           )}
 
-          <main className="depot-workspace p-4 sm:p-6 lg:p-8 flex-1 max-w-[1440px] w-full mx-auto">
+          <main
+            data-section={active}
+            className="depot-workspace p-4 sm:p-6 lg:p-8 flex-1 max-w-[1440px] w-full mx-auto"
+          >
             <AnimatePresence mode="wait">
               <motion.div
                 key={active}
-                initial={{ opacity: 0, y: 10 }}
+                initial={reduce ? false : { opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.2 }}
+                exit={reduce ? undefined : { opacity: 0, y: -5 }}
+                transition={{ duration: reduce ? 0 : 0.18 }}
               >
                 {children}
               </motion.div>
             </AnimatePresence>
           </main>
+          {role !== "Admin" && (
+            <nav className="portal-dock" aria-label="Quick navigation">
+              {shortcuts.map((key) => {
+                const item = items.find((i) => i.key === key);
+                if (!item) return null;
+                return (
+                  <button
+                    type="button"
+                    key={key}
+                    aria-current={active === key ? "page" : undefined}
+                    onClick={() => onChange(key)}
+                  >
+                    <item.icon size={19} strokeWidth={1.8} />
+                    {key === "browse" ? "Browse" : key === "dashboard" ? "Home" : item.label}
+                    {key === "cart" && count > 0 && <b>{count}</b>}
+                  </button>
+                );
+              })}
+            </nav>
+          )}
         </div>
       </div>
     </SidebarProvider>
@@ -261,7 +292,8 @@ function DashboardSidebarContent({
   user: any;
   handleSignOut: () => void;
 }) {
-  const { open } = useSidebar();
+  const { open: expanded, openMobile } = useSidebar();
+  const open = expanded || openMobile;
 
   const initials = user?.fullName
     ? user.fullName
@@ -275,13 +307,20 @@ function DashboardSidebarContent({
   return (
     <SidebarBody className="justify-between gap-4">
       <div className="flex flex-col flex-1 overflow-y-auto overflow-x-hidden">
-        <Link href="/" className="flex items-center gap-3 py-4 px-1 whitespace-nowrap">
+        <Link
+          href="/"
+          className="portal-wordmark flex items-center gap-3 py-4 px-1 whitespace-nowrap"
+        >
           <img
             src="/site/assets/img/brand/logo-mark-512.png"
             alt="Darsh Dental Depot"
             className="size-9 shrink-0 rounded-xl bg-white p-1"
           />
-          {open && <span className="font-heading text-lg font-medium">Darsh Dental Depot</span>}
+          {open && (
+            <span>
+              Darsh<small>Dental Depot</small>
+            </span>
+          )}
         </Link>
         <div className="depot-portal-user">
           <Avatar className="size-10 shrink-0">
@@ -374,7 +413,12 @@ function NotificationsDropdown({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative rounded-xl h-9 w-9">
+        <Button
+          aria-label="Notifications"
+          variant="ghost"
+          size="icon"
+          className="relative rounded-xl h-9 w-9"
+        >
           <Bell className="h-4 w-4 text-muted-foreground" />
           {unreadCount > 0 && (
             <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-primary dark:bg-primary text-white dark:text-primary-foreground text-[9px] font-extrabold shadow-sm animate-pulse">
@@ -385,7 +429,7 @@ function NotificationsDropdown({
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
-        className="w-80 sm:w-96 glass-card dark:bg-background rounded-2xl p-2 shadow-2xl border-border/70 dark:border-white/10"
+        className="w-80 max-w-[94vw] sm:w-96 glass-card dark:bg-background rounded-2xl p-2 shadow-2xl border-border/70 dark:border-white/10"
       >
         <div className="flex items-center justify-between px-3 py-2">
           <span className="font-heading font-bold text-xs uppercase tracking-wider text-muted-foreground dark:text-muted-foreground">
@@ -481,7 +525,7 @@ function ProfileDropdown({
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button className="flex items-center gap-2 rounded-2xl hover:bg-secondary/80 dark:hover:bg-[#10201C] p-1.5 pr-3 transition-colors border border-border/40 dark:border-white/10">
-          <Avatar className="h-7 w-7 rounded-xl bg-gradient-to-br from-primary to-indigo-600 dark:from-[#12A488] dark:to-[#3FD1B3] text-white dark:text-primary-foreground font-bold text-xs">
+          <Avatar className="h-8 w-8 rounded-full bg-primary text-primary-foreground font-bold text-xs">
             <AvatarFallback className="bg-transparent text-white dark:text-primary-foreground text-[11px] font-bold">
               {initials}
             </AvatarFallback>

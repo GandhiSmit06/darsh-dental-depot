@@ -25,6 +25,11 @@ export function PortalWelcome({
             : "Manage your catalogue, stock and deliveries."}
         </p>
         <div className="portal-actions">
+          {!isDoctor && (
+            <button type="button" onClick={() => onNavigate("books")}>
+              Books & billing <ArrowUpRight size={17} />
+            </button>
+          )}
           <button type="button" onClick={() => onNavigate(isDoctor ? "browse" : "products")}>
             <Icon size={17} />
             {isDoctor ? "Browse products" : "Manage products"}

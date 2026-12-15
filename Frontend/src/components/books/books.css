@@ -1,0 +1,319 @@
+.books {
+  --tint: color-mix(in srgb, var(--primary) 9%, var(--card));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  font-size: 0.93rem;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.books-hero,
+.book-actions,
+.book-tabs,
+.book-row,
+.book-total,
+.book-picker button,
+.book-tabs button,
+.book-cards button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.books-hero,
+.book-row,
+.book-total,
+.book-picker button {
+  justify-content: space-between;
+}
+.books-hero {
+  padding: clamp(22px, 3vw, 44px);
+  border-radius: 26px;
+  background:
+    radial-gradient(ellipse at 90% 130%, #41796d, transparent 55%),
+    linear-gradient(110deg, #132c2c, #203946);
+  color: #fff9ee;
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+}
+.books-hero:after {
+  content: "";
+  z-index: -1;
+  position: absolute;
+  width: 35%;
+  aspect-ratio: 1;
+  right: 5%;
+  top: -40%;
+  background: repeating-radial-gradient(
+    ellipse,
+    transparent 0 13px,
+    #b6eed52b 14px,
+    transparent 15px
+  );
+  transform: rotate(-25deg) scaleX(1.6);
+}
+.books-hero span {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  font-weight: 700;
+  color: #b8ecda;
+}
+.books-hero h1 {
+  font-size: clamp(2rem, 4vw, 3.5rem);
+  letter-spacing: -0.05em;
+  line-height: 1.15;
+  margin: 0.2em 0;
+  color: inherit;
+}
+.books-hero button {
+  color: #132b28;
+  background: #cff2e1;
+}
+.books h2 {
+  font-size: 1.35rem;
+  letter-spacing: -0.025em;
+  font-weight: 650;
+}
+.books small {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--muted-foreground);
+}
+.book-actions input,
+.book-actions select,
+.books label input,
+.books label select {
+  padding: 9px 12px;
+  font-size: 1rem;
+  background: var(--background);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  min-height: 44px;
+  max-width: 100%;
+  min-width: 0;
+}
+.books label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.86rem;
+  font-weight: 550;
+}
+.books label input,
+.books label select {
+  width: 100%;
+  font-weight: 400;
+}
+.books :focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.books button:disabled {
+  opacity: 0.58;
+  cursor: default;
+}
+.books fieldset:disabled input,
+.books fieldset:disabled select {
+  opacity: 1;
+  color: inherit;
+}
+.book-actions input[type="search"] {
+  flex: 1 1 220px;
+}
+.book-cards,
+.book-pair,
+.book-fields,
+.book-picker,
+.book-panel,
+.book-line,
+.book-record,
+.book-trial {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.book-cards {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.book-pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.book-panel,
+.book-cards > * {
+  padding: clamp(14px, 2vw, 26px);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 21px;
+  box-shadow: 0 6px 24px #151f2706;
+  align-content: start;
+}
+.book-cards button {
+  text-align: left;
+  padding: 16px;
+  flex-wrap: nowrap;
+}
+.book-cards button svg:first-child,
+.book-record svg {
+  background: var(--tint);
+  padding: 10px;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  color: var(--primary);
+  flex: none;
+}
+.book-cards button svg:last-child {
+  margin-left: auto;
+  flex: none;
+}
+.book-cards > div strong,
+.book-total strong {
+  font-size: clamp(1.15rem, 2vw, 1.7rem);
+  letter-spacing: -0.035em;
+}
+.book-tabs {
+  gap: 5px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 12px;
+}
+.book-tabs button {
+  border-radius: 40px;
+  padding: 11px 18px;
+  font-weight: 600;
+}
+.book-tabs button[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.book-record {
+  grid-template-columns: auto 2fr 1fr minmax(18%, auto);
+  text-align: left;
+  align-items: center;
+  background: var(--background);
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+.book-record strong {
+  text-align: right;
+}
+.book-fields,
+.book-picker {
+  grid-template-columns: repeat(auto-fit, minmax(min(245px, 100%), 1fr));
+}
+.book-picker label {
+  grid-column: 1/-1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.book-picker button,
+.book-line,
+.book-total,
+.books [role="alert"] {
+  padding: 15px;
+  border-radius: 15px;
+  background: var(--tint);
+}
+.book-picker button {
+  text-align: left;
+  flex-wrap: nowrap;
+}
+.book-line {
+  grid-template-columns: 2fr 1fr 1fr 1fr auto;
+  align-items: center;
+}
+.book-trial {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+.book-trial > * + * {
+  text-align: right;
+}
+.book-row + .book-row,
+.book-trial + .book-trial {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+.book-chart {
+  height: 290px;
+  min-width: 0;
+  width: 100%;
+}
+@media (max-width: 1080px) {
+  .book-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .book-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 720px) {
+  .book-line,
+  .book-record {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .book-line > div,
+  .book-record span:first-of-type {
+    grid-column: 1/-1;
+  }
+  .book-record svg,
+  .book-cards button svg:last-child {
+    display: none;
+  }
+  .book-cards,
+  .book-trial {
+    gap: 7px;
+  }
+  .book-cards button {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 12px;
+  }
+  .book-trial {
+    font-size: 0.78rem;
+  }
+  .book-tabs button {
+    padding: 9px 11px;
+    font-size: 0.84rem;
+    gap: 5px;
+  }
+  .book-actions > * {
+    flex: auto;
+  }
+  .book-panel {
+    padding: 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .book-panel,
+  .books-hero {
+    animation: books-in 0.25s ease-out;
+  }
+  .book-record,
+  .book-cards button,
+  .book-picker button,
+  .book-tabs button {
+    transition:
+      background-color 0.18s,
+      transform 0.18s,
+      border-color 0.18s;
+  }
+  @media (hover: hover) {
+    .book-record:hover,
+    .book-cards button:hover,
+    .book-picker button:hover {
+      transform: translateY(-2px);
+      background: var(--tint);
+      border-color: var(--primary);
+    }
+  }
+  @keyframes books-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+}

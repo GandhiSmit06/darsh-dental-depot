@@ -6,6 +6,7 @@ import "./portals.css";
 import "./studio.css";
 import "./entry.css";
 import "./dispatch.css";
+import "@/components/books/books.css";
 
 export const metadata: Metadata = {
   title: "Darsh Dental Depot — Premium Dental Materials Supplier",

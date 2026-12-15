@@ -48,7 +48,14 @@ export function TallyGstInvoice({ order: o }: { order: InvoiceOrderData }) {
     ["Invoice No.", o.invoiceNumber],
     ["Dated", date(o.invoiceDate)],
     ["Delivery Note", ""],
-    ["Mode/Terms of Payment", o.paymentMethod === "cod" ? "Cash on delivery" : "Razorpay"],
+    [
+      "Mode/Terms of Payment",
+      o.paymentMethod === "cod"
+        ? "Cash on delivery"
+        : o.paymentMethod === "razorpay"
+          ? "Razorpay"
+          : o.paymentMethod,
+    ],
     ["Supplier’s Ref.", o.invoiceNumber],
     ["Other Reference(s)", ""],
     ["Buyer’s Order No.", o.orderId],

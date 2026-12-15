@@ -246,6 +246,7 @@ export interface ShopOrderItem {
 }
 
 export interface ShopOrder {
+  collectedAt?: string;
   dispatchVersion?: string;
   _id: string;
   orderId: string;
@@ -492,6 +493,7 @@ function orderSummary(o: any) {
     _id: o.id,
     orderId: o.order_number,
     dispatchVersion: o.updated_at,
+    collectedAt: o.cod_collected_at,
     invoiceNumber: o.invoice_number,
     invoiceDate: o.invoice_date,
     customerName: a.contactName || o.profiles?.full_name || "Doctor",
@@ -1394,6 +1396,15 @@ export const shopApi = {
     return { success: true as const, message: "Product deleted", data: null };
   },
 
+  getBookOrder: async (id: string) => {
+    const { data, error } = await supabase
+      .from("orders")
+      .select("*, profiles(full_name, email, phone, clinic_name), order_items(*)")
+      .eq("id", id)
+      .single();
+    if (error) throw error;
+    return orderSummary(data) as ShopOrder;
+  },
   getOrders: async () => {
     const rows = await readPages((from, to) =>
       supabase

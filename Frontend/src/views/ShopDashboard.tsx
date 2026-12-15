@@ -1,4 +1,6 @@
 "use client";
+import dynamic from "next/dynamic";
+import { BookOpen } from "lucide-react";
 import { DispatchCard, StockCard, stockGroup } from "@/components/dashboard/DispatchCards";
 import { endDispatch } from "@/lib/delivery";
 import { visiblePoll } from "@/lib/visiblePoll";
@@ -148,11 +150,15 @@ const formBrands = [
   "Other",
 ];
 
+const Books = dynamic(() => import("@/components/books/Books"), {
+  loading: () => <p>Opening books…</p>,
+});
 const items: NavItem[] = [
   { key: "dashboard", label: "Overview", icon: LayoutDashboard },
   { key: "products", label: "Products", icon: Package },
   { key: "inventory", label: "Inventory", icon: Warehouse },
   { key: "orders", label: "Orders", icon: ShoppingBag },
+  { key: "books", label: "Books & billing", icon: BookOpen },
   { key: "customers", label: "Customers", icon: Users },
   { key: "analytics", label: "Analytics", icon: BarChart3 },
   { key: "notifications", label: "Notifications", icon: Bell },
@@ -272,6 +278,7 @@ export default function ShopDashboard() {
       {active === "dashboard" && <DashboardSection onNavigate={setActive} />}
       {active === "products" && <ProductsSection />}
       {active === "inventory" && <InventorySection />}
+      {active === "books" && <Books navigate={setActive} />}
       {active === "orders" && <OrdersSection />}
       {active === "customers" && <CustomersSection />}
       {active === "analytics" && <AnalyticsSection />}

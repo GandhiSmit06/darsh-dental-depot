@@ -2,13 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Authorised Brands — Darsh Dental Depot</title>
   <meta name="description" content="Darsh Dental Depot is an authorised distributor for 3M, Ivoclar, GC, Dentsply Sirona, MANI, Zhermack, Septodont, Kerr and 20+ global dental brands.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/site/assets/css/style.css">
+  <link rel="stylesheet" href="/site/assets/css/glass.css">
   <link rel="icon" type="image/svg+xml" href="/site/assets/img/logo-mark.svg">
 </head>
 <body data-page="brands">
@@ -82,7 +83,7 @@
   <div id="siteFooter"></div>
 
   <script src="/site-data.js"></script>
-  <script src="/site/assets/js/main.js"></script>
+  <script src="/site/assets/js/main.js?v=glass1"></script>
   <script>
     document.getElementById('brandGrid').innerHTML = DDD.brands.map((b, i) => `
       <a class="brand-card reveal d${i % 4}" href="/products?q=${encodeURIComponent(b.name.split(' ')[0])}">

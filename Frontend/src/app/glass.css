@@ -1,0 +1,275 @@
+@media screen {
+  /* Limit real backdrop blur to the floating chrome. Large scrolling collections
+     use translucent fills and rim highlights instead of per-item filters. */
+  .portal-shell,
+  .dark .portal-shell {
+    --mist: #a3d7ce66;
+    --sky: #b2c8e14d;
+    --gleam: #f9e0bf59;
+    --rise: inset 0 1px 1px var(--glass-edge), 0 1px 2px #203a4206, 0 14px 38px -24px #1937493d;
+    background:
+      radial-gradient(ellipse 68% 30rem at 0 7rem, var(--mist), transparent),
+      radial-gradient(ellipse 76% 34rem at 95% 25rem, var(--sky), transparent),
+      radial-gradient(ellipse 55% 24rem at 42% 43rem, var(--gleam), transparent), var(--background);
+  }
+  .dark .portal-shell {
+    --mist: #194e4c80;
+    --sky: #32426b69;
+    --gleam: #54425830;
+    --rise: inset 0 1px 1px #edfaff10, 0 18px 35px -20px #030c20a3;
+  }
+  .portal-toolbar[data-floating]::before {
+    background: linear-gradient(
+      var(--glass-body),
+      color-mix(in srgb, var(--glass-body) 62%, transparent)
+    );
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    mask-image: linear-gradient(black 78%, transparent);
+  }
+  .portal-toolbar[data-floating] .orbit-account,
+  .portal-toolbar[data-floating] .depot-tool,
+  .portal-toolbar[data-floating] button[aria-label*="otifications"] {
+    background: var(--glass-glint), var(--glass-surface);
+    box-shadow:
+      inset 0 1px 2px var(--glass-edge),
+      0 5px 15px -8px #0a303845;
+    border: 1px solid var(--glass-edge);
+  }
+  .orbit-brand > span {
+    filter: drop-shadow(0 3px 5px #17363818);
+  }
+  .depot-workspace
+    :is(
+      .depot-panel,
+      .portal-card,
+      .payment-metrics > *,
+      .dispatch-card,
+      .stock-tile,
+      .book-panel,
+      .book-cards > *,
+      .portal-filters,
+      .portrait-panel
+    ),
+  .depot-workspace .depot-dash-stats .portal-card {
+    background: var(--glass-glint), var(--glass-body);
+    border-color: var(--glass-edge);
+    box-shadow: var(--rise);
+  }
+  .depot-workspace .depot-dash-stats .portal-card,
+  .depot-workspace .payment-metrics > * {
+    background:
+      radial-gradient(
+        ellipse at 105% -15%,
+        color-mix(in srgb, var(--tone) 13%, transparent),
+        transparent 64%
+      ),
+      var(--glass-glint), var(--glass-body);
+    border-radius: clamp(21px, 2vw, 29px);
+  }
+  .depot-workspace .depot-dash-stats .portal-card > div:first-child > div:first-child,
+  .book-cards button svg:first-child {
+    background:
+      linear-gradient(145deg, var(--glass-edge), transparent 60%),
+      color-mix(in srgb, var(--tone, var(--primary)) 13%, var(--glass-surface));
+    border: 1px solid var(--glass-edge);
+    border-radius: 35%;
+    box-shadow:
+      inset 0 -2px 4px var(--glass-line),
+      0 3px 6px #1219370c;
+    width: 43px;
+    height: 43px;
+    display: grid;
+    place-items: center;
+  }
+  .depot-workspace .depot-dash-stats .portal-card > div:first-child > div:first-child svg {
+    width: 21px;
+    height: 21px;
+    stroke-width: 1.75;
+  }
+  .portal-welcome,
+  .depot-banner,
+  .books-hero {
+    border-radius: clamp(24px, 2.4vw, 34px);
+    box-shadow: var(--rise);
+  }
+  .portal-welcome::after,
+  .books-hero::before,
+  .depot-banner::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    box-shadow:
+      inset 0 1px 1px #fff6,
+      inset 0 0 0 1px #ffffff33;
+    background: linear-gradient(115deg, #ffffff0f, transparent 42%, #ffffff0b);
+  }
+  .portal-actions button:first-child,
+  .portal-actions button:first-child:hover {
+    background: linear-gradient(150deg, #edfff7f5, #b2e3d5e6);
+    border: 1px solid #ffffff96;
+    box-shadow:
+      inset 0 1px 1px #fff9,
+      0 4px 14px #08162930;
+  }
+  .portal-actions button:not(:first-child) {
+    background: linear-gradient(125deg, #ffffff14, transparent), #0b212752;
+    border: 1px solid #ffffff52;
+    padding: 0 1rem;
+    box-shadow: inset 0 1px 1px #ffffff20;
+  }
+  .portal-actions button:hover {
+    box-shadow:
+      inset 0 0 0 1px #fffb,
+      0 4px 14px #08162938;
+  }
+  .depot-workspace .portrait-panel {
+    background:
+      radial-gradient(ellipse at top, var(--mist), transparent 72%), var(--glass-glint),
+      var(--glass-body);
+  }
+  .portal-shell .orbit-search input,
+  .depot-workspace input[type="search"],
+  .depot-workspace .book-record,
+  .depot-workspace .trip-box,
+  .depot-workspace .book-picker button {
+    background: var(--glass-surface);
+    border: 1px solid var(--glass-edge);
+    box-shadow:
+      inset 0 1px 1px var(--glass-reflection),
+      0 4px 12px -10px #0819294d;
+  }
+  .depot-workspace .book-record:hover,
+  .depot-workspace .book-picker button:hover {
+    background: var(--accent);
+  }
+  .depot-workspace .book-tabs button[aria-pressed="true"],
+  .depot-chat .assistant-launch {
+    background: var(--lens-fill);
+    color: var(--lens-ink);
+    box-shadow:
+      inset 0 1px 2px var(--lens-rim),
+      0 6px 18px -6px #0715224d;
+    border: 1px solid var(--glass-edge);
+  }
+  .clinic-entry .portal-form {
+    background:
+      radial-gradient(
+        ellipse at top right,
+        color-mix(in srgb, var(--accent) 58%, transparent),
+        transparent 75%
+      ),
+      var(--background);
+  }
+  .depot-nav {
+    padding: 6px 12px 6px 18px;
+    gap: clamp(0.6rem, 1.1vw, 1.1rem);
+  }
+  .depot-nav a[aria-current] {
+    background: var(--lens-fill);
+    color: var(--lens-ink);
+    padding: 9px 14px;
+    border-radius: 999px;
+    text-decoration: none;
+  }
+  .depot-nav input {
+    background: var(--glass-surface);
+  }
+  @media (min-width: 1081px) and (max-width: 1250px) {
+    .depot-nav {
+      font-size: 13px;
+      gap: 10px;
+    }
+    .depot-nav form input {
+      width: 105px;
+    }
+    .depot-header .depot-logo small span {
+      display: none;
+    }
+  }
+  @media (max-width: 1080px) {
+    .portal-toolbar[data-floating] > div:last-child {
+      gap: 6px;
+    }
+    .portal-toolbar[data-floating]::before {
+      mask-image: linear-gradient(black 87%, transparent);
+    }
+    .depot-workspace .depot-dash-stats .portal-card > div:first-child > div:first-child {
+      width: 36px;
+      height: 36px;
+    }
+    .portal-actions {
+      gap: 8px;
+    }
+    .portal-actions button:not(:first-child) {
+      padding: 0 0.75rem;
+    }
+    .portal-toolbar[data-floating] .orbit-account {
+      padding: 3px;
+    }
+    .portal-toolbar[data-floating] .orbit-account > div {
+      display: none;
+    }
+    .depot-chat .assistant-launch {
+      width: 43px;
+      height: 43px;
+    }
+    .portal-toolbar .orbit-nav b {
+      letter-spacing: 0;
+    }
+  }
+  @media (max-width: 520px) {
+    .portal-shell .portal-toolbar[data-floating] {
+      height: 66px;
+    }
+    .portal-toolbar[data-floating] .depot-tool {
+      width: 38px;
+      height: 38px;
+    }
+    .portal-copy p {
+      max-width: 100%;
+    }
+    .portal-actions button {
+      min-height: 42px;
+      font-size: clamp(0.73rem, 3.2vw, 0.84rem);
+      gap: 5px;
+    }
+    .portal-actions button:first-child {
+      padding: 0 0.8rem;
+    }
+    .depot-workspace .depot-dash-stats .portal-card > div:first-child {
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .depot-workspace .depot-dash-stats .portal-card .font-heading {
+      font-size: clamp(1.3rem, 6.5vw, 1.75rem);
+    }
+  }
+  @media (max-width: 355px) {
+    .portal-welcome {
+      padding: 1rem;
+    }
+    .portal-shell .portal-toolbar[data-floating] {
+      padding-inline: 11px;
+    }
+    .orbit-brand small {
+      font-size: 0.48rem;
+    }
+    .portal-toolbar[data-floating] > div:last-child {
+      gap: 4px;
+    }
+    .portal-actions button:first-child,
+    .portal-actions button:not(:first-child) {
+      padding-inline: 0.6rem;
+    }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .portal-toolbar[data-floating]::before {
+      background: var(--background);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+  }
+}

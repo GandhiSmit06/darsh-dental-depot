@@ -33,7 +33,7 @@ const ICONS = {
 
 /* ---------- Chrome templates ---------- */
 function navLink(href, label, key) {
-  return `<a href="${href}" data-nav="${key}">${label}</a>`;
+  return `<a data-tab href="${href}" data-nav="${key}">${label}</a>`;
 }
 
 function buildHeader() {
@@ -61,9 +61,9 @@ function buildHeader() {
     <div class="container-wide">
       <a class="brand" href="/" aria-label="Darsh Dental Depot home">
         <span class="mark">${ICONS.logoMark}</span>
-        <span><span class="b-name">Darsh</span><span class="b-sub" style="display:block">Dental Depot · Vadodara</span></span>
+        <span><span class="b-name">Darsh</span><span class="b-sub" style="display:block">Dental Depot<span class="brand-city"> · Vadodara</span></span></span>
       </a>
-      <nav class="main-nav" aria-label="Primary">${links.join('')}</nav>
+      <nav class="main-nav glass-strip" aria-label="Primary">${links.join('')}</nav>
       <div class="header-actions">
         <button class="icon-btn" id="themeBtn" aria-label="Toggle color theme">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
@@ -78,6 +78,13 @@ function buildHeader() {
       </div>
     </div>
   </header>
+  <nav class="store-dock glass-strip" aria-label="Quick navigation">
+    <a data-tab data-nav="home" href="/" aria-label="Home">${ICONS.home}<span class="glass-label">Home</span></a>
+    <a data-tab data-nav="products" href="/products" aria-label="Products">${ICONS.box}<span class="glass-label">Products</span></a>
+    <a data-tab data-nav="brands" href="/brands" aria-label="Brands">${ICONS.tag}<span class="glass-label">Brands</span></a>
+    <a data-tab data-nav="location" href="/location" aria-label="Location">${ICONS.pin}<span class="glass-label">Location</span></a>
+    <button data-tab id="dockMenu" aria-label="More sections" aria-expanded="false" aria-controls="mobileMenu"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.65"/><circle cx="12" cy="12" r="1.65"/><circle cx="19" cy="12" r="1.65"/></svg><span class="glass-label">More</span></button>
+  </nav>
   <div class="mobile-menu" id="mobileMenu" aria-hidden="true">
     <div class="mm-top">
       <a class="brand" href="/"><span class="mark">${ICONS.logoMark}</span><span><span class="b-name">Darsh</span><span class="b-sub" style="display:block">Dental Depot</span></span></a>
@@ -365,7 +372,10 @@ document.addEventListener('DOMContentLoaded', () => {
   // Active nav
   const page = document.body.dataset.page;
   document.querySelectorAll('[data-nav]').forEach(a => {
-    if (a.dataset.nav === page) a.classList.add('active');
+    if (a.dataset.nav === page) {
+      a.classList.add('active');
+      a.setAttribute('aria-current','page');
+    }
   });
 
   // Header shadow on scroll
@@ -378,16 +388,36 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Mobile menu
   const mm = document.getElementById('mobileMenu');
-  const openMM = () => { mm.classList.add('open'); mm.setAttribute('aria-hidden', 'false'); document.body.style.overflow = 'hidden'; };
-  const closeMM = () => { mm.classList.remove('open'); mm.setAttribute('aria-hidden', 'true'); document.body.style.overflow = ''; };
-  document.getElementById('menuBtn')?.addEventListener('click', openMM);
-  document.getElementById('menuClose')?.addEventListener('click', closeMM);
+  const dockMenu = document.getElementById('dockMenu');
+  if (['about','contact'].includes(page)) dockMenu?.setAttribute('aria-current','page');
+  import('./glass-nav.js').then(({installGlassNavigation})=>{
+    document.querySelectorAll('.glass-strip').forEach(installGlassNavigation);
+  }).catch(()=>{}); // Native links still work if the gesture module is unavailable.
+  let opener;
+  function openMM(e) {
+    opener = e.currentTarget;
+    mm.classList.add('open');
+    mm.setAttribute('aria-hidden','false');
+    opener.setAttribute('aria-expanded','true');
+    document.body.style.overflow='hidden';
+    document.getElementById('menuClose').focus({preventScroll:true});
+  }
+  function closeMM() {
+    mm.classList.remove('open');
+    mm.setAttribute('aria-hidden','true');
+    document.body.style.overflow='';
+    opener?.setAttribute('aria-expanded','false');
+    opener?.focus({preventScroll:true});
+  }
+  document.getElementById('menuBtn')?.addEventListener('click',openMM);
+  dockMenu?.addEventListener('click',openMM);
+  document.getElementById('menuClose')?.addEventListener('click',closeMM);
   mm?.querySelectorAll('a').forEach(a => a.addEventListener('click', closeMM));
 
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
     if (document.getElementById('cartDrawer').classList.contains('open')) closeCart();
-    if (mm.classList.contains('open')) { closeMM(); document.getElementById('menuBtn').focus(); }
+    if (mm.classList.contains('open')) { closeMM(); }
   });
   // Cart events
   document.getElementById('cartBtn')?.addEventListener('click', openCart);

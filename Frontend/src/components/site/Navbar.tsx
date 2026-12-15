@@ -2,7 +2,21 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { Menu, Moon, Search, ShoppingBag, Sun, UserRound, X } from "lucide-react";
+import { installGlassNavigation } from "../../../public/site/assets/js/glass-nav.js";
+import {
+  Home,
+  Box,
+  Tag,
+  MapPin,
+  Ellipsis,
+  Menu,
+  Moon,
+  Search,
+  ShoppingBag,
+  Sun,
+  UserRound,
+  X,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { useTheme } from "@/components/theme-provider";
@@ -36,6 +50,11 @@ export function Navbar() {
   const { toggle } = useTheme();
   const [menu, setMenu] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  const dock = useRef<HTMLElement>(null);
+  const detail = path.startsWith("/products/");
+  useEffect(() => {
+    if (dock.current) return installGlassNavigation(dock.current);
+  }, [detail]);
   const portal =
     user?.role === "admin" ? "/admin" : user?.role === "shop_owner" ? "/shop" : "/doctor";
   useEffect(() => {
@@ -50,89 +69,133 @@ export function Navbar() {
     return () => window.removeEventListener("keydown", escape);
   }, [menu]);
   return (
-    <header className="depot-header">
-      <div className="depot-header-row">
-        <Logo />
-        <nav className="depot-nav" aria-label="Main navigation">
-          {links.map(([href, label]) => (
-            <a href={href} key={href} aria-current={path === href ? "page" : undefined}>
-              {label}
+    <>
+      <header className="depot-header">
+        <div className="depot-header-row">
+          <Logo />
+          <nav className="depot-nav" aria-label="Main navigation">
+            {links.map(([href, label]) => (
+              <a
+                href={href}
+                key={href}
+                aria-current={
+                  path === href || (detail && href === "/products") ? "page" : undefined
+                }
+              >
+                {label}
+              </a>
+            ))}
+            <form action="/products" className="flex items-center gap-2">
+              <input
+                className="w-32 rounded-full border px-3 py-2 text-xs"
+                type="search"
+                name="q"
+                aria-label="Search catalog"
+                placeholder="Search materials"
+              />
+              <button aria-label="Search">
+                <Search size={16} />
+              </button>
+            </form>
+          </nav>
+          <div className="depot-actions">
+            <a
+              className="depot-tool"
+              href={user?.role === "doctor" ? "/doctor?tab=cart" : "/products?order=open"}
+              aria-label="Open order list"
+            >
+              <ShoppingBag size={18} />
+            </a>
+            <button className="depot-tool" onClick={toggle} aria-label="Toggle color theme">
+              <Sun className="hidden dark:block" size={18} />
+              <Moon className="dark:hidden" size={18} />
+            </button>
+            <a
+              className="depot-tool depot-signin"
+              href={user ? portal : "/login"}
+              aria-label={user ? "Open dashboard" : "Sign in"}
+            >
+              <UserRound size={18} />
+            </a>
+            {user ? (
+              <button onClick={() => void logout()} className="depot-action">
+                Sign out
+              </button>
+            ) : (
+              <a href="/register" className="depot-action">
+                Register clinic
+              </a>
+            )}
+            <button
+              className="depot-tool depot-menu-button"
+              ref={trigger}
+              aria-label={menu ? "Close menu" : "Open menu"}
+              aria-expanded={menu}
+              aria-controls="depot-menu"
+              onClick={() => setMenu(!menu)}
+            >
+              {menu ? <X size={20} /> : <Menu size={20} />}
+            </button>
+          </div>
+        </div>
+        {menu && (
+          <nav id="depot-menu" className="depot-menu" aria-label="Mobile navigation">
+            <form action="/products">
+              <input
+                name="q"
+                type="search"
+                aria-label="Search catalog"
+                placeholder="Search materials"
+              />
+              <button type="submit" aria-label="Search">
+                <Search size={18} />
+              </button>
+            </form>
+            {links.map(([href, label]) => (
+              <a key={href} href={href}>
+                {label}
+              </a>
+            ))}
+            <a href={user ? portal : "/login"}>
+              {user ? "Open dashboard" : "Sign in to the portal"}
+            </a>
+          </nav>
+        )}
+      </header>
+      {detail && (
+        <nav ref={dock} className="store-dock glass-strip" aria-label="Quick navigation">
+          {(
+            [
+              [0, Home],
+              [1, Box],
+              [2, Tag],
+              [4, MapPin],
+            ] as const
+          ).map(([i, Icon]) => (
+            <a
+              key={i}
+              data-tab=""
+              href={links[i][0]}
+              aria-label={links[i][1]}
+              aria-current={i === 1 ? "page" : undefined}
+            >
+              <Icon />
+              <span className="glass-label">{links[i][1]}</span>
             </a>
           ))}
-          <form action="/products" className="flex items-center gap-2">
-            <input
-              className="w-32 rounded-full border px-3 py-2 text-xs"
-              type="search"
-              name="q"
-              aria-label="Search catalog"
-              placeholder="Search materials"
-            />
-            <button aria-label="Search">
-              <Search size={16} />
-            </button>
-          </form>
-        </nav>
-        <div className="depot-actions">
-          <a
-            className="depot-tool"
-            href={user?.role === "doctor" ? "/doctor?tab=cart" : "/products?order=open"}
-            aria-label="Open order list"
-          >
-            <ShoppingBag size={18} />
-          </a>
-          <button className="depot-tool" onClick={toggle} aria-label="Toggle color theme">
-            <Sun className="hidden dark:block" size={18} />
-            <Moon className="dark:hidden" size={18} />
-          </button>
-          <a
-            className="depot-tool depot-signin"
-            href={user ? portal : "/login"}
-            aria-label={user ? "Open dashboard" : "Sign in"}
-          >
-            <UserRound size={18} />
-          </a>
-          {user ? (
-            <button onClick={() => void logout()} className="depot-action">
-              Sign out
-            </button>
-          ) : (
-            <a href="/register" className="depot-action">
-              Register clinic
-            </a>
-          )}
           <button
-            className="depot-tool depot-menu-button"
-            ref={trigger}
-            aria-label={menu ? "Close menu" : "Open menu"}
+            type="button"
+            data-tab=""
             aria-expanded={menu}
             aria-controls="depot-menu"
+            aria-label="More sections"
             onClick={() => setMenu(!menu)}
           >
-            {menu ? <X size={20} /> : <Menu size={20} />}
+            <Ellipsis />
+            <span className="glass-label">More</span>
           </button>
-        </div>
-      </div>
-      {menu && (
-        <nav id="depot-menu" className="depot-menu" aria-label="Mobile navigation">
-          <form action="/products">
-            <input
-              name="q"
-              type="search"
-              aria-label="Search catalog"
-              placeholder="Search materials"
-            />
-            <button type="submit" aria-label="Search">
-              <Search size={18} />
-            </button>
-          </form>
-          {links.map(([href, label]) => (
-            <a key={href} href={href}>
-              {label}
-            </a>
-          ))}
-          <a href={user ? portal : "/login"}>{user ? "Open dashboard" : "Sign in to the portal"}</a>
         </nav>
       )}
-    </header>
+    </>
   );
 }

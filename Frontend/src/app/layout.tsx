@@ -7,6 +7,8 @@ import "./studio.css";
 import "./entry.css";
 import "./dispatch.css";
 import "@/components/books/books.css";
+import "../../public/site/assets/css/glass.css";
+import "./glass.css";
 
 export const metadata: Metadata = {
   title: "Darsh Dental Depot — Premium Dental Materials Supplier",
@@ -21,6 +23,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

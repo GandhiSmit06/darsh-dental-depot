@@ -4,12 +4,8 @@
   --paper: var(--card);
   background: radial-gradient(ellipse at 85% 0%, #26344280, transparent 39rem), var(--background);
 }
-.dark .orbit-nav,
 .dark .portal-shell .depot-side {
   background: linear-gradient(115deg, #1b2330, #273646);
-}
-.dark .orbit-marker {
-  background: linear-gradient(120deg, #c8eddc, #99d9be);
 }
 .dark .portal-welcome {
   background: #192534;
@@ -190,13 +186,22 @@
   min-width: 0;
 }
 .depot-workspace :is(.payment-metrics, .depot-dash-stats) > :nth-child(2) {
-  --tone: light-dark(#425e90, #aac9ff);
+  --tone: #386299;
 }
 .depot-workspace :is(.payment-metrics, .depot-dash-stats) > :nth-child(3) {
-  --tone: light-dark(#665093, #ccbaf6);
+  --tone: #7158a6;
 }
 .depot-workspace :is(.payment-metrics, .depot-dash-stats) > :nth-child(4) {
-  --tone: light-dark(#885722, #edc18e);
+  --tone: #995b25;
+}
+.dark .depot-workspace :is(.payment-metrics, .depot-dash-stats) > :nth-child(2) {
+  --tone: #9ecaff;
+}
+.dark .depot-workspace :is(.payment-metrics, .depot-dash-stats) > :nth-child(3) {
+  --tone: #caadff;
+}
+.dark .depot-workspace :is(.payment-metrics, .depot-dash-stats) > :nth-child(4) {
+  --tone: #ffd292;
 }
 .depot-workspace .payment-metrics > *,
 .depot-workspace .depot-dash-stats .portal-card {

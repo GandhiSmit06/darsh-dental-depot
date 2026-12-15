@@ -2,22 +2,15 @@
 import { visiblePoll } from "@/lib/visiblePoll";
 import { doctorApi } from "@/lib/api";
 
-import { type ReactNode, useState, useEffect, useCallback } from "react";
+import { type ReactNode, useRef, useLayoutEffect, useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useReducedMotion, motion, AnimatePresence } from "framer-motion";
-import {
-  Sidebar,
-  SidebarBody,
-  SidebarLink,
-  SidebarProvider,
-  SidebarTrigger,
-  useSidebar,
-} from "@/components/ui/sidebar";
+import { installGlassNavigation } from "../../../public/site/assets/js/glass-nav.js";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
+
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -28,13 +21,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   Bell,
-  ChevronRight,
+  Ellipsis,
   LogOut,
   Moon,
   Search,
   Sun,
   User,
-  LayoutGrid,
   Check,
   ArrowUpRight,
   Home,
@@ -76,7 +68,7 @@ export function DashboardLayout({
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
   }, [active]);
-  const admin = role === "Admin";
+
   const { user, logout } = useAuth();
   const nav = useRouter();
   const [count, setCount] = useState(0);
@@ -142,133 +134,88 @@ export function DashboardLayout({
   const unreadCount = notifications.filter((n) => !n.isRead).length;
 
   return (
-    <SidebarProvider>
-      <div className="portal-shell min-h-screen flex flex-col md:flex-row w-full bg-background text-foreground relative">
-        {admin && (
-          <DashboardSidebarContent
-            role={role}
+    <div
+      className="portal-shell min-h-screen flex flex-col md:flex-row w-full bg-background text-foreground relative"
+      aria-label={title}
+    >
+      <div className="flex-1 flex flex-col min-w-0">
+        <header
+          data-floating
+          className="portal-toolbar h-16 border-b border-border/50 dark:border-white/10 bg-card dark:bg-background sticky top-0 z-30 flex items-center gap-3 px-4 sm:px-6 justify-between"
+        >
+          <Link href="/" className="orbit-brand" aria-label="Darsh Dental Depot storefront">
+            <span aria-hidden="true" />
+            <strong>
+              Darsh<small>Dental Depot</small>
+            </strong>
+          </Link>
+          <PortalNavigation
             items={items}
+            role={role}
             active={active}
             onChange={onChange}
-            unreadCount={unreadCount}
-            user={user}
-            handleSignOut={handleSignOut}
+            count={count}
+            unread={unreadCount}
           />
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              className="depot-tool"
+              onClick={toggle}
+              aria-label="Toggle color theme"
+            >
+              <Sun className="hidden dark:block" size={17} />
+              <Moon className="dark:hidden" size={17} />
+            </button>
+
+            <NotificationsDropdown
+              role={role}
+              notifications={notifications}
+              unreadCount={unreadCount}
+              onNotificationClick={handleNotificationClick}
+              onMarkAllRead={handleMarkAllRead}
+              onOpenFull={() => onChange("notifications")}
+            />
+
+            <ProfileDropdown
+              role={role}
+              user={user}
+              onSettings={() => onChange("settings")}
+              onSignOut={handleSignOut}
+            />
+          </div>
+        </header>
+        {onSearchChange && (
+          <div className="orbit-search">
+            <Search size={18} aria-hidden="true" />
+            <Input
+              type="search"
+              value={search ?? ""}
+              onChange={(e) => onSearchChange(e.target.value)}
+              aria-label={"Search " + current?.label}
+              placeholder={"Search " + current?.label.toLowerCase() + "…"}
+            />
+          </div>
         )}
 
-        <div className="flex-1 flex flex-col min-w-0">
-          <header
-            data-floating={!admin || undefined}
-            className="portal-toolbar h-16 border-b border-border/50 dark:border-white/10 bg-card dark:bg-background sticky top-0 z-30 flex items-center gap-3 px-4 sm:px-6 justify-between"
-          >
-            {admin ? (
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="hidden md:block">
-                  <SidebarTrigger />
-                </div>
-                <nav className="flex items-center text-xs font-semibold text-muted-foreground gap-1.5 min-w-0">
-                  <span className="text-muted-foreground dark:text-muted-foreground truncate">
-                    {title}
-                  </span>
-                  <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-50" />
-                  <span className="text-foreground dark:text-foreground font-bold truncate">
-                    {current?.label}
-                  </span>
-                </nav>
-              </div>
-            ) : (
-              <>
-                <Link href="/" className="orbit-brand" aria-label="Darsh Dental Depot storefront">
-                  <span aria-hidden="true" />
-                  <strong>
-                    Darsh<small>Dental Depot</small>
-                  </strong>
-                </Link>
-                <PortalNavigation
-                  items={items}
-                  role={role}
-                  active={active}
-                  onChange={onChange}
-                  count={count}
-                  unread={unreadCount}
-                />
-              </>
-            )}
-
-            <div className="flex items-center gap-2.5">
-              {admin && onSearchChange !== undefined && (
-                <div className="relative hidden md:block">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground dark:text-muted-foreground" />
-                  <Input
-                    placeholder="Search records..."
-                    className="pl-8.5 w-56 h-9 rounded-xl bg-background/70 dark:bg-muted border-border/60 dark:border-white/10 text-xs text-foreground dark:text-foreground dark:placeholder-muted-foreground/60 focus:border-primary dark:focus:border-primary"
-                    value={search ?? ""}
-                    onChange={(e) => onSearchChange(e.target.value)}
-                  />
-                </div>
-              )}
-
-              <button
-                type="button"
-                className="depot-tool"
-                onClick={toggle}
-                aria-label="Toggle color theme"
-              >
-                <Sun className="hidden dark:block" size={17} />
-                <Moon className="dark:hidden" size={17} />
-              </button>
-
-              <NotificationsDropdown
-                role={role}
-                notifications={notifications}
-                unreadCount={unreadCount}
-                onNotificationClick={handleNotificationClick}
-                onMarkAllRead={handleMarkAllRead}
-                onOpenFull={() => onChange("notifications")}
-              />
-
-              <ProfileDropdown
-                role={role}
-                user={user}
-                onSettings={admin ? undefined : () => onChange("settings")}
-                onSignOut={handleSignOut}
-              />
-            </div>
-          </header>
-          {onSearchChange && (
-            <div className={admin ? "px-4 pt-3 md:hidden" : "orbit-search"}>
-              {!admin && <Search size={18} aria-hidden="true" />}
-              <Input
-                type="search"
-                value={search ?? ""}
-                onChange={(e) => onSearchChange(e.target.value)}
-                aria-label={"Search " + current?.label}
-                placeholder={
-                  admin ? "Search records…" : "Search " + current?.label.toLowerCase() + "…"
-                }
-              />
-            </div>
-          )}
-
-          <main
-            data-section={active}
-            className="depot-workspace p-4 sm:p-6 lg:p-8 flex-1 max-w-[1440px] w-full mx-auto"
-          >
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={active}
-                initial={reduce ? false : { opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={reduce ? undefined : { opacity: 0, y: -5 }}
-                transition={{ duration: reduce ? 0 : 0.18 }}
-              >
-                {children}
-              </motion.div>
-            </AnimatePresence>
-          </main>
-        </div>
+        <main
+          data-section={active}
+          className="depot-workspace p-4 sm:p-6 lg:p-8 flex-1 max-w-[1440px] w-full mx-auto"
+        >
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={active}
+              initial={reduce ? false : { opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduce ? undefined : { opacity: 0, y: -5 }}
+              transition={{ duration: reduce ? 0 : 0.18 }}
+            >
+              {children}
+            </motion.div>
+          </AnimatePresence>
+        </main>
       </div>
-    </SidebarProvider>
+    </div>
   );
 }
 
@@ -287,23 +234,21 @@ export function PortalNavigation({
   count: number;
   unread: number;
 }) {
-  const reduce = useReducedMotion();
+  const dock = useRef<HTMLElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  useLayoutEffect(() => {
+    if (dock.current) return installGlassNavigation(dock.current);
+  }, [role]);
   const keys =
     role === "Doctor"
       ? ["dashboard", "browse", "cart", "orders"]
-      : ["dashboard", "products", "orders", "inventory"];
+      : role === "Admin"
+        ? ["dashboard", "users", "products", "orders"]
+        : ["dashboard", "products", "orders", "inventory"];
   const more = items.filter((item) => !keys.includes(item.key));
   const selected = more.find((item) => item.key === active);
-  const marker = (
-    <motion.span
-      aria-hidden="true"
-      className="orbit-marker"
-      layoutId={reduce ? undefined : "orbit-current"}
-      transition={{ type: "spring", stiffness: 410, damping: 34 }}
-    />
-  );
   return (
-    <nav className="orbit-nav" aria-label={role + " navigation"}>
+    <nav ref={dock} className="orbit-nav glass-strip" aria-label={role + " navigation"}>
       {keys.map((key) => {
         const item = items.find((entry) => entry.key === key);
         if (!item) return null;
@@ -311,27 +256,30 @@ export function PortalNavigation({
         return (
           <button
             key={key}
+            data-tab=""
+            aria-label={key === "cart" && count > 0 ? label + ", " + count + " items" : label}
             type="button"
             aria-current={active === key ? "page" : undefined}
             onClick={() => onChange(key)}
           >
-            {active === key && marker}
             <item.icon size={18} strokeWidth={1.85} />
-            <span>{label}</span>
+            <span className="glass-label">{label}</span>
             {key === "cart" && count > 0 && <b key={count}>{count > 99 ? "99+" : count}</b>}
           </button>
         );
       })}
-      <DropdownMenu>
+      <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
         <DropdownMenuTrigger asChild>
           <button
             type="button"
+            data-tab=""
+            onPointerDown={(e) => e.preventDefault()}
+            onClick={() => setMenuOpen(true)}
             aria-label={selected ? "More, current section " + selected.label : "More sections"}
             aria-current={selected ? "page" : undefined}
           >
-            {selected && marker}
-            <LayoutGrid size={18} />
-            <span>More</span>
+            <Ellipsis size={18} />
+            <span className="glass-label">More</span>
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent
@@ -364,113 +312,6 @@ export function PortalNavigation({
         </DropdownMenuContent>
       </DropdownMenu>
     </nav>
-  );
-}
-
-function DashboardSidebarContent({
-  role,
-  items,
-  active,
-  onChange,
-  unreadCount,
-  user,
-  handleSignOut,
-}: {
-  role: string;
-  items: NavItem[];
-  active: string;
-  onChange: (key: string) => void;
-  unreadCount: number;
-  user: any;
-  handleSignOut: () => void;
-}) {
-  const { open: expanded, openMobile } = useSidebar();
-  const open = expanded || openMobile;
-
-  const initials = user?.fullName
-    ? user.fullName
-        .split(" ")
-        .map((n: string) => n[0])
-        .slice(0, 2)
-        .join("")
-        .toUpperCase()
-    : "DD";
-
-  return (
-    <SidebarBody className="justify-between gap-4">
-      <div className="flex flex-col flex-1 overflow-y-auto overflow-x-hidden">
-        <Link
-          href="/"
-          className="portal-wordmark flex items-center gap-3 py-4 px-1 whitespace-nowrap"
-        >
-          <img
-            src="/site/assets/img/brand/logo-mark-512.png"
-            alt="Darsh Dental Depot"
-            className="size-9 shrink-0 rounded-xl bg-white p-1"
-          />
-          {open && (
-            <span>
-              Darsh<small>Dental Depot</small>
-            </span>
-          )}
-        </Link>
-        <div className="depot-portal-user">
-          <Avatar className="size-10 shrink-0">
-            <AvatarFallback className="depot-portal-initials">{initials}</AvatarFallback>
-          </Avatar>
-          {open && (
-            <div className="min-w-0">
-              <strong className="block truncate">{user?.fullName || role}</strong>
-              <small className="block truncate">{user?.clinicName || `${role} portal`}</small>
-            </div>
-          )}
-        </div>
-        {/* Menu Items */}
-        <div className="flex flex-col gap-1.5">
-          {items.map((item) => {
-            const isActive = item.key === active;
-            const isNotificationTab = item.key === "notifications";
-            return (
-              <SidebarLink
-                key={item.key}
-                link={{
-                  label: item.label,
-                  active: isActive,
-                  onClick: () => onChange(item.key),
-                  icon: <item.icon className="h-4 w-4 shrink-0" />,
-                  badge:
-                    isNotificationTab && unreadCount > 0 ? (
-                      <Badge className="h-4 min-w-4 px-1 text-[9px] font-bold bg-destructive text-white border-0">
-                        {unreadCount}
-                      </Badge>
-                    ) : undefined,
-                }}
-              />
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Footer Area */}
-      <div className="pt-3 border-t border-border/40 dark:border-white/10 flex flex-col gap-1.5 shrink-0">
-        <SidebarLink
-          link={{
-            label: "Back to storefront",
-            to: "/",
-            icon: <Home className="h-4 w-4 shrink-0" />,
-          }}
-        />
-
-        <SidebarLink
-          link={{
-            label: "Sign out",
-            onClick: handleSignOut,
-            icon: <LogOut className="h-4 w-4 shrink-0 text-destructive" />,
-            className: "text-destructive hover:bg-destructive/10 dark:hover:bg-destructive/15",
-          }}
-        />
-      </div>
-    </SidebarBody>
   );
 }
 

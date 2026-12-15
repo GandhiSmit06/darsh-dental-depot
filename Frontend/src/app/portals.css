@@ -650,67 +650,6 @@
     letter-spacing: 0.16em;
     margin-top: 0.22rem;
   }
-  .orbit-nav {
-    position: relative;
-    display: flex;
-    align-items: stretch;
-    padding: 6px;
-    gap: 3px;
-    border-radius: 99px;
-    background: linear-gradient(110deg, #142b2d, #244849);
-    border: 1px solid #ffffff26;
-    box-shadow:
-      0 10px 24px -10px #112d3060,
-      inset 0 1px 0 #ffffff14;
-  }
-  .orbit-nav button {
-    isolation: isolate;
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.48rem;
-    padding: 0 1.02rem;
-    color: #e6f0ec;
-    min-height: 44px;
-    font-size: 0.85rem;
-    font-weight: 600;
-    white-space: nowrap;
-  }
-  .orbit-nav button:not([aria-current]):is(:hover, [data-state="open"]) {
-    background: #ffffff17;
-    color: white;
-  }
-  .orbit-nav button[aria-current] {
-    color: #112e2f;
-    background: transparent;
-    font-weight: 750;
-  }
-  .orbit-nav button:focus-visible {
-    outline: 2px solid #a6f6da;
-    outline-offset: 1px;
-  }
-  .orbit-marker {
-    position: absolute;
-    z-index: -1;
-    inset: 0;
-    border-radius: inherit;
-    background: linear-gradient(115deg, #e1f5ed, #a9d9cd);
-    box-shadow:
-      inset 0 1px 1px #fff9,
-      0 2px 7px #081d2338;
-  }
-  .orbit-nav b {
-    display: grid;
-    place-items: center;
-    min-width: 19px;
-    height: 19px;
-    padding-inline: 4px;
-    border-radius: 20px;
-    background: #f8e0b6;
-    color: #1a3736;
-    font-size: 0.68rem;
-  }
   .orbit-menu {
     z-index: 80;
     border-radius: 22px;
@@ -776,56 +715,20 @@
     box-shadow: 0 0 0 4px var(--accent);
   }
 }
-@media screen and (min-width: 1024px) and (max-width: 1260px) {
+@media screen and (min-width: 1081px) and (max-width: 1260px) {
   .portal-toolbar[data-floating] .orbit-account > div {
     display: none;
   }
   .portal-toolbar[data-floating] .orbit-account {
     padding: 4px;
   }
-  .orbit-nav button {
-    padding-inline: 0.72rem;
-  }
 }
-@media screen and (max-width: 1023px) {
+@media screen and (max-width: 1080px) {
   .portal-shell .portal-toolbar[data-floating] {
     display: flex;
     height: 72px;
     padding: 0 1rem;
     gap: 0.5rem;
-  }
-  .orbit-nav {
-    position: fixed;
-    bottom: calc(12px + env(safe-area-inset-bottom));
-    left: 50%;
-    translate: -50% 0;
-    width: min(500px, calc(100% - 24px));
-    padding: 6px;
-    border-radius: 27px;
-    box-shadow:
-      0 8px 28px #0f252c42,
-      0 0 0 4px #ffffff25;
-    gap: 1px;
-  }
-  .portal-toolbar .orbit-nav button {
-    flex: 1;
-    min-width: 0;
-    min-height: 55px;
-    border-radius: 21px;
-    flex-direction: column;
-    padding: 0;
-    gap: 3px;
-    font-size: clamp(0.61rem, 2.8vw, 0.74rem);
-  }
-  .orbit-nav b {
-    position: absolute;
-    left: 58%;
-    top: 1px;
-    line-height: 1;
-  }
-  .orbit-nav button > svg {
-    width: 20px;
-    height: 20px;
   }
   .portal-toolbar[data-floating] ~ .depot-workspace {
     padding-bottom: calc(8.5rem + env(safe-area-inset-bottom));
@@ -857,23 +760,12 @@
   .portal-toolbar[data-floating] > div:last-child {
     gap: 5px;
   }
-  .orbit-nav {
-    width: calc(100% - 16px);
-  }
+
   .orbit-brand {
     gap: 7px;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .orbit-nav button:hover svg {
-    transform: translateY(-2px);
-  }
-  .orbit-nav button[data-state="open"] svg {
-    transform: rotate(90deg);
-  }
-  .orbit-nav b {
-    animation: cart-bounce 0.36s ease-out;
-  }
   .orbit-search {
     animation: depot-arrive 0.26s ease-out;
   }
@@ -884,13 +776,5 @@
   }
   .orbit-menu [role="menuitem"]:hover {
     padding-left: 18px;
-  }
-  @keyframes cart-bounce {
-    0% {
-      transform: scale(0.5);
-    }
-    60% {
-      transform: scale(1.2);
-    }
   }
 }

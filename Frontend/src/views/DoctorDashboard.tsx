@@ -1,4 +1,5 @@
 "use client";
+import { DispatchCard } from "@/components/dashboard/DispatchCards";
 import { visiblePoll } from "@/lib/visiblePoll";
 import { SectionBanner } from "@/components/dashboard/SectionBanner";
 import { PortalWelcome } from "@/components/dashboard/PortalWelcome";
@@ -47,14 +48,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+
 import {
   Dialog,
   DialogContent,
@@ -1130,13 +1124,34 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
   const activeOrder = useApiData<DoctorActiveOrder | null>(doctorApi.getActiveOrder);
   const history = useApiData<DoctorOrderHistoryItem[]>(doctorApi.getOrderHistory);
   const [query, setQuery] = useState("");
-  const records = history.data?.filter((o) =>
-    [o.orderId, o.status, o.invoiceNumber]
-      .join(" ")
-      .toLowerCase()
-      .includes(query.trim().toLowerCase()),
-  );
-  const orderPage = usePages(records ?? [], query);
+
+  const [group, setGroup] = useState("All");
+  const groups = ["All", "On the way", "Preparing", "Delivered", "Cancelled"];
+  const groupFor = (status: string) =>
+    status === "shipped"
+      ? "On the way"
+      : status === "delivered"
+        ? "Delivered"
+        : status === "cancelled"
+          ? "Cancelled"
+          : "Preparing";
+  const records = history.data
+    ?.filter(
+      (o) =>
+        (group === "All" || groupFor(o.status) === group) &&
+        [
+          o.orderId,
+          o.status,
+          groupFor(o.status),
+          o.invoiceNumber,
+          ...(o.items || []).map((item) => item.name),
+        ]
+          .join(" ")
+          .toLowerCase()
+          .includes(query.trim().toLowerCase()),
+    )
+    .sort((a, b) => Number(b.status === "shipped") - Number(a.status === "shipped"));
+  const orderPage = usePages(records ?? [], JSON.stringify([query, group]));
   const [isCanceling, setIsCanceling] = useState(false);
   const [selectedInvoiceOrder, setSelectedInvoiceOrder] = useState<InvoiceOrderData | null>(null);
   const previousStatusRef = useRef<string | null>(null);
@@ -1234,7 +1249,7 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
       case "shipped":
         return {
           title: "Out for Delivery in Vadodara!",
-          description: "Delivery courier is actively en route from Shiyabaug Depot to your clinic.",
+          description: "Use Track delivery on the order card below to see shared GPS.",
           color: "text-emerald-500",
           badge: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
         };
@@ -1289,10 +1304,10 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
         </Button>
       </SectionBanner>
 
-      {/* Swiggy / Zomato Style Live Delivery Tracker Card */}
+      {/* Current order and cancellation controls */}
       {!invoicesOnly &&
         (activeOrder.loading && !activeOrder.data ? (
-          <LoadingSpinner label="Connecting to live dispatch stream..." />
+          <LoadingSpinner label="Checking delivery status…" />
         ) : activeOrder.error ? (
           <ErrorBanner onRetry={activeOrder.retry} />
         ) : (
@@ -1306,7 +1321,7 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
                     <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 dark:bg-primary"></span>
                   </span>
                   <span className="text-xs font-bold text-foreground uppercase tracking-wider">
-                    LIVE DISPATCH TRACKING
+                    ORDER PROGRESS
                   </span>
                   <span className="text-xs text-muted-foreground dark:text-muted-foreground hidden sm:inline">
                     • Same-Day Vadodara Delivery
@@ -1525,7 +1540,7 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
           )
         ))}
 
-      {/* Past Orders Table */}
+      {/* Order history */}
       <div className="space-y-3 pt-2">
         <Input
           type="search"
@@ -1534,138 +1549,79 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
+        <div className="stock-groups">
+          {groups.map((g) => (
+            <button key={g} aria-pressed={group === g} onClick={() => setGroup(g)}>
+              {g}{" "}
+              <b>
+                {(history.data || []).filter((o) => g === "All" || groupFor(o.status) === g).length}
+              </b>
+            </button>
+          ))}
+        </div>
         {history.loading ? (
           <LoadingSpinner label="Loading records..." />
         ) : history.error ? (
           <ErrorBanner onRetry={history.retry} />
         ) : !records?.length ? (
-          <EmptyBanner label={query ? "No matching orders" : "No past orders recorded"} />
+          <EmptyBanner
+            label={query || group !== "All" ? "No matching orders" : "No past orders recorded"}
+          />
         ) : (
-          <Card className="overflow-hidden rounded-2xl border dark:border-white/10 dark:bg-card shadow-xs">
-            <Table className="depot-records">
-              <TableHeader>
-                <TableRow className="bg-muted/30 dark:bg-muted dark:border-white/10">
-                  <TableHead className="font-bold text-foreground">Order #</TableHead>
-                  <TableHead className="font-bold text-foreground">Items</TableHead>
-                  <TableHead className="font-bold text-foreground">Total Amount</TableHead>
-                  <TableHead className="font-bold text-foreground">Payment</TableHead>
-                  <TableHead className="font-bold text-foreground">Status</TableHead>
-                  <TableHead className="font-bold text-foreground">Date & Time</TableHead>
-                  <TableHead className="font-bold text-right text-foreground">
-                    Invoice & Action
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {orderPage.rows.map((o) => (
-                  <TableRow
-                    key={o.orderId}
-                    className="hover:bg-muted/40 hover:dark:bg-white/5 dark:border-white/10 transition-colors"
-                  >
-                    <TableCell
-                      data-label="Order #"
-                      className="font-mono font-bold text-xs text-primary dark:text-primary"
-                    >
-                      {o.orderId}
-                    </TableCell>
-                    <TableCell data-label="Items">
-                      <span className="text-xs font-semibold bg-muted dark:bg-muted dark:border dark:border-white/10 px-2 py-0.5 rounded-md text-foreground">
-                        {o.itemCount} item{o.itemCount > 1 ? "s" : ""}
-                      </span>
-                    </TableCell>
-                    <TableCell
-                      data-label="Total amount"
-                      className="font-extrabold text-sm text-foreground"
-                    >
-                      ₹{o.total.toFixed(2)}
-                    </TableCell>
-                    <TableCell data-label="Payment">
-                      <div className="space-y-1">
-                        {o.paymentMethod?.toLowerCase() === "razorpay" ? (
-                          <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-500/10 dark:bg-primary/15 text-sky-700 dark:text-primary border border-sky-500/20 dark:border-primary/30">
-                            <CreditCard className="h-3 w-3 text-sky-600 dark:text-primary" />{" "}
-                            Razorpay
-                          </div>
-                        ) : (
-                          <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 dark:bg-primary/15 text-emerald-700 dark:text-primary border border-emerald-500/20 dark:border-primary/30">
-                            <Banknote className="h-3 w-3 text-emerald-800 dark:text-primary" /> COD
-                          </div>
-                        )}
-                        <div>
-                          {o.paymentStatus?.toLowerCase() === "paid" ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 dark:text-primary">
-                              <CheckCircle2 className="h-3 w-3" /> Paid
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 dark:text-amber-400">
-                              {o.status === "cancelled" ? "Cancelled" : "Payment pending"}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell data-label="Order Status">
-                      <StatusBadge status={o.status as any} />
-                    </TableCell>
-                    <TableCell
-                      data-label="Date & time"
-                      className="text-muted-foreground dark:text-muted-foreground text-xs whitespace-nowrap"
-                    >
-                      {o.date}
-                    </TableCell>
-                    <TableCell data-label="Actions" className="text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        {online &&
-                          o.id &&
-                          o.status === "pending" &&
-                          o.paymentStatus === "pending" &&
-                          o.paymentMethod === "razorpay" && (
-                            <Button
-                              size="sm"
-                              onClick={() =>
-                                payForOrder(
-                                  o.id!,
-                                  o.orderId,
-                                  user?.fullName || "",
-                                  user?.email || "",
-                                  user?.phone || "",
-                                  () => {
-                                    history.retry();
-                                    activeOrder.retry();
-                                  },
-                                )
-                              }
-                            >
-                              Pay now
-                            </Button>
-                          )}
+          <>
+            <div className="dispatch-grid">
+              {orderPage.rows.map((o) => (
+                <DispatchCard key={o.orderId} order={o}>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {online &&
+                      o.id &&
+                      o.status === "pending" &&
+                      o.paymentStatus === "pending" &&
+                      o.paymentMethod === "razorpay" && (
                         <Button
-                          variant="outline"
                           size="sm"
-                          onClick={() => setSelectedInvoiceOrder(o)}
-                          className="text-xs h-8 font-semibold border-primary/30 dark:border-primary/30 text-primary dark:text-primary hover:bg-primary/10 dark:hover:bg-primary/15 gap-1 px-2.5"
-                          title="View & Download Tally GST Invoice"
+                          onClick={() =>
+                            payForOrder(
+                              o.id!,
+                              o.orderId,
+                              user?.fullName || "",
+                              user?.email || "",
+                              user?.phone || "",
+                              () => {
+                                history.retry();
+                                activeOrder.retry();
+                              },
+                            )
+                          }
                         >
-                          <FileText className="h-3.5 w-3.5" />
-                          {o.invoiceNumber ? "GST Bill" : "Summary"}
+                          Pay now
                         </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openDoctorSupportWhatsApp(o.orderId, user?.fullName)}
-                          className="h-8 w-8 text-emerald-800 dark:text-primary hover:bg-emerald-500/10 dark:hover:bg-primary/15"
-                          title="Inquire on WhatsApp"
-                        >
-                          <MessageSquare className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                      )}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setSelectedInvoiceOrder(o)}
+                      className="text-xs h-8 font-semibold border-primary/30 dark:border-primary/30 text-primary dark:text-primary hover:bg-primary/10 dark:hover:bg-primary/15 gap-1 px-2.5"
+                      title="View & Download Tally GST Invoice"
+                    >
+                      <FileText className="h-3.5 w-3.5" />
+                      {o.invoiceNumber ? "GST Bill" : "Summary"}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => openDoctorSupportWhatsApp(o.orderId, user?.fullName)}
+                      className="h-8 w-8 text-emerald-800 dark:text-primary hover:bg-emerald-500/10 dark:hover:bg-primary/15"
+                      title="Inquire on WhatsApp"
+                    >
+                      <MessageSquare className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </DispatchCard>
+              ))}
+            </div>
             {orderPage.controls}
-          </Card>
+          </>
         )}
       </div>
 

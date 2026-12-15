@@ -1,0 +1,378 @@
+.dispatch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: 1.2rem;
+  align-items: stretch;
+}
+.dispatch-card {
+  --ink: var(--primary);
+  --wash: color-mix(in srgb, var(--ink) 9%, var(--card));
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+  border-radius: 24px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: var(--rise);
+  transition:
+    box-shadow 0.2s,
+    border-color 0.2s;
+}
+.dispatch-card[data-state="shipped"] {
+  --ink: light-dark(#245485, #a6ceff);
+  grid-column: 1/-1;
+}
+.dispatch-card:is([data-state="pending"], [data-state="Low stock"]) {
+  --ink: light-dark(#835111, #ffd397);
+}
+.dispatch-card:is([data-state="cancelled"], [data-state="Empty"]) {
+  --ink: light-dark(#994044, #ffb1ab);
+}
+.dispatch-card[data-state="processing"] {
+  --ink: light-dark(#664797, #d2bafd);
+}
+.dispatch-card > header,
+.dispatch-pay,
+.stock-note,
+.goods-line,
+.dispatch-card summary,
+.dispatch-card footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+.dispatch-card > header {
+  padding: 1rem 1.25rem;
+  background: linear-gradient(110deg, var(--wash), transparent);
+  color: var(--muted-foreground);
+  font-size: 0.76rem;
+}
+.waybill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--ink);
+  font-weight: 700;
+  text-transform: capitalize;
+  font-size: 0.84rem;
+}
+.dispatch-card > section {
+  display: grid;
+  gap: 1.05rem;
+  padding: 0.5rem 1.25rem 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.dispatch-main {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.goods-photo {
+  display: grid;
+  place-items: center;
+  flex: none;
+  overflow: hidden;
+  background: #fff;
+  color: #3b6762;
+  border-radius: 18px;
+  width: 66px;
+  height: 66px;
+  border: 1px solid var(--border);
+}
+.goods-photo img {
+  object-fit: contain;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 4px;
+  transition: transform 0.32s;
+}
+.dispatch-main > div:last-child {
+  min-width: 0;
+}
+.dispatch-card h2 {
+  font: 600 1.18rem/1.22 var(--font-heading);
+  letter-spacing: -0.02em;
+  margin: 0.22rem 0;
+  text-wrap: pretty;
+}
+.dispatch-card small,
+.dispatch-card p,
+.dispatch-pay,
+.stock-note,
+.goods-line,
+.trip-box {
+  font-size: 0.8rem;
+  color: var(--muted-foreground);
+  line-height: 1.55;
+}
+.dispatch-card small {
+  font:
+    500 0.72rem/1.3 ui-monospace,
+    monospace;
+  letter-spacing: 0.018em;
+}
+.delivery-path {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.28rem;
+  color: var(--muted-foreground);
+  font-size: 0.69rem;
+}
+.delivery-path span:before {
+  content: "";
+  display: block;
+  height: 4px;
+  border-radius: 8px;
+  background: var(--muted);
+  margin-bottom: 0.4rem;
+  transform-origin: left;
+}
+.delivery-path [data-on="true"]:before {
+  background: var(--ink);
+}
+.delivery-path [aria-current] {
+  color: var(--ink);
+  font-weight: 800;
+}
+.dispatch-card details {
+  background: color-mix(in srgb, var(--muted) 60%, transparent);
+  border-radius: 14px;
+  padding: 0.7rem 0.9rem;
+}
+.dispatch-card summary {
+  color: var(--foreground);
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.dispatch-card summary::-webkit-details-marker {
+  display: none;
+}
+.dispatch-card details[open] summary svg {
+  transform: rotate(180deg);
+}
+.goods-line {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  margin: 0.6rem 0;
+}
+.goods-line .goods-photo {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+}
+.dispatch-pay strong {
+  font: 600 1.5rem/1.15 var(--font-heading);
+  letter-spacing: -0.025em;
+  color: var(--foreground);
+}
+.dispatch-pay b {
+  text-transform: capitalize;
+  color: var(--foreground);
+}
+.dispatch-card footer {
+  margin: auto 1.25rem 0;
+  padding: 1rem 0;
+  border-top: 1px solid var(--border);
+}
+.dispatch-card footer > div {
+  margin-left: auto;
+}
+.dispatch-card :is(button, [role="combobox"]) {
+  min-height: 38px;
+  border-radius: 13px;
+}
+.dispatch-card button[role="combobox"] {
+  width: auto;
+  max-width: 100%;
+}
+.trip-box {
+  display: grid;
+  gap: 0.9rem;
+  background: var(--wash);
+  border-radius: 18px;
+  padding: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.courier-pin {
+  background: #126352;
+  border: 5px solid white;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 9px #11654c42,
+    0 2px 10px #0005;
+}
+.stock-tile > section {
+  padding: 1.4rem;
+  gap: 0.85rem;
+  background: radial-gradient(ellipse at 100% 0%, var(--wash), transparent 65%);
+  border-radius: inherit;
+}
+.stock-tile .goods-photo {
+  width: clamp(72px, 7vw, 108px);
+  height: clamp(72px, 7vw, 108px);
+  border-radius: 22px;
+}
+.stock-tile .dispatch-pay {
+  margin-top: 0.5rem;
+}
+.stock-tile strong {
+  font-size: 2rem;
+}
+.stock-tile .waybill {
+  border-radius: 30px;
+  padding: 0.32rem 0.7rem;
+  background: var(--wash);
+}
+.stock-tile meter {
+  appearance: none;
+  width: 100%;
+  height: 7px;
+  border: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--muted);
+}
+.stock-tile meter::-webkit-meter-bar {
+  background: var(--muted);
+  border: 0;
+}
+.stock-tile meter::-webkit-meter-optimum-value {
+  background: var(--ink);
+  border-radius: 9px;
+}
+.stock-tile meter::-moz-meter-bar {
+  background: var(--ink);
+}
+.stock-note {
+  text-transform: capitalize;
+}
+.stock-groups {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.stock-groups button {
+  display: flex;
+  gap: 0.65rem;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+  font-size: 0.84rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 30px;
+  background: var(--card);
+  border: 1px solid var(--border);
+}
+.stock-groups b {
+  padding: 0.1rem 0.4rem;
+  background: var(--muted);
+  color: var(--foreground);
+  border-radius: 20px;
+}
+.stock-groups [aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+@media (hover: hover) {
+  .dispatch-card:hover {
+    border-color: color-mix(in srgb, var(--ink) 42%, var(--border));
+    box-shadow: 0 14px 35px -20px #10222c55;
+  }
+  .dispatch-card:hover .dispatch-main img {
+    transform: scale(1.07);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dispatch-card,
+  .goods-line,
+  .trip-box {
+    animation: dispatch-in 0.32s ease-out backwards;
+  }
+  .dispatch-card:nth-child(2) {
+    animation-delay: 0.045s;
+  }
+  .dispatch-card:nth-child(3) {
+    animation-delay: 0.09s;
+  }
+  .delivery-path [data-on="true"]:before,
+  .stock-tile meter {
+    transform-origin: left;
+    animation: fill-path 0.55s ease-out;
+  }
+  @keyframes dispatch-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  @keyframes fill-path {
+    from {
+      transform: scaleX(0.12);
+    }
+  }
+}
+@media (max-width: 560px) {
+  .stock-groups {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .stock-groups button {
+    font-size: 0.78rem;
+    padding: 0.55rem 0.72rem;
+  }
+  .dispatch-card > section {
+    padding: 0.75rem 1rem 1rem;
+  }
+  .stock-tile > section {
+    padding-top: 1rem;
+  }
+  .dispatch-card > header {
+    padding: 0.9rem 1rem;
+  }
+  .dispatch-card footer {
+    margin-inline: 1rem;
+  }
+  .dispatch-card footer > div {
+    margin-left: 0;
+  }
+  .dispatch-card :is(button, [role="combobox"]) {
+    min-height: 42px;
+  }
+  .dispatch-main {
+    gap: 0.75rem;
+  }
+  .dispatch-main h2 {
+    font-size: 1.06rem;
+  }
+  .goods-photo {
+    width: 54px;
+    height: 54px;
+  }
+  .delivery-path {
+    font-size: 0.62rem;
+  }
+  .trip-box {
+    padding: 0.6rem;
+  }
+}
+
+@media (min-width: 920px) {
+  .dispatch-grid:has(.trip-box .leaflet-container)
+    .dispatch-card[data-state="shipped"]:has(.leaflet-container)
+    > section {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    align-items: center;
+  }
+  .dispatch-card:has(.leaflet-container) .trip-box {
+    grid-column: 2;
+    grid-row: 1 / span 6;
+  }
+}
+.stock-note span:first-child {
+  text-transform: none;
+}

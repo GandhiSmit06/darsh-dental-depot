@@ -157,6 +157,7 @@ export interface DoctorActiveOrder extends DoctorOrderHistoryItem {
 }
 
 export interface DoctorOrderHistoryItem {
+  dispatchVersion?: string;
   id?: string;
   orderId: string;
   itemCount: number;
@@ -216,6 +217,12 @@ export interface PlaceOrderResponse {
 
 export type ShopProduct = ProductResponse;
 export interface ShopInventoryItem {
+  image?: string;
+  category?: string;
+  brand?: string;
+  threshold?: number;
+  expiry?: string;
+  unit?: string;
   _id: string;
   sku: string;
   productName: string;
@@ -239,6 +246,7 @@ export interface ShopOrderItem {
 }
 
 export interface ShopOrder {
+  dispatchVersion?: string;
   _id: string;
   orderId: string;
   customerName: string;
@@ -483,6 +491,7 @@ function orderSummary(o: any) {
     id: o.id,
     _id: o.id,
     orderId: o.order_number,
+    dispatchVersion: o.updated_at,
     invoiceNumber: o.invoice_number,
     invoiceDate: o.invoice_date,
     customerName: a.contactName || o.profiles?.full_name || "Doctor",
@@ -1486,7 +1495,10 @@ export const shopApi = {
     const products = await readPages((from, to) =>
       supabase
         .from("products")
-        .select("id,sku,name,stock,status", { count: "exact" })
+        .select(
+          "id,sku,name,stock,status,images,category,brand,low_stock_threshold,expiry_date,unit",
+          { count: "exact" },
+        )
         .order("name")
         .order("id")
         .range(from, to),
@@ -1495,6 +1507,12 @@ export const shopApi = {
       _id: p.id,
       sku: p.sku || `DDD-${p.id.slice(0, 6)}`,
       productName: p.name,
+      image: p.images?.[0],
+      category: p.category,
+      brand: p.brand,
+      threshold: p.low_stock_threshold,
+      expiry: p.expiry_date,
+      unit: p.unit,
       stock: p.stock,
       status: p.status,
     }));

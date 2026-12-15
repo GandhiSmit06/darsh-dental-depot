@@ -1,4 +1,6 @@
 "use client";
+import { DispatchCard, StockCard, stockGroup } from "@/components/dashboard/DispatchCards";
+import { endDispatch } from "@/lib/delivery";
 import { visiblePoll } from "@/lib/visiblePoll";
 import { SectionBanner } from "@/components/dashboard/SectionBanner";
 import { PortalWelcome } from "@/components/dashboard/PortalWelcome";
@@ -1052,6 +1054,7 @@ export function ProductsSection({ search: external }: { search?: string }) {
 // ─── PAGE 3: Inventory ──────────────────────────────────────────────────────
 
 function InventorySection() {
+  const [group, setGroup] = useState("All");
   const [search, setSearch] = useState("");
   const {
     data: inventory,
@@ -1062,15 +1065,36 @@ function InventorySection() {
 
   const filteredInventory =
     inventory?.filter((p) => {
+      if (group !== "All" && group !== stockGroup(p)) return false;
       if (!search) return true;
       const s = search.toLowerCase();
       return p.productName.toLowerCase().includes(s) || p.sku?.toLowerCase().includes(s);
     }) || [];
 
-  const page = usePages(filteredInventory, search);
+  const page = usePages(filteredInventory, JSON.stringify([group, search]));
   return (
     <div className="space-y-5">
-      <SectionBanner area="Inventory" title="Stock levels" />
+      <SectionBanner
+        area="Inventory"
+        title="Stock levels"
+        description={
+          inventory &&
+          inventory.reduce((total, p) => total + p.stock, 0).toLocaleString("en-IN") +
+            " units across " +
+            inventory.length +
+            " products"
+        }
+      />{" "}
+      <div className="stock-groups">
+        {["All", "In stock", "Low stock", "Empty"].map((label) => (
+          <button key={label} aria-pressed={group === label} onClick={() => setGroup(label)}>
+            {label}{" "}
+            <b>
+              {(inventory || []).filter((p) => label === "All" || stockGroup(p) === label).length}
+            </b>
+          </button>
+        ))}
+      </div>
       <Input
         type="search"
         aria-label="Search inventory"
@@ -1085,46 +1109,18 @@ function InventorySection() {
       ) : !filteredInventory.length ? (
         <EmptyBanner
           label={
-            search
-              ? "No inventory items found matching your search."
-              : "No inventory data available"
+            search ? "No inventory items found matching your search." : "No inventory in this group"
           }
         />
       ) : (
-        <Card className="overflow-hidden">
-          <Table className="depot-records">
-            <TableHeader>
-              <TableRow>
-                <TableHead>SKU</TableHead>
-                <TableHead>Product</TableHead>
-                <TableHead>Stock</TableHead>
-                <TableHead>Status</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {page.rows.map((p) => (
-                <TableRow key={p._id}>
-                  <TableCell data-label="SKU" className="font-mono text-xs">
-                    {p.sku}
-                  </TableCell>
-                  <TableCell data-label="Product" className="font-medium">
-                    {p.productName}
-                  </TableCell>
-                  <TableCell data-label="Stock">{p.stock}</TableCell>
-                  <TableCell data-label="Status">
-                    <StatusBadge
-                      status={
-                        p.status ||
-                        (p.stock === 0 ? "Out of Stock" : p.stock <= 3 ? "Low Stock" : "In Stock")
-                      }
-                    />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+        <>
+          <div className="dispatch-grid">
+            {page.rows.map((p) => (
+              <StockCard key={p._id} product={p} />
+            ))}
+          </div>
           {page.controls}
-        </Card>
+        </>
       )}
     </div>
   );
@@ -1165,7 +1161,7 @@ export function OrdersSection({ search: external }: { search?: string }) {
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [selectedInvoiceOrder, setSelectedInvoiceOrder] = useState<InvoiceOrderData | null>(null);
   const [paymentFilter, setPaymentFilter] = useState<
-    "all" | "razorpay" | "cod" | "paid" | "pending"
+    "all" | "razorpay" | "cod" | "paid" | "pending" | "shipped"
   >("all");
 
   // Real-time live polling every 10 seconds (silent background refresh)
@@ -1190,6 +1186,8 @@ export function OrdersSection({ search: external }: { search?: string }) {
     setUpdatingId(orderId);
     try {
       await shopApi.updateOrderStatus(orderId, newStatus);
+      if (orderObj?.status === "shipped" && orderObj.dispatchVersion)
+        void endDispatch(orderId, orderObj.dispatchVersion).catch(() => {});
       toast.success(`Order ${orderNumber} is now "${newStatus.toUpperCase()}"!`, {
         action: orderObj?.contactPhone
           ? {
@@ -1244,6 +1242,7 @@ export function OrdersSection({ search: external }: { search?: string }) {
     .reduce((sum, o) => sum + o.total, 0);
 
   const filteredOrders = allOrders.filter((o) => {
+    if (paymentFilter === "shipped" && o.status !== "shipped") return false;
     if (paymentFilter === "razorpay" && o.paymentMethod?.toLowerCase() !== "razorpay") return false;
     if (paymentFilter === "cod" && o.paymentMethod?.toLowerCase() !== "cod") return false;
     if (paymentFilter === "paid" && o.paymentStatus?.toLowerCase() !== "paid") return false;
@@ -1265,6 +1264,7 @@ export function OrdersSection({ search: external }: { search?: string }) {
     );
   });
 
+  filteredOrders.sort((a, b) => Number(b.status === "shipped") - Number(a.status === "shipped"));
   const orderPage = usePages(filteredOrders, JSON.stringify([search, paymentFilter]));
   return (
     <div className="space-y-5">
@@ -1356,6 +1356,10 @@ export function OrdersSection({ search: external }: { search?: string }) {
       <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
         {[
           { key: "all", label: `All Orders (${allOrders.length})` },
+          {
+            key: "shipped",
+            label: `On the way (${allOrders.filter((o) => o.status === "shipped").length})`,
+          },
           { key: "razorpay", label: `Razorpay Online (${razorpayOrders.length})` },
           { key: "cod", label: `Pay on Delivery (${codOrders.length})` },
           { key: "paid", label: `Paid (${paidOrders.length})` },
@@ -1387,178 +1391,89 @@ export function OrdersSection({ search: external }: { search?: string }) {
           }
         />
       ) : (
-        <Card className="overflow-hidden rounded-2xl border shadow-xs">
-          <Table className="depot-records">
-            <TableHeader>
-              <TableRow className="bg-muted/30">
-                <TableHead className="font-bold">Order #</TableHead>
-                <TableHead className="font-bold">Doctor / Clinic</TableHead>
-                <TableHead className="font-bold">Items</TableHead>
-                <TableHead className="font-bold">Amount</TableHead>
-                <TableHead className="font-bold">Payment Details & ID</TableHead>
-                <TableHead className="font-bold">Order Status</TableHead>
-                <TableHead className="font-bold">Date & Time</TableHead>
-                <TableHead className="text-right font-bold">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {orderPage.rows.map((o) => (
-                <TableRow key={o._id} className="hover:bg-muted/40 transition-colors">
-                  <TableCell
-                    data-label="Order #"
-                    className="font-mono font-bold text-xs text-primary"
+        <>
+          <div className="dispatch-grid">
+            {orderPage.rows.map((o) => (
+              <DispatchCard manage key={o.orderId} order={o}>
+                {o.invoiceNumber &&
+                  o.paymentMethod === "cod" &&
+                  o.status === "delivered" &&
+                  o.paymentStatus === "pending" && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={updatingId === o._id}
+                      onClick={() => void collect(o)}
+                    >
+                      Record payment
+                    </Button>
+                  )}
+                {!["delivered", "cancelled"].includes(o.status) && (
+                  <Select
+                    value={o.status.toLowerCase()}
+                    disabled={updatingId === o._id}
+                    onValueChange={(val) => handleStatusChange(o._id, o.orderId, val, o)}
                   >
-                    {o.orderId}
-                  </TableCell>
-                  <TableCell data-label="Doctor / Clinic">
-                    <div className="font-bold text-sm text-foreground flex items-center gap-1.5">
-                      {o.customerName}
-                    </div>
-                    {o.clinicName && (
-                      <div className="text-xs text-muted-foreground font-medium flex items-center gap-1 mt-0.5">
-                        <Building className="h-3 w-3 text-primary/70 shrink-0" />
-                        {o.clinicName}
-                      </div>
-                    )}
-                    {o.contactPhone && (
-                      <div className="text-[11px] text-muted-foreground font-mono flex items-center gap-1 mt-0.5">
-                        <Phone className="h-3 w-3 text-muted-foreground/70 shrink-0" />
-                        {o.contactPhone}
-                      </div>
-                    )}
-                  </TableCell>
-                  <TableCell data-label="Items">
-                    <span className="text-xs font-semibold bg-muted px-2 py-0.5 rounded-md">
-                      {o.itemCount} item{o.itemCount > 1 ? "s" : ""}
-                    </span>
-                  </TableCell>
-                  <TableCell data-label="Amount" className="font-extrabold text-sm text-foreground">
-                    ₹{o.total.toFixed(2)}
-                  </TableCell>
-                  <TableCell data-label="Payment Details & ID">
-                    <div className="space-y-1">
-                      {o.paymentMethod?.toLowerCase() === "razorpay" ? (
-                        <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/20">
-                          <CreditCard className="h-3 w-3 text-sky-600" /> Razorpay Online
-                        </div>
-                      ) : (
-                        <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
-                          <Banknote className="h-3 w-3 text-emerald-600" /> Pay on Delivery (COD)
-                        </div>
-                      )}
-                      <div>
-                        {o.paymentStatus?.toLowerCase() === "paid" ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 dark:text-emerald-400">
-                            <CheckCircle2 className="h-3 w-3" /> Paid
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 dark:text-amber-400">
-                            {o.status === "cancelled" ? "Cancelled" : "Payment pending"}
-                          </span>
-                        )}
-                      </div>
-                      {o.invoiceNumber &&
-                        o.paymentMethod === "cod" &&
-                        o.status === "delivered" &&
-                        o.paymentStatus === "pending" && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={updatingId === o._id}
-                            onClick={() => void collect(o)}
-                          >
-                            Record payment
-                          </Button>
-                        )}
-                      {o.paymentId && (
-                        <div className="text-[10px] font-mono text-muted-foreground bg-muted/60 px-1.5 py-0.5 rounded w-fit">
-                          ID: {o.paymentId}
-                        </div>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell data-label="Order Status">
-                    {o.status.toLowerCase() === "delivered" ? (
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-800 dark:text-emerald-400 border border-emerald-500/20">
-                        <CheckCircle2 className="h-3.5 w-3.5" /> Delivered
-                      </span>
-                    ) : o.status.toLowerCase() === "cancelled" ? (
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20">
-                        <XCircle className="h-3.5 w-3.5" /> Cancelled
-                      </span>
-                    ) : (
-                      <Select
-                        value={o.status.toLowerCase()}
-                        disabled={updatingId === o._id}
-                        onValueChange={(val) => handleStatusChange(o._id, o.orderId, val, o)}
-                      >
-                        <SelectTrigger className="h-8 w-38 text-xs font-semibold rounded-xl bg-background border-border/80 shadow-2xs">
-                          <SelectValue placeholder="Update status" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="pending">🟡 Pending</SelectItem>
-                          <SelectItem value="processing">⚙️ Processing (Packing)</SelectItem>
-                          <SelectItem value="shipped">🚚 Shipped (Out for delivery)</SelectItem>
-                          <SelectItem value="delivered">🟢 Delivered (Completed)</SelectItem>
-                          <SelectItem disabled={o.paymentStatus === "paid"} value="cancelled">
-                            🔴 Cancelled
-                          </SelectItem>
-                        </SelectContent>
-                      </Select>
-                    )}
-                  </TableCell>
-                  <TableCell
-                    data-label="Date & Time"
-                    className="text-xs text-muted-foreground whitespace-nowrap"
+                    <SelectTrigger
+                      aria-label={"Status for " + o.orderId}
+                      className="h-8 w-38 text-xs font-semibold rounded-xl bg-background border-border/80 shadow-2xs"
+                    >
+                      <SelectValue placeholder="Update status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="pending"> Pending</SelectItem>
+                      <SelectItem value="processing"> Packing</SelectItem>
+                      <SelectItem value="shipped"> Out for delivery</SelectItem>
+                      <SelectItem value="delivered"> Delivered</SelectItem>
+                      <SelectItem disabled={o.paymentStatus === "paid"} value="cancelled">
+                        Cancelled
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8 text-xs px-2.5 rounded-xl gap-1 border-primary/30 text-primary hover:bg-primary/10"
+                    onClick={() => setSelectedInvoiceOrder(o)}
+                    title={o.invoiceNumber ? "Open GST invoice" : "View order summary"}
                   >
-                    {o.date}
-                  </TableCell>
-                  <TableCell data-label="Actions" className="text-right">
-                    <div className="flex items-center justify-end gap-1.5">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-8 text-xs px-2.5 rounded-xl gap-1 border-primary/30 text-primary hover:bg-primary/10"
-                        onClick={() => setSelectedInvoiceOrder(o)}
-                        title={o.invoiceNumber ? "Open GST invoice" : "View order summary"}
-                      >
-                        <FileText className="h-3.5 w-3.5" />
-                        {o.invoiceNumber ? "GST Bill" : "Summary"}
-                      </Button>
+                    <FileText className="h-3.5 w-3.5" />
+                    {o.invoiceNumber ? "GST Bill" : "Summary"}
+                  </Button>
 
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-8 text-xs px-2 rounded-xl gap-1 border-emerald-500/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10"
-                        onClick={() => {
-                          const msg = buildDispatchWhatsAppMessage({
-                            orderNumber: o.orderId,
-                            customerName: o.customerName,
-                            clinicName: o.clinicName,
-                            customerPhone: o.contactPhone,
-                            street: o.shippingAddress?.street,
-                            city: o.shippingAddress?.city,
-                            status: o.status,
-                            paymentMethod: o.paymentMethod,
-                            paymentStatus: o.paymentStatus,
-                            totalAmount: o.total,
-                            items: o.items,
-                          });
-                          openWhatsApp(o.contactPhone || "", msg);
-                        }}
-                        title="Send WhatsApp Dispatch Notice to Doctor"
-                      >
-                        <MessageSquare className="h-3.5 w-3.5 text-emerald-600" />
-                        WhatsApp
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8 text-xs px-2 rounded-xl gap-1 border-emerald-500/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10"
+                    onClick={() => {
+                      const msg = buildDispatchWhatsAppMessage({
+                        orderNumber: o.orderId,
+                        customerName: o.customerName,
+                        clinicName: o.clinicName,
+                        customerPhone: o.contactPhone,
+                        street: o.shippingAddress?.street,
+                        city: o.shippingAddress?.city,
+                        status: o.status,
+                        paymentMethod: o.paymentMethod,
+                        paymentStatus: o.paymentStatus,
+                        totalAmount: o.total,
+                        items: o.items,
+                      });
+                      openWhatsApp(o.contactPhone || "", msg);
+                    }}
+                    title="Send WhatsApp Dispatch Notice to Doctor"
+                  >
+                    <MessageSquare className="h-3.5 w-3.5 text-emerald-600" />
+                    WhatsApp
+                  </Button>
+                </div>
+              </DispatchCard>
+            ))}
+          </div>
           {orderPage.controls}
-        </Card>
+        </>
       )}
 
       {/* Tally ERP GST Invoice Modal */}

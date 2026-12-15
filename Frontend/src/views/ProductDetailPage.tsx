@@ -188,7 +188,26 @@ export default function ProductDetail() {
 
           <article className="depot-product-info">
             <p className="portal-kicker">
-              {product.brand} {product.category && <> · {product.category}</>}
+              {product.brand && (
+                <a
+                  className="underline underline-offset-4"
+                  href={`/products?brand=${encodeURIComponent(product.brand)}`}
+                >
+                  {product.brand}
+                </a>
+              )}
+              {product.category && (
+                <>
+                  {" "}
+                  ·{" "}
+                  <a
+                    className="underline underline-offset-4"
+                    href={`/products?cat=${encodeURIComponent(product.category)}`}
+                  >
+                    {product.category}
+                  </a>
+                </>
+              )}
             </p>
             <h1>{product.name}</h1>
             <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">

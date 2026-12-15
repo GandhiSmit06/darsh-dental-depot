@@ -1,3 +1,39 @@
+// Training runs in an independent catalogue and cart. It never adds products to Supabase.
+const training = document.documentElement.hasAttribute('data-training');
+if (training) {
+  const { types = [], brands = [], rows = [] } = window.trialProducts || {};
+  DDD.categories = types.map(([id, name, image]) => ({ id, name, img: '/site/assets/img/p-' + image + '.png' }));
+  DDD.products = rows.map(([type, maker, model, image, seed], index) => {
+    const [cat, , , min, max] = types[type];
+    const brand = brands[maker];
+    const price = min + (seed % Math.floor((max-min)/5))*5;
+    const available = seed % 13 === 0 ? 0 : 1 + (seed % 54);
+    return { id: 'trial-' + seed, sku: 'TRY-' + seed, name: brand + ' ' + model,
+      img: 'https://r2dkmedia.dentalkart.com/media/catalog/product/' + image + '?w=256',
+      brand, cat, price, mrp: price, rating: 0, reviews: 0, available,
+      stock: !available ? 'out' : available <= 4 ? 'low' : 'in', featured: index < 12 };
+  });
+  const trialIndex = new Map(DDD.products.map(item => [item.id, item]));
+  DDD.product = id => trialIndex.get(id);
+  DDD.catalogAvailable = rows.length > 0;
+  delete window.trialProducts;
+}
+function shopURL(path, filters = {}) {
+  const url = new URL(path, location.origin);
+  if (training) url.searchParams.set('trial','1');
+  for(const [key,value] of Object.entries(filters)) url.searchParams.set(key, value);
+  return url.pathname + url.search + url.hash;
+}
+function productURL(p) {
+  return training ? shopURL('/products',{item:p.id}) : '/products/' + encodeURIComponent(p.id);
+}
+document.addEventListener('error', event => {
+  const img = event.target;
+  if (!(img instanceof HTMLImageElement) || !img.closest('main, .cart-drawer') || img.dataset.fallback) return;
+  img.dataset.fallback = 'true';
+  img.src = '/site/assets/img/brand/logo-mark-192.png';
+},true);
+
 /* ============================================================
    DARSH DENTAL DEPOT — UI chrome, cart, interactions
    ============================================================ */
@@ -100,7 +136,7 @@ function buildHeader() {
       <a href="${portal || '/login'}">${portal ? 'Dashboard' : 'Sign in'} ${ICONS.arrow}</a>
     </nav>
     <div class="mm-foot">
-      <a class="btn btn-wa" href="${DDD.wa('Hello Darsh Dental Depot! I would like to place an order.')}" target="_blank" rel="noopener">${ICONS.wa} Order on WhatsApp</a>
+      <a class="btn btn-wa" href="${DDD.wa('Hello Darsh Dental Depot! I have a product question.')}" target="_blank" rel="noopener">${ICONS.wa} Ask on WhatsApp</a>
       <a class="btn btn-outline" href="/login">${ICONS.user} Doctor Portal Sign In</a>
     </div>
   </div>`;
@@ -130,10 +166,7 @@ function buildFooter() {
           <h4>Catalog</h4>
           <ul class="f-links">
             <li><a href="/products">All Products</a></li>
-            <li><a href="/products?cat=restorative">Composite &amp; Restorative</a></li>
-            <li><a href="/products?cat=endo">Endodontics</a></li>
-            <li><a href="/products?cat=impression">Impression Materials</a></li>
-            <li><a href="/products?cat=sterile">Sterilization &amp; Disposables</a></li>
+            ${DDD.categories.slice(0,4).map(c=>`<li><a href="${escapeCardText(shopURL('/products',{cat:c.id}))}">${escapeCardText(c.name)}</a></li>`).join('')}
           </ul>
         </div>
         <div>
@@ -170,15 +203,14 @@ function buildFooter() {
   <div class="cart-overlay" id="cartOverlay"></div>
   <aside class="cart-drawer" id="cartDrawer" aria-label="Order list" aria-hidden="true">
     <div class="cart-head">
-      <h3>Your Order <span class="cnt" id="cartHeadCount">0</span></h3>
+      <h3>${training ? "Practice cart" : "Your cart"} <span class="cnt" id="cartHeadCount">0</span></h3>
       <button class="icon-btn" id="cartClose" aria-label="Close order list">${ICONS.x}</button>
     </div>
     <div class="cart-items" id="cartItems"></div>
     <div class="cart-foot" id="cartFoot">
-      <div class="cart-total"><span class="t-label">Order total (incl. GST)</span><span class="t-amt" id="cartTotal">₹0</span></div>
-      <a class="btn" href="/doctor?tab=cart">Review cart and check out ${ICONS.arrow}</a>
-      <a class="btn btn-wa" id="cartWaBtn" href="#" target="_blank" rel="noopener">${ICONS.wa} Send Order on WhatsApp</a>
-      <span class="wa-note">${ICONS.wa} Order goes to +91 97270 76119 — confirmed in minutes</span>
+      <div class="cart-total"><span class="t-label">${training ? "Practice total" : "Order total (incl. GST)"}</span><span class="t-amt" id="cartTotal">₹0</span></div>
+      ${training ? '<button type="button" class="btn btn-outline" id="emptyTrial">Clear practice cart</button>' : '<a class="btn" id="reviewCart" href="/doctor?tab=cart">Review cart</a>'}
+      <span class="wa-note"></span>
     </div>
   </aside>
 
@@ -188,6 +220,7 @@ function buildFooter() {
 /* ---------- Cart state ---------- */
 const Cart = {
   get key() {
+    if (training) return 'ddd_practice_cart_v1';
     const scope = localStorage.getItem('ddd_current_user_id');
     return scope && localStorage.getItem('ddd_portal_role') === 'doctor' ? 'ddd_cart_' + scope : 'ddd_cart_guest';
   },
@@ -213,7 +246,7 @@ const Cart = {
   add(id) {
     const c = this.read();
     if (!this.setQty(id, (c[id] || 0) + 1)) return false;
-    toast(DDD.product(id).name + ' added to your cart');
+    toast(training ? 'Added to practice cart' : 'Added to your cart');
     return true;
   },
   setQty(id, qty) {
@@ -260,8 +293,8 @@ function renderCart() {
         <div>
           <div class="ce-ico">${ICONS.bag}</div>
           <h4>Your order list is empty</h4>
-          <p>Add supplies from the catalog, then check out or send your list on WhatsApp.</p>
-          <a class="btn btn-sm" href="/products">Browse the Catalog</a>
+          <p>${training ? "Try adding sample items. Checkout is disabled." : "Add supplies, then sign in as a doctor to check out."}</p>
+          <a class="btn btn-sm" href="${shopURL('/products')}">Browse the Catalog</a>
         </div>
       </div>`;
     footEl.style.display = 'none';
@@ -273,7 +306,7 @@ function renderCart() {
     const q = cart[id];
     return `
     <div class="cart-item">
-      <img src="${escapeCardText(p.img)}" alt="">
+      <img referrerpolicy="no-referrer" src="${escapeCardText(p.img)}" alt="">
       <div class="ci-info">
         <span class="ci-brand">${escapeCardText(p.brand)}</span>
         <div class="ci-name">${escapeCardText(p.name)}</div>
@@ -290,13 +323,17 @@ function renderCart() {
 
   const total = Cart.total();
   document.getElementById('cartTotal').textContent = DDD.money(total);
-  const lines = Object.entries(cart).map(([id, q]) => { const p = DDD.product(id); return `• ${q} × ${p.name} — ${DDD.money(p.price * q)}`; }).join('\n');
-  const msg = `Hello Darsh Dental Depot! I would like to place an order:\n\n${lines}\n\nOrder total: ${DDD.money(total)}\n\nName: \nClinic: \nDelivery area: `;
-  const valid = ids.every(id => cart[id] <= DDD.product(id).available);
-  const wa = document.getElementById('cartWaBtn');
-  wa.hidden = !valid;
-  wa.href = valid ? DDD.wa(msg) : '#';
-  footEl.querySelector('.wa-note').textContent = valid ? 'WhatsApp orders are confirmed by the depot.' : 'Review the quantity of items with limited stock.';
+  const note = footEl.querySelector('.wa-note');
+  if (training) {
+    note.textContent = 'Training only. No orders or payments.';
+    return;
+  }
+  const review = document.getElementById('reviewCart');
+  const doctor = Cart.key !== 'ddd_cart_guest';
+  review.href = doctor ? '/doctor?tab=cart' : '/login?redirect=' + encodeURIComponent('/doctor?tab=cart');
+  review.textContent = doctor ? 'Review cart and check out →' : 'Sign in to check out →';
+  note.textContent = ids.every(id => cart[id] <= DDD.product(id).available)
+    ? 'Doctor sign-in is required to place an order.' : 'Check quantities for items with limited stock.';
 }
 
 function openCart() {
@@ -335,6 +372,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (header) header.innerHTML = buildHeader();
   if (footer) footer.innerHTML = buildFooter();
 
+  document.getElementById('emptyTrial')?.addEventListener('click', () => { Cart.write({}); renderCart(); });
   const themeButton = document.getElementById('themeBtn');
   const applyTheme = dark => {
     document.documentElement.classList.toggle('dark', dark);
@@ -357,7 +395,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderCartBadge();
     renderCart();
   });
-  if (DDD.catalogAvailable && localStorage.getItem('ddd_cart_v1')) {
+  if (!training && DDD.catalogAvailable && localStorage.getItem('ddd_cart_v1')) {
     try {
       const legacy = JSON.parse(localStorage.getItem('ddd_cart_v1'));
       const cart = Cart.read();
@@ -490,30 +528,29 @@ function escapeCardText(value) {
   })[c]);
 }
 
-function productCard(p, { compact = false } = {}) {
-  const stockLabel = { in: '<span class="pc-stock in"><span class="dot"></span>In Stock</span>', low: '<span class="pc-stock low"><span class="dot"></span>Low Stock</span>', out: '<span class="pc-stock out"><span class="dot"></span>Out of stock</span>' }[p.stock];
-  const stars = '★★★★★'.slice(0, Math.round(p.rating));
+function productCard(p) {
   const name = escapeCardText(p.name);
-  const detail = '/products/' + encodeURIComponent(p.id);
-  const order = escapeCardText(DDD.wa('Hello Darsh Dental Depot! I would like to order: ' + p.name + '. Is it in stock?'));
+  const detail = escapeCardText(productURL(p));
   const out = p.stock === 'out';
+  const tag = {in: 'In stock', low:'Low stock', out:'Sold out'}[p.stock];
   return `
-  <article class="p-card reveal">
+  <article class="p-card">
     <div class="pc-media">
       <a class="pc-detail-link" href="${detail}" aria-label="${name}">
-      <img src="${escapeCardText(p.img)}" alt="" loading="lazy">
+        <img src="${escapeCardText(p.img)}" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async">
       </a>
-      ${p.mrp > p.price ? `<span class="pc-off">${DDD.off(p)}% OFF</span>` : ''}
-      ${stockLabel}
-      <a class="pc-wa" href="${order}" target="_blank" rel="noopener noreferrer" aria-label="Enquire about ${name} on WhatsApp">${ICONS.wa}</a>
+      ${training ? '<span class="pc-off">Trial</span>' : p.mrp>p.price ? '<span class="pc-off">'+DDD.off(p)+'% off</span>' : ''}
+      <span class="pc-stock ${p.stock}"><span class="dot"></span>${tag}</span>
+      ${training ? '' : `<a class="pc-wa" href="${escapeCardText(DDD.wa('Hello Darsh Dental Depot, is ' + p.name + ' available?'))}" target="_blank" rel="noopener noreferrer" aria-label="Ask about ${name}">${ICONS.wa}</a>`}
     </div>
     <div class="pc-body">
-      <span class="pc-brand">${escapeCardText(p.brand)}</span>
+      <a class="pc-brand" href="${escapeCardText(shopURL('/products',{brand:p.brand}))}">${escapeCardText(p.brand)}</a>
       <h3><a href="${detail}">${name}</a></h3>
-      <div class="pc-rating">${p.reviews ? `<span class="stars" aria-hidden="true">${stars}</span> ${p.rating} (${p.reviews})` : 'No reviews yet'}</div>
+      <a class="pc-category" href="${escapeCardText(shopURL('/products',{cat:p.cat}))}">${escapeCardText(DDD.catName(p.cat))}</a>
+      ${p.reviews ? `<div class="pc-rating"><span class="stars">★</span> ${p.rating} (${p.reviews})</div>` : ''}
       <div class="pc-foot">
         <div class="pc-price"><span class="now">${DDD.money(p.price)}</span>${p.mrp > p.price ? `<span class="was">${DDD.money(p.mrp)}</span>` : ''}</div>
-        ${compact ? '' : `<button class="add-btn" data-add="${escapeCardText(p.id)}" ${out ? 'disabled' : ''}>${out ? 'Sold out' : ICONS.plus + ' Add'}</button>`}
+        <button class="add-btn" data-add="${escapeCardText(p.id)}" aria-label="${out?'Sold out':training?'Add to practice cart':'Add to cart'} · ${name}" ${out?'disabled':''}>${out?'Sold out':ICONS.plus+' Add'}</button>
       </div>
     </div>
   </article>`;

@@ -64,7 +64,7 @@ import { openRazorpayCheckout } from "@/lib/razorpay";
 import { InvoiceModal } from "@/components/invoice/InvoiceModal";
 import { ClinicalLoader } from "@/components/ui/ClinicalLoader";
 import type { InvoiceOrderData } from "@/components/invoice/TallyGstInvoice";
-import { openDoctorSupportWhatsApp } from "@/lib/whatsapp";
+import { DEPOT_PHONE, openDoctorSupportWhatsApp, openWhatsApp } from "@/lib/whatsapp";
 import {
   doctorApi,
   productsApi,
@@ -845,6 +845,30 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
               onClick={handleOpenCheckout}
             >
               Proceed to Checkout
+            </Button>
+            <Button
+              variant="outline"
+              className="w-full rounded-2xl min-h-11"
+              disabled={cart.some((line) => line.quantity > (line.stock ?? 0))}
+              onClick={() => {
+                const lines = cart.map(
+                  (line) =>
+                    `${line.quantity} × ${line.name} (₹${(line.price * line.quantity).toFixed(2)})`,
+                );
+                openWhatsApp(
+                  DEPOT_PHONE,
+                  [
+                    "Hello Darsh Dental Depot, please confirm the following order.",
+                    ...lines,
+                    `Total including GST ₹${total.toFixed(2)}`,
+                    clinicName,
+                  ]
+                    .filter(Boolean)
+                    .join("\n"),
+                );
+              }}
+            >
+              <MessageSquare size={16} /> Share cart on WhatsApp
             </Button>
 
             <div className="p-3 rounded-2xl bg-secondary/50 dark:bg-muted border border-border/60 dark:border-white/10 text-[11px] text-muted-foreground dark:text-muted-foreground flex items-center gap-2">

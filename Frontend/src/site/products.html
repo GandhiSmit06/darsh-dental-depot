@@ -10,6 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/site/assets/css/style.css">
   <link rel="stylesheet" href="/site/assets/css/glass.css">
+  <link rel="stylesheet" href="/site/assets/css/store.css?v=2">
   <link rel="icon" type="image/svg+xml" href="/site/assets/img/logo-mark.svg">
 </head>
 <body data-page="products">
@@ -17,6 +18,8 @@
   <div id="siteChrome"></div>
 
   <main>
+    <div id="catalogMode"></div>
+    <section class="container-wide" id="trialDetail" hidden></section>
     <section class="page-hero">
       <div class="container">
         <span data-cms="products.t1" class="eyebrow"><span class="num">Catalog</span> — Updated daily from depot stock</span>
@@ -27,7 +30,7 @@
       </div>
     </section>
 
-    <section class="section">
+    <section class="section results-section">
       <div class="container-wide">
         <div class="catalog-layout">
 
@@ -39,6 +42,7 @@
             </div>
             <div class="f-group">
               <h4 data-cms="products.t4">Leading Brands</h4>
+              <input id="findBrand" type="search" placeholder="Find a brand" aria-label="Filter brand names">
               <div id="brandFilters" style="max-height:230px;overflow-y:auto"></div>
             </div>
             <div class="f-group">
@@ -61,7 +65,7 @@
             <div class="catalog-top">
               <div class="search">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-                <input type="search" id="searchInput" placeholder="Search materials, brands, products…" aria-label="Search products">
+                <input type="search" id="searchInput" placeholder="Search by product, brand or SKU" aria-label="Search products">
               </div>
               <select class="f-select" id="sortSelect" aria-label="Sort products">
                 <option value="featured">Sort · Featured</option>
@@ -74,11 +78,13 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
                 Filters
               </button>
-              <div class="result-count" id="resultCount"></div>
+              <div class="result-count" id="resultCount" aria-live="polite"></div>
             </div>
 
+            <div class="selection-tags" id="activeFilters"></div>
             <div class="prod-grid" id="productGrid"></div>
 
+            <nav id="pageNumbers" aria-label="Catalogue pages"></nav>
             <div class="empty-state" id="emptyState" style="display:none">
               <div class="es-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="26" height="26"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></div>
               <h3 data-cms="products.t6">No materials match those filters</h3>
@@ -122,8 +128,8 @@
   <div id="siteFooter"></div>
 
   <!-- Mobile filters drawer -->
-  <div class="mobile-filters" id="mobileFilters">
-    <div class="mf-panel" role="dialog" aria-label="Catalog filters">
+  <div class="mobile-filters" id="mobileFilters" role="dialog" aria-modal="true" aria-label="Product filters">
+    <div class="mf-panel">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px">
         <h3 style="font-size:20px">Filters</h3>
         <button class="icon-btn" id="filterClose" aria-label="Close filters"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
@@ -134,7 +140,8 @@
   </div>
 
   <script src="/site-data.js"></script>
-  <script src="/site/assets/js/main.js?v=glass1"></script>
-  <script src="/site/assets/js/catalog.js"></script>
+  <script src="/site/assets/js/main.js?v=shop2"></script>
+  <script src="/site/assets/js/store.js?v=2"></script>
+  <script src="/site/assets/js/catalog.js?v=2"></script>
 </body>
 </html>

@@ -10,6 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/site/assets/css/style.css">
   <link rel="stylesheet" href="/site/assets/css/glass.css">
+  <link rel="stylesheet" href="/site/assets/css/store.css?v=2">
   <link rel="icon" type="image/svg+xml" href="/site/assets/img/logo-mark.svg">
 </head>
 <body data-page="brands">
@@ -17,18 +18,13 @@
   <div id="siteChrome"></div>
 
   <main>
+    <div id="catalogMode"></div>
     <section class="page-hero">
       <div class="container">
-        <span data-cms="brands.t1" class="eyebrow"><span class="num">Authorised</span> — Direct from manufacturers</span>
-        <h1 data-cms="brands.t2" class="display reveal">Brands on <em>our shelves</em></h1>
-        <p data-cms="brands.t3" class="lead reveal d1" style="margin-top:16px">Twenty of the world's most trusted dental manufacturers — stocked original, batch-verified, and priced at depot rates.</p>
+        <span data-cms="brands.t1" class="eyebrow"><span class="num">Directory</span> — Dental supplies</span>
+        <h1 data-cms="brands.t2" class="display reveal">Shop by <em>brand</em></h1>
+        <p data-cms="brands.t3" class="lead reveal d1" style="margin-top:16px">Choose a brand to see its products, prices and availability.</p>
         <div class="crumbs"><a href="/">Home</a> <span>/</span> <span>Brands</span></div>
-      </div>
-    </section>
-
-    <section class="section-tight" style="overflow:hidden;border-bottom:1px solid var(--line)">
-      <div class="container-wide" style="position:relative">
-        <img data-cms="brands.img4" data-cms-type="image" src="/site/assets/img/shelf.png" alt="Neatly stocked depot shelves with dental material boxes" style="width:100%;max-height:380px;object-fit:cover;border-radius:var(--r-lg);border:1px solid var(--line);box-shadow:var(--shadow-md)" loading="lazy">
       </div>
     </section>
 
@@ -36,12 +32,12 @@
       <div class="container-wide">
         <div class="section-head">
           <div class="sh-left">
-            <span data-cms="brands.t5" class="eyebrow"><span class="num">01</span> — Distribution Partners</span>
-            <h2 data-cms="brands.t6" class="title reveal">20 global brands, <em>one depot</em></h2>
+            <span data-cms="brands.t5" class="eyebrow"><span class="num">01</span> — Catalogue</span>
+            <h2 data-cms="brands.t6" class="title reveal">All brands</h2>
           </div>
-          <a class="link-arrow reveal d1" href="/products">Shop all brands <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+          <a class="link-arrow reveal d1" href="/products">All products <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
         </div>
-        <div class="brand-grid" id="brandGrid"></div>
+        <input id="brandSearch" type="search" aria-label="Search brands" placeholder="Find a brand"><div class="maker-list" id="brandGrid"></div><p id="brandStatus" role="status"></p>
       </div>
     </section>
 
@@ -83,14 +79,7 @@
   <div id="siteFooter"></div>
 
   <script src="/site-data.js"></script>
-  <script src="/site/assets/js/main.js?v=glass1"></script>
-  <script>
-    document.getElementById('brandGrid').innerHTML = DDD.brands.map((b, i) => `
-      <a class="brand-card reveal d${i % 4}" href="/products?q=${encodeURIComponent(b.name.split(' ')[0])}">
-        <span class="bc-logo">${b.name}</span>
-        <span class="bc-tag">${b.tag}</span>
-        <span class="bc-cats">${b.cats}</span>
-      </a>`).join('');
-  </script>
+  <script src="/site/assets/js/main.js?v=shop2"></script>
+  <script src="/site/assets/js/store.js?v=2"></script>
 </body>
 </html>

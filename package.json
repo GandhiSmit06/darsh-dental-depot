@@ -12,7 +12,7 @@
     "start": "npm --workspace Frontend run start",
     "lint": "npm --workspace Frontend run lint",
     "typecheck": "npm --workspace @darsh/backend run typecheck",
-    "test": "npm --workspace @darsh/backend test && node --test Frontend/tests/tripSignals.test.mjs"
+    "test": "npm --workspace @darsh/backend test && node --test Frontend/tests/tripSignals.test.mjs Frontend/tests/store.test.mjs"
   },
   "workspaces": [
     "Frontend",

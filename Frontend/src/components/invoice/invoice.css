@@ -120,33 +120,67 @@
 .ddd-bill :is(tr, footer, .bill-info, .bill-totals) {
   break-inside: avoid;
 }
+.bill-print {
+  display: none;
+}
+.bill-info,
+.bill-foot {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+.bill-foot,
+.bill-meta {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ddd-bill thead {
+  display: table-header-group;
+}
+.ddd-bill tr,
+.ddd-bill footer,
+.bill-totals {
+  page-break-inside: avoid;
+}
+.ddd-bill footer {
+  break-after: avoid;
+}
 @media print {
   @page {
-    size: A4;
+    size: A4 portrait;
     margin: 10mm;
   }
-  body:has(.bill-dialog) > :not(.bill-dialog),
-  .bill-dialog > :not(.bill-scroll) {
+  body:has(> .bill-print) > :not(.bill-print) {
     display: none !important;
   }
-  body:has(.bill-dialog),
-  .bill-dialog,
-  .bill-scroll,
-  .ddd-bill {
+  html:has(.bill-print),
+  body:has(> .bill-print),
+  body > .bill-print,
+  .bill-print .ddd-bill {
     display: block !important;
     position: static !important;
+    inset: auto !important;
     transform: none !important;
     translate: none !important;
     overflow: visible !important;
-    width: 100% !important;
+    width: auto !important;
     min-width: 0 !important;
     max-width: none !important;
     height: auto !important;
+    min-height: 0 !important;
     max-height: none !important;
     background: white !important;
     border: 0 !important;
     padding: 0 !important;
     margin: 0 !important;
     box-shadow: none !important;
+    color-scheme: light;
+    animation: none !important;
+  }
+  .bill-print .ddd-bill table {
+    margin: 0;
+  }
+  .bill-print .ddd-bill p {
+    margin: 0;
+  }
+  .bill-print .ddd-bill h2 {
+    margin-top: 0;
   }
 }

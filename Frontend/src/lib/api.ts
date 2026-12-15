@@ -100,6 +100,8 @@ export interface ApiOk<T> {
 }
 
 export interface DoctorProfile {
+  profileImage?: string | null;
+  medicalRegistrationNumber?: string;
   name: string;
   email: string;
   clinicName: string;
@@ -930,6 +932,8 @@ export const doctorApi = {
       .from("profiles")
       .update({
         full_name: data.name,
+        profile_image: data.profileImage,
+        medical_registration_number: data.medicalRegistrationNumber,
         clinic_name: data.clinicName,
         phone: data.phone,
         address: data.address,

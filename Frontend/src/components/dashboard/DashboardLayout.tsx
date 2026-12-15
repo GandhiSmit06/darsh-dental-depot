@@ -13,7 +13,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -227,7 +227,12 @@ export function DashboardLayout({
                 onOpenFull={() => onChange("notifications")}
               />
 
-              <ProfileDropdown role={role} user={user} onSignOut={handleSignOut} />
+              <ProfileDropdown
+                role={role}
+                user={user}
+                onSettings={admin ? undefined : () => onChange("settings")}
+                onSignOut={handleSignOut}
+              />
             </div>
           </header>
           {onSearchChange && (
@@ -591,12 +596,14 @@ function NotificationsDropdown({
 }
 
 function ProfileDropdown({
+  onSettings,
   role,
   user,
   onSignOut,
 }: {
   role: string;
   user: any;
+  onSettings?: () => void;
   onSignOut: () => void;
 }) {
   const initials = user?.fullName
@@ -616,6 +623,9 @@ function ProfileDropdown({
           className="orbit-account flex items-center gap-2 rounded-2xl hover:bg-secondary/80 dark:hover:bg-[#10201C] p-1.5 pr-3 transition-colors border border-border/40 dark:border-white/10"
         >
           <Avatar className="h-8 w-8 rounded-full bg-primary text-primary-foreground font-bold text-xs">
+            {user?.profileImage && (
+              <AvatarImage src={user.profileImage} alt="" className="object-cover" />
+            )}
             <AvatarFallback className="bg-transparent text-white dark:text-primary-foreground text-[11px] font-bold">
               {initials}
             </AvatarFallback>
@@ -641,6 +651,12 @@ function ProfileDropdown({
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator className="bg-border/40 dark:bg-white/10" />
+        {onSettings && (
+          <DropdownMenuItem onSelect={onSettings} className="rounded-xl cursor-pointer text-xs">
+            <User className="size-4 mr-2" />
+            Edit profile
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem asChild className="rounded-xl cursor-pointer text-xs">
           <Link href="/">
             <Home className="h-3.5 w-3.5 mr-2" /> Storefront

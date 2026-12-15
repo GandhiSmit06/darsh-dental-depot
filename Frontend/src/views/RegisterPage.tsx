@@ -102,11 +102,24 @@ const registerSchema = z
 
 type RegisterFormData = z.infer<typeof registerSchema>;
 
+const stages: { title: string; fields: (keyof RegisterFormData)[] }[] = [
+  { title: "Doctor & clinic", fields: ["fullName", "clinicName", "email", "phone"] },
+  {
+    title: "Clinic address & registration",
+    fields: ["vadodaraArea", "pincode", "medicalRegistrationNumber", "address"],
+  },
+  { title: "Create a password", fields: ["password", "confirmPassword"] },
+];
+function errorStage(fields: string[]) {
+  const index = stages.findIndex((stage) => stage.fields.some((key) => fields.includes(key)));
+  return index < 0 ? 0 : index;
+}
 export default function RegisterPage() {
   const nav = useRouter();
   const { setSession } = useAuth();
 
   // Step state: 1 = Form, 2 = OTP Verification
+  const [stage, setStage] = useState(0);
   const [step, setStep] = useState<1 | 2>(1);
   const [pendingEmail, setPendingEmail] = useState("");
   const [pendingPhone, setPendingPhone] = useState("");
@@ -122,6 +135,7 @@ export default function RegisterPage() {
   const {
     register,
     handleSubmit,
+    trigger,
     setError,
     control,
     formState: { errors },
@@ -173,6 +187,7 @@ export default function RegisterPage() {
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.errors && err.errors.length > 0) {
+          setStage(errorStage(err.errors.map((e) => e.field || "email")));
           err.errors.forEach((e) => {
             setError((e.field as any) || "email", { message: e.message });
           });
@@ -243,238 +258,280 @@ export default function RegisterPage() {
             exit={{ opacity: 0, x: 20 }}
             transition={{ duration: 0.3 }}
           >
-            <p className="portal-kicker">Vadodara clinics</p>
-            <h1 className="portal-title">Register your clinic.</h1>
-            <p className="portal-lead">Enter your clinic details to start verification.</p>
-            <form className="space-y-4" onSubmit={handleSubmit(onSubmit)}>
-              {/* Doctor & Clinic Name */}
-              <div className="grid sm:grid-cols-2 gap-4">
-                <div>
-                  <Label
-                    htmlFor="full-name"
-                    className="text-xs font-semibold mb-1.5 block text-foreground"
-                  >
-                    Doctor Full Name *
-                  </Label>
-                  <Input
-                    id="full-name"
-                    {...register("fullName")}
-                    placeholder="Dr. Rajesh Patel"
-                    className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-primary"
-                  />
-                  {errors.fullName && (
-                    <p className="text-xs text-destructive mt-1">{errors.fullName.message}</p>
-                  )}
-                </div>
-
-                <div>
-                  <Label
-                    htmlFor="clinic-name"
-                    className="text-xs font-semibold mb-1.5 block text-foreground"
-                  >
-                    Dental Clinic / Hospital Name *
-                  </Label>
-                  <Input
-                    id="clinic-name"
-                    {...register("clinicName")}
-                    placeholder="Smile Dental Clinic"
-                    className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-primary"
-                  />
-                  {errors.clinicName && (
-                    <p className="text-xs text-destructive mt-1">{errors.clinicName.message}</p>
-                  )}
-                </div>
-              </div>
-
-              {/* Email & Phone */}
-              <div className="grid sm:grid-cols-2 gap-4">
-                <div>
-                  <Label
-                    htmlFor="email"
-                    className="text-xs font-semibold mb-1.5 block text-foreground"
-                  >
-                    Genuine Email / Gmail *
-                  </Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    {...register("email")}
-                    placeholder="dr.patel@gmail.com"
-                    className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-primary"
-                  />
-                  {errors.email && (
-                    <p className="text-xs text-destructive mt-1">{errors.email.message}</p>
-                  )}
-                </div>
-
-                <div>
-                  <Label
-                    htmlFor="phone"
-                    className="text-xs font-semibold mb-1.5 block text-foreground"
-                  >
-                    Mobile Number (10 digits) *
-                  </Label>
-                  <Input
-                    id="phone"
-                    type="tel"
-                    {...register("phone")}
-                    placeholder="9876543210"
-                    maxLength={10}
-                    className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-primary"
-                  />
-                  {errors.phone && (
-                    <p className="text-xs text-destructive mt-1">{errors.phone.message}</p>
-                  )}
-                </div>
-              </div>
-
-              {/* Vadodara Locality Dropdown & Pin Code */}
-              <div className="grid sm:grid-cols-2 gap-4">
-                <div>
-                  <Label
-                    htmlFor="locality"
-                    className="text-xs font-semibold mb-1.5 block text-foreground"
-                  >
-                    Vadodara Clinic Locality *
-                  </Label>
-                  <Controller
-                    control={control}
-                    name="vadodaraArea"
-                    render={({ field }) => (
-                      <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger
-                          id="locality"
-                          className="w-full rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11"
-                        >
-                          <SelectValue placeholder="Select Vadodara Area" />
-                        </SelectTrigger>
-                        <SelectContent className="glass-card dark:bg-background dark:border-white/10 max-h-56">
-                          {VADODARA_AREAS.map((area) => (
-                            <SelectItem key={area} value={area} className="text-xs">
-                              {area}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+            <p className="portal-kicker">
+              Registration · Step {stage + 1} of {stages.length}
+            </p>
+            <h1 className="portal-title">
+              <span aria-live="polite">{stages[stage].title}</span>
+            </h1>
+            <div className="clinic-progress" aria-hidden="true">
+              {stages.map((part, i) => (
+                <span key={part.title} data-reached={i <= stage} />
+              ))}
+            </div>
+            <form
+              noValidate
+              className="clinic-steps"
+              onSubmit={async (event) => {
+                event.preventDefault();
+                if (stage < stages.length - 1) {
+                  if (await trigger(stages[stage].fields, { shouldFocus: true }))
+                    setStage(stage + 1);
+                  return;
+                }
+                await handleSubmit(onSubmit, (invalid) =>
+                  setStage(errorStage(Object.keys(invalid))),
+                )(event);
+              }}
+            >
+              <fieldset hidden={stage !== 0}>
+                {/* Doctor & Clinic Name */}
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div>
+                    <Label
+                      htmlFor="full-name"
+                      className="text-xs font-semibold mb-1.5 block text-foreground"
+                    >
+                      Doctor Full Name *
+                    </Label>
+                    <Input
+                      id="full-name"
+                      {...register("fullName")}
+                      placeholder="Dr. Rajesh Patel"
+                      className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-primary"
+                    />
+                    {errors.fullName && (
+                      <p className="text-xs text-destructive mt-1">{errors.fullName.message}</p>
                     )}
-                  />
-                  {errors.vadodaraArea && (
-                    <p className="text-xs text-destructive mt-1">{errors.vadodaraArea.message}</p>
-                  )}
+                  </div>
+
+                  <div>
+                    <Label
+                      htmlFor="clinic-name"
+                      className="text-xs font-semibold mb-1.5 block text-foreground"
+                    >
+                      Dental Clinic / Hospital Name *
+                    </Label>
+                    <Input
+                      id="clinic-name"
+                      {...register("clinicName")}
+                      placeholder="Smile Dental Clinic"
+                      className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-primary"
+                    />
+                    {errors.clinicName && (
+                      <p className="text-xs text-destructive mt-1">{errors.clinicName.message}</p>
+                    )}
+                  </div>
                 </div>
 
-                <div>
-                  <Label
-                    htmlFor="pin"
-                    className="text-xs font-semibold mb-1.5 block text-foreground"
-                  >
-                    Vadodara PIN Code (3900xx) *
-                  </Label>
-                  <Input
-                    id="pin"
-                    {...register("pincode")}
-                    placeholder="390001"
-                    maxLength={6}
-                    className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-primary"
-                  />
-                  {errors.pincode && (
-                    <p className="text-xs text-destructive mt-1">{errors.pincode.message}</p>
-                  )}
+                {/* Email & Phone */}
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div>
+                    <Label
+                      htmlFor="email"
+                      className="text-xs font-semibold mb-1.5 block text-foreground"
+                    >
+                      Genuine Email / Gmail *
+                    </Label>
+                    <Input
+                      id="email"
+                      type="email"
+                      {...register("email")}
+                      placeholder="dr.patel@gmail.com"
+                      className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-primary"
+                    />
+                    {errors.email && (
+                      <p className="text-xs text-destructive mt-1">{errors.email.message}</p>
+                    )}
+                  </div>
+
+                  <div>
+                    <Label
+                      htmlFor="phone"
+                      className="text-xs font-semibold mb-1.5 block text-foreground"
+                    >
+                      Mobile Number (10 digits) *
+                    </Label>
+                    <Input
+                      id="phone"
+                      type="tel"
+                      {...register("phone")}
+                      placeholder="9876543210"
+                      maxLength={10}
+                      className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-primary"
+                    />
+                    {errors.phone && (
+                      <p className="text-xs text-destructive mt-1">{errors.phone.message}</p>
+                    )}
+                  </div>
                 </div>
-              </div>
+              </fieldset>
+              <fieldset hidden={stage !== 1}>
+                {/* Vadodara Locality Dropdown & Pin Code */}
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div>
+                    <Label
+                      htmlFor="locality"
+                      className="text-xs font-semibold mb-1.5 block text-foreground"
+                    >
+                      Vadodara Clinic Locality *
+                    </Label>
+                    <Controller
+                      control={control}
+                      name="vadodaraArea"
+                      render={({ field }) => (
+                        <Select value={field.value} onValueChange={field.onChange}>
+                          <SelectTrigger
+                            id="locality"
+                            className="w-full rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11"
+                          >
+                            <SelectValue placeholder="Select Vadodara Area" />
+                          </SelectTrigger>
+                          <SelectContent className="glass-card dark:bg-background dark:border-white/10 max-h-56">
+                            {VADODARA_AREAS.map((area) => (
+                              <SelectItem key={area} value={area} className="text-xs">
+                                {area}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                    {errors.vadodaraArea && (
+                      <p className="text-xs text-destructive mt-1">{errors.vadodaraArea.message}</p>
+                    )}
+                  </div>
 
-              {/* DCI Number */}
-              <div>
-                <Label
-                  htmlFor="license"
-                  className="text-xs font-semibold mb-1.5 block text-foreground"
-                >
-                  Dental Council Registration / License No. *
-                </Label>
-                <Input
-                  id="license"
-                  {...register("medicalRegistrationNumber")}
-                  placeholder="e.g. GDC-A-12345 / DCI Registration"
-                  className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-primary"
-                />
-                {errors.medicalRegistrationNumber && (
-                  <p className="text-xs text-destructive mt-1">
-                    {errors.medicalRegistrationNumber.message}
-                  </p>
-                )}
-              </div>
-
-              {/* Clinic Street Address */}
-              <div>
-                <Label
-                  htmlFor="address"
-                  className="text-xs font-semibold mb-1.5 block text-foreground"
-                >
-                  Clinic Street Address (Vadodara) *
-                </Label>
-                <Textarea
-                  id="address"
-                  rows={2}
-                  {...register("address")}
-                  placeholder="Shop/Flat No., Building Name, Opposite Landmark, Road Name"
-                  className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm focus:border-primary dark:focus:border-primary"
-                />
-                {errors.address && (
-                  <p className="text-xs text-destructive mt-1">{errors.address.message}</p>
-                )}
-              </div>
-
-              {/* Passwords */}
-              <div className="grid sm:grid-cols-2 gap-4">
-                <div>
-                  <Label
-                    htmlFor="password"
-                    className="text-xs font-semibold mb-1.5 block text-foreground"
-                  >
-                    Password (min 8 chars) *
-                  </Label>
-                  <Input
-                    id="password"
-                    type="password"
-                    {...register("password")}
-                    placeholder="••••••••"
-                    className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-primary"
-                  />
-                  {errors.password && (
-                    <p className="text-xs text-destructive mt-1">{errors.password.message}</p>
-                  )}
+                  <div>
+                    <Label
+                      htmlFor="pin"
+                      className="text-xs font-semibold mb-1.5 block text-foreground"
+                    >
+                      Vadodara PIN Code (3900xx) *
+                    </Label>
+                    <Input
+                      id="pin"
+                      {...register("pincode")}
+                      placeholder="390001"
+                      maxLength={6}
+                      className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-primary"
+                    />
+                    {errors.pincode && (
+                      <p className="text-xs text-destructive mt-1">{errors.pincode.message}</p>
+                    )}
+                  </div>
                 </div>
 
+                {/* DCI Number */}
                 <div>
                   <Label
-                    htmlFor="confirm-password"
+                    htmlFor="license"
                     className="text-xs font-semibold mb-1.5 block text-foreground"
                   >
-                    Confirm Password *
+                    Dental Council Registration / License No. *
                   </Label>
                   <Input
-                    id="confirm-password"
-                    type="password"
-                    {...register("confirmPassword")}
-                    placeholder="••••••••"
+                    id="license"
+                    {...register("medicalRegistrationNumber")}
+                    placeholder="e.g. GDC-A-12345 / DCI Registration"
                     className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-primary"
                   />
-                  {errors.confirmPassword && (
+                  {errors.medicalRegistrationNumber && (
                     <p className="text-xs text-destructive mt-1">
-                      {errors.confirmPassword.message}
+                      {errors.medicalRegistrationNumber.message}
                     </p>
                   )}
                 </div>
-              </div>
 
-              <Button
-                type="submit"
-                className="w-full rounded-2xl h-12 text-sm font-bold bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-[#12A488]/20 btn-shine mt-4 transition-colors"
-                disabled={isSubmitting}
-              >
-                {isSubmitting ? "Sending Verification Code..." : "Verify & Register Clinic"}{" "}
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
+                {/* Clinic Street Address */}
+                <div>
+                  <Label
+                    htmlFor="address"
+                    className="text-xs font-semibold mb-1.5 block text-foreground"
+                  >
+                    Clinic Street Address (Vadodara) *
+                  </Label>
+                  <Textarea
+                    id="address"
+                    rows={2}
+                    {...register("address")}
+                    placeholder="Shop/Flat No., Building Name, Opposite Landmark, Road Name"
+                    className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm focus:border-primary dark:focus:border-primary"
+                  />
+                  {errors.address && (
+                    <p className="text-xs text-destructive mt-1">{errors.address.message}</p>
+                  )}
+                </div>
+              </fieldset>
+              <fieldset hidden={stage !== 2}>
+                {/* Passwords */}
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div>
+                    <Label
+                      htmlFor="password"
+                      className="text-xs font-semibold mb-1.5 block text-foreground"
+                    >
+                      Password (min 8 chars) *
+                    </Label>
+                    <Input
+                      id="password"
+                      type="password"
+                      {...register("password")}
+                      placeholder="••••••••"
+                      className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-primary"
+                    />
+                    {errors.password && (
+                      <p className="text-xs text-destructive mt-1">{errors.password.message}</p>
+                    )}
+                  </div>
+
+                  <div>
+                    <Label
+                      htmlFor="confirm-password"
+                      className="text-xs font-semibold mb-1.5 block text-foreground"
+                    >
+                      Confirm Password *
+                    </Label>
+                    <Input
+                      id="confirm-password"
+                      type="password"
+                      {...register("confirmPassword")}
+                      placeholder="••••••••"
+                      className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-primary"
+                    />
+                    {errors.confirmPassword && (
+                      <p className="text-xs text-destructive mt-1">
+                        {errors.confirmPassword.message}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </fieldset>
+              <div className="flex gap-2">
+                {stage > 0 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-11"
+                    disabled={isSubmitting}
+                    onClick={() => setStage(stage - 1)}
+                  >
+                    Back
+                  </Button>
+                )}
+                <Button
+                  type="submit"
+                  className="w-full rounded-2xl h-12 text-sm font-bold bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-[#12A488]/20 btn-shine transition-colors"
+                  disabled={isSubmitting}
+                >
+                  {stage < stages.length - 1
+                    ? "Continue"
+                    : isSubmitting
+                      ? "Sending code..."
+                      : "Verify & register"}{" "}
+                  <ArrowRight className="ml-2 h-4 w-4" />
+                </Button>
+              </div>
             </form>
           </motion.div>
         ) : (
@@ -584,9 +641,7 @@ export default function RegisterPage() {
         <div className="p-3 rounded-2xl bg-secondary/50 dark:bg-muted border border-border/40 dark:border-white/10 flex items-center justify-between text-xs">
           <div className="flex items-center gap-2">
             <Phone className="h-4 w-4 text-primary dark:text-primary" />
-            <span className="text-muted-foreground dark:text-muted-foreground">
-              Need direct phone assistance?
-            </span>
+            <span className="text-muted-foreground dark:text-muted-foreground">Need help?</span>
           </div>
           <a
             href="tel:+919727076119"

@@ -1,0 +1,276 @@
+#app-root-content:has(.clinic-entry) {
+  min-height: 0;
+}
+/* The header takes its natural height. Only the form can overflow on a short screen. */
+.min-h-screen:has(> main > .clinic-entry) {
+  height: 100dvh;
+  min-height: 0;
+}
+main:has(> .clinic-entry) {
+  min-height: 0;
+  display: flex;
+}
+.clinic-entry {
+  width: 100%;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+.clinic-entry .portal-visual {
+  padding: clamp(1.6rem, 3vw, 3rem);
+  background: #13292b;
+}
+.clinic-entry .portal-visual > img {
+  opacity: 1;
+  object-position: 25% 34%;
+}
+.clinic-entry .portal-visual:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 42%, rgba(12, 37, 39, 0.26) 57%, #102e30f5 100%);
+}
+.dark .clinic-entry .portal-visual:before {
+  background: linear-gradient(180deg, #10151e29 35%, #10151e80 65%, #10151e 100%);
+}
+.clinic-entry .portal-story {
+  padding: 0;
+  color: #fff;
+}
+.clinic-entry .portal-story h2 {
+  max-width: none;
+  margin: 0.5rem 0;
+  font-size: clamp(1.75rem, 2.65vw, 2.75rem);
+  text-wrap: balance;
+}
+.clinic-entry .portal-story em {
+  color: #b9ecda;
+}
+.clinic-entry .portal-story ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem 1rem;
+  margin-top: 1rem;
+}
+.clinic-entry .portal-story li {
+  font-size: 0.78rem;
+  margin: 0;
+  gap: 0.45rem;
+}
+.clinic-entry .portal-form {
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(0.85rem, 2.5vh, 2rem) clamp(1.15rem, 4vw, 4rem);
+}
+.clinic-entry .portal-form > div {
+  margin-block: auto;
+}
+.clinic-entry .portal-kicker {
+  color: var(--primary);
+  font-size: 0.68rem;
+}
+.clinic-entry .portal-title {
+  margin: 0.45rem 0 0.6rem;
+  font-size: clamp(1.75rem, 2.6vw, 2.4rem);
+}
+.clinic-entry .portal-lead {
+  margin-bottom: 1rem;
+  font-size: 0.89rem;
+  line-height: 1.5;
+}
+.clinic-entry .portal-form > div > .relative.my-5 {
+  margin-block: 0.75rem;
+}
+.clinic-entry .portal-form > div > .border-t {
+  margin-top: 1rem;
+  padding-top: 0.8rem;
+}
+.clinic-entry .portal-form > div > .border-b {
+  padding-bottom: 0.65rem;
+  margin-bottom: 0.3rem;
+}
+.clinic-entry form.space-y-4 > :not(:last-child) {
+  margin-bottom: 0.7rem;
+}
+.clinic-progress {
+  display: flex;
+  gap: 6px;
+  margin: 1rem 0 1.35rem;
+}
+.clinic-progress span {
+  flex: 1;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--accent);
+}
+.clinic-progress span[data-reached="true"] {
+  background: var(--primary);
+}
+.clinic-steps fieldset:not([hidden]) {
+  display: grid;
+  gap: 0.9rem;
+  margin-bottom: 1rem;
+}
+.clinic-steps fieldset[hidden] {
+  display: none;
+}
+.clinic-steps button[type="submit"] {
+  flex: 1;
+  min-width: 0;
+}
+.clinic-steps fieldset > div > div {
+  min-width: 0;
+}
+.clinic-steps button[role="combobox"] {
+  max-width: 100%;
+}
+.clinic-steps button[role="combobox"] > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.clinic-steps input,
+.clinic-steps button[role="combobox"] {
+  width: 100%;
+}
+@media (max-height: 820px) {
+  .clinic-entry .portal-story ul {
+    display: none;
+  }
+  .clinic-entry .portal-form {
+    padding-block: 0.75rem;
+  }
+  .clinic-entry .portal-lead {
+    display: none;
+  }
+  .clinic-entry .portal-title {
+    margin-bottom: 0.8rem;
+  }
+}
+@media (max-width: 900px) {
+  .clinic-entry {
+    display: flex;
+    flex-direction: column;
+  }
+  .clinic-entry .portal-visual {
+    display: block;
+    padding: 0;
+    flex: none;
+    height: clamp(88px, 19dvh, 200px);
+  }
+  .clinic-entry .portal-visual > img {
+    object-position: 30% 40%;
+  }
+  .clinic-entry .portal-story {
+    display: none;
+  }
+  .clinic-entry .portal-visual:before {
+    background: linear-gradient(0deg, #102e3030, transparent);
+  }
+  .clinic-entry .portal-form {
+    flex: 1;
+    padding: 1rem max(1rem, 5vw);
+  }
+  .clinic-entry .portal-lead {
+    display: none;
+  }
+  .clinic-entry .portal-form input:not([type="checkbox"]) {
+    font-size: 16px;
+  }
+  .clinic-entry .portal-title {
+    font-size: 1.7rem;
+  }
+  .clinic-steps fieldset:not([hidden]) {
+    gap: 0.65rem;
+  }
+  .clinic-steps fieldset > .grid {
+    gap: 0.65rem;
+  }
+  .clinic-entry .portal-form > div > .border-t {
+    margin-top: 0.7rem;
+    padding-top: 0.65rem;
+  }
+  .clinic-entry .portal-form-register > div > .border-t > div {
+    padding: 0.45rem;
+  }
+  .clinic-entry .portal-form-register > div > .border-t {
+    font-size: 0.75rem;
+  }
+  body:has(.clinic-entry) .depot-chat {
+    right: 0.5rem;
+    bottom: 0.5rem;
+  }
+  body:has(.clinic-entry) .assistant-launch {
+    width: 38px;
+    height: 38px;
+  }
+}
+@media (max-height: 740px), (max-width: 900px) {
+  .depot-announcement:has(~ main > .clinic-entry) {
+    display: none;
+  }
+}
+@media (max-width: 900px) and (max-height: 770px) {
+  .clinic-entry .portal-visual {
+    height: clamp(55px, 12dvh, 94px);
+  }
+  .clinic-entry .portal-form {
+    padding-block: 0.6rem;
+  }
+  .clinic-entry .portal-kicker {
+    font-size: 0.6rem;
+  }
+  .clinic-entry .portal-title {
+    font-size: 1.48rem;
+    margin: 0.3rem 0 0.55rem;
+  }
+  .clinic-progress {
+    margin: 0.55rem 0;
+  }
+  .clinic-steps fieldset:not([hidden]),
+  .clinic-steps fieldset > .grid {
+    gap: 0.45rem;
+  }
+  .clinic-steps fieldset:not([hidden]) {
+    margin-bottom: 0.65rem;
+  }
+  .clinic-entry .portal-form label {
+    margin-bottom: 0.2rem;
+  }
+  .clinic-entry .portal-form input:not([type="checkbox"]),
+  .clinic-steps button[role="combobox"] {
+    height: 40px;
+  }
+  .clinic-entry .portal-form > div > .relative.my-5 {
+    margin-block: 0.45rem;
+  }
+}
+@media (max-width: 900px) and (max-height: 640px) {
+  .clinic-entry .portal-visual {
+    display: none;
+  }
+}
+@media (max-height: 650px) {
+  .clinic-entry .portal-form > div > .border-t {
+    padding-top: 0.5rem;
+    margin-top: 0.5rem;
+  }
+  .clinic-entry .portal-form > div > .relative.my-5 {
+    margin-block: 0.35rem;
+  }
+  .clinic-entry .portal-form > div > .border-b {
+    padding-bottom: 0.35rem;
+  }
+  .clinic-entry .portal-form-register > div > .border-t > div {
+    padding: 0.25rem;
+  }
+}
+
+.clinic-entry .portal-form > div {
+  flex: none;
+}
+.clinic-entry .portal-form .portal-kicker {
+  color: var(--primary);
+}

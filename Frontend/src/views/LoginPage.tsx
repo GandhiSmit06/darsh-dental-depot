@@ -219,8 +219,8 @@ export default function LoginPage() {
             }}
             className={`px-3 py-1.5 rounded-lg transition-all ${
               mode === "otp"
-                ? "bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white font-bold"
-                : "text-slate-500 hover:text-slate-800 dark:text-slate-400"
+                ? "bg-primary text-primary-foreground font-bold"
+                : "text-muted-foreground hover:text-foreground"
             }`}
           >
             Use a code
@@ -230,8 +230,8 @@ export default function LoginPage() {
             onClick={() => setMode("password")}
             className={`px-3 py-1.5 rounded-lg transition-all ${
               mode === "password"
-                ? "bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white font-bold"
-                : "text-slate-500 hover:text-slate-800 dark:text-slate-400"
+                ? "bg-primary text-primary-foreground font-bold"
+                : "text-muted-foreground hover:text-foreground"
             }`}
           >
             Use password
@@ -332,7 +332,7 @@ export default function LoginPage() {
                   <button
                     type="button"
                     onClick={() => setOtpStep("enter_id")}
-                    className="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white underline"
+                    className="text-muted-foreground hover:text-foreground dark:hover:text-white underline"
                   >
                     Change email
                   </button>
@@ -437,7 +437,7 @@ export default function LoginPage() {
           <div className="w-full border-t border-slate-200 dark:border-white/10" />
         </div>
         <div className="relative flex justify-center text-[11px] uppercase tracking-wider">
-          <span className="bg-white dark:bg-muted px-3 text-slate-400 font-semibold">Or</span>
+          <span className="bg-background px-3 text-muted-foreground font-semibold">Or</span>
         </div>
       </div>
 

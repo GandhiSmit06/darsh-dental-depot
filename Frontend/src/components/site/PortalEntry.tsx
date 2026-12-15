@@ -22,14 +22,14 @@ export function PortalEntry({
 
   return (
     <PublicLayout hideFooter>
-      <div className="portal-entry">
+      <div className="portal-entry clinic-entry">
         <aside className="portal-visual">
-          <span className="portal-watermark" aria-hidden="true">
-            {register ? "JOIN" : "PORTAL"}
-          </span>
           <img
-            src={register ? "/site/assets/img/shelf.png" : "/site/assets/img/depot.png"}
+            src="/site/assets/img/clinic-entry.webp"
+            srcSet="/site/assets/img/clinic-entry-small.webp 800w, /site/assets/img/clinic-entry.webp 1672w"
+            sizes="(max-width: 900px) 100vw, 65vw"
             alt=""
+            fetchPriority="high"
           />
           <div className="portal-story">
             <p>

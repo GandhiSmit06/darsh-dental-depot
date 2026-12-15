@@ -11,39 +11,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
-async function portrait(file: File) {
-  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024)
-    throw Error("Choose a JPG, PNG or WebP photo up to 5 MB.");
-  const url = URL.createObjectURL(file);
-  try {
-    const image = new Image();
-    image.src = url;
-    await image.decode().catch(() => {
-      throw Error("Unable to read this photo. Try another image.");
-    });
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 192;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw Error("Photo resizing is unavailable in this browser.");
-    const side = Math.min(image.naturalWidth, image.naturalHeight);
-    ctx.fillStyle = "#ecf3f1";
-    ctx.fillRect(0, 0, 192, 192);
-    ctx.drawImage(
-      image,
-      (image.naturalWidth - side) / 2,
-      (image.naturalHeight - side) / 2,
-      side,
-      side,
-      0,
-      0,
-      192,
-      192,
-    );
-    return canvas.toDataURL("image/jpeg", 0.8);
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
+import { PhotoCrop, readPhoto } from "./PhotoCrop";
 
 export function ProfileSettings({ openWebsite }: { openWebsite?: () => void }) {
   const { user, refreshProfile } = useAuth();
@@ -51,18 +19,19 @@ export function ProfileSettings({ openWebsite }: { openWebsite?: () => void }) {
   const [processing, setProcessing] = useState(false);
   const [message, setMessage] = useState("");
   const [photo, setPhoto] = useState<string | null | undefined>();
+  const [editing, setEditing] = useState<HTMLImageElement>();
+  const [original, setOriginal] = useState<HTMLImageElement>();
   const picker = useRef<HTMLInputElement>(null);
   if (!user) return null;
   const doctor = user.role === "doctor";
   const current = photo === undefined ? user.profileImage : photo;
   const busy = saving || processing;
-  async function choose(file?: File) {
+  async function choose(file?: File | string) {
     if (!file) return;
     setProcessing(true);
     setMessage("");
     try {
-      setPhoto(await portrait(file));
-      setMessage("Photo ready. Save your profile to apply it.");
+      setEditing(await readPhoto(file));
     } catch (error) {
       setMessage((error as Error).message);
     } finally {
@@ -116,6 +85,18 @@ export function ProfileSettings({ openWebsite }: { openWebsite?: () => void }) {
         title="Profile settings"
         description="Manage your photo, contact details and address."
       />
+      {editing && (
+        <PhotoCrop
+          image={editing}
+          cancel={() => setEditing(undefined)}
+          apply={(data) => {
+            setOriginal(editing);
+            setPhoto(data);
+            setEditing(undefined);
+            setMessage("Photo ready. Save your profile to apply it.");
+          }}
+        />
+      )}
       <form onSubmit={save} className="grid items-start gap-5 lg:grid-cols-[minmax(240px,1fr)_2fr]">
         <Card className="portrait-panel flex flex-col items-center gap-3 p-6 text-center">
           <Avatar className="size-28 ring-4 ring-accent">
@@ -155,10 +136,21 @@ export function ProfileSettings({ openWebsite }: { openWebsite?: () => void }) {
           </Button>
           {current && (
             <Button
+              variant="outline"
+              type="button"
+              disabled={busy}
+              onClick={() => (original ? setEditing(original) : void choose(current))}
+            >
+              Adjust photo
+            </Button>
+          )}
+          {current && (
+            <Button
               variant="ghost"
               type="button"
               disabled={busy}
               onClick={() => {
+                setOriginal(undefined);
                 setPhoto(null);
                 setMessage("Save your profile to remove the photo.");
               }}

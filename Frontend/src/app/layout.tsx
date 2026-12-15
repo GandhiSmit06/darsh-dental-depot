@@ -4,6 +4,7 @@ import { Providers } from "./providers";
 import "./globals.css";
 import "./portals.css";
 import "./studio.css";
+import "./entry.css";
 
 export const metadata: Metadata = {
   title: "Darsh Dental Depot — Premium Dental Materials Supplier",

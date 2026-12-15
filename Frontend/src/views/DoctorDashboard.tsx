@@ -1,4 +1,6 @@
 "use client";
+import { visiblePoll } from "@/lib/visiblePoll";
+import { SectionBanner } from "@/components/dashboard/SectionBanner";
 import { PortalWelcome } from "@/components/dashboard/PortalWelcome";
 import { usePages } from "@/components/dashboard/usePages";
 
@@ -259,8 +261,7 @@ function Overview({ onNavigate }: { onNavigate: (tab: string) => void }) {
   const refreshOrders = orders.silentRetry;
 
   useEffect(() => {
-    const timer = setInterval(refreshOrders, 10000);
-    return () => clearInterval(timer);
+    return visiblePoll(refreshOrders, 10000);
   }, [refreshOrders]);
 
   async function reorder(productId: string) {
@@ -445,14 +446,18 @@ function Browse() {
   const page = usePages(matches, JSON.stringify([search, category, available, sort]));
   return (
     <div className="space-y-5">
-      <div className="depot-dash-heading">
-        <h1>Browse products</h1>
-        {!loading && !error && (
-          <span aria-live="polite">
-            {matches.length} {matches.length === 1 ? "product" : "products"}
-          </span>
-        )}
-      </div>
+      <SectionBanner
+        area="Catalogue"
+        title="Browse products"
+        description={
+          !loading &&
+          !error && (
+            <span aria-live="polite">
+              {matches.length} {matches.length === 1 ? "product" : "products"}
+            </span>
+          )
+        }
+      />
       <div className="portal-filters">
         <Input
           type="search"
@@ -724,14 +729,13 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold font-heading">Your Cart</h1>
+      <SectionBanner area="Shopping" title="Your cart">
         {cart?.length ? (
           <span className="text-xs text-muted-foreground bg-primary/10 text-primary font-bold px-3 py-1 rounded-full">
             {cart.length} product{cart.length > 1 ? "s" : ""}
           </span>
         ) : null}
-      </div>
+      </SectionBanner>
 
       {loading ? (
         <LoadingSpinner label="Loading cart items..." />
@@ -775,7 +779,7 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
                 <div className="flex flex-col items-end gap-1">
                   <div className="flex items-center border dark:border-white/10 rounded-xl bg-background dark:bg-muted shadow-2xs overflow-hidden">
                     <button
-                      className="px-2.5 py-1.5 hover:bg-muted dark:hover:bg-[#10201C] text-muted-foreground dark:text-muted-foreground hover:text-foreground dark:hover:text-[#F2F6F4] transition-colors disabled:opacity-40"
+                      className="px-2.5 py-1.5 hover:bg-muted dark:hover:bg-card text-muted-foreground dark:text-muted-foreground hover:text-foreground dark:hover:text-foreground transition-colors disabled:opacity-40"
                       onClick={() =>
                         updateQuantity(item.cartItemId, Math.max(1, item.quantity - 1))
                       }
@@ -787,7 +791,7 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
                       {item.quantity}
                     </span>
                     <button
-                      className="px-2.5 py-1.5 hover:bg-muted dark:hover:bg-[#10201C] text-muted-foreground dark:text-muted-foreground hover:text-foreground dark:hover:text-[#F2F6F4] transition-colors disabled:opacity-40"
+                      className="px-2.5 py-1.5 hover:bg-muted dark:hover:bg-card text-muted-foreground dark:text-muted-foreground hover:text-foreground dark:hover:text-foreground transition-colors disabled:opacity-40"
                       onClick={() => updateQuantity(item.cartItemId, item.quantity + 1, item.stock)}
                       disabled={item.stock !== undefined && item.quantity >= item.stock}
                       title={
@@ -986,8 +990,8 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
                     onClick={() => setPaymentMethod("razorpay")}
                     className={`p-3.5 rounded-2xl border-2 cursor-pointer transition-all ${
                       paymentMethod === "razorpay"
-                        ? "border-primary dark:border-[#12A488] bg-primary/5 dark:bg-primary/10 shadow-xs"
-                        : "border-border/80 dark:border-white/10 bg-card dark:bg-card hover:border-primary/40 dark:hover:border-[#3FD1B3]/40"
+                        ? "border-primary dark:border-primary bg-primary/5 dark:bg-primary/10 shadow-xs"
+                        : "border-border/80 dark:border-white/10 bg-card dark:bg-card hover:border-primary/40 dark:hover:border-primary/40"
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1.5">
@@ -996,7 +1000,7 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
                         <span className="font-bold text-xs text-foreground">Razorpay Online</span>
                       </div>
                       {paymentMethod === "razorpay" && (
-                        <span className="h-2 w-2 rounded-full bg-primary dark:bg-[#3FD1B3]" />
+                        <span className="h-2 w-2 rounded-full bg-primary dark:bg-primary" />
                       )}
                     </div>
                     <p className="text-[11px] text-muted-foreground dark:text-muted-foreground">
@@ -1011,8 +1015,8 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
                   onClick={() => setPaymentMethod("cod")}
                   className={`p-3.5 rounded-2xl border-2 cursor-pointer transition-all ${
                     paymentMethod === "cod"
-                      ? "border-primary dark:border-[#12A488] bg-primary/5 dark:bg-primary/10 shadow-xs"
-                      : "border-border/80 dark:border-white/10 bg-card dark:bg-card hover:border-primary/40 dark:hover:border-[#3FD1B3]/40"
+                      ? "border-primary dark:border-primary bg-primary/5 dark:bg-primary/10 shadow-xs"
+                      : "border-border/80 dark:border-white/10 bg-card dark:bg-card hover:border-primary/40 dark:hover:border-primary/40"
                   }`}
                 >
                   <div className="flex items-center justify-between mb-1.5">
@@ -1021,7 +1025,7 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
                       <span className="font-bold text-xs text-foreground">Pay on Delivery</span>
                     </div>
                     {paymentMethod === "cod" && (
-                      <span className="h-2 w-2 rounded-full bg-primary dark:bg-[#3FD1B3]" />
+                      <span className="h-2 w-2 rounded-full bg-primary dark:bg-primary" />
                     )}
                   </div>
                   <p className="text-[11px] text-muted-foreground dark:text-muted-foreground">
@@ -1082,7 +1086,7 @@ function Wishlist() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold">Wishlist</h1>
+      <SectionBanner area="Saved" title="Wishlist" />
       {loading ? (
         <LoadingSpinner label="Loading wishlist..." />
       ) : error ? (
@@ -1125,6 +1129,14 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
   const { user } = useAuth();
   const activeOrder = useApiData<DoctorActiveOrder | null>(doctorApi.getActiveOrder);
   const history = useApiData<DoctorOrderHistoryItem[]>(doctorApi.getOrderHistory);
+  const [query, setQuery] = useState("");
+  const records = history.data?.filter((o) =>
+    [o.orderId, o.status, o.invoiceNumber]
+      .join(" ")
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
+  );
+  const orderPage = usePages(records ?? [], query);
   const [isCanceling, setIsCanceling] = useState(false);
   const [selectedInvoiceOrder, setSelectedInvoiceOrder] = useState<InvoiceOrderData | null>(null);
   const previousStatusRef = useRef<string | null>(null);
@@ -1133,11 +1145,10 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
   const silentActiveOrder = activeOrder.silentRetry;
   const silentHistory = history.silentRetry;
   useEffect(() => {
-    const interval = setInterval(() => {
+    return visiblePoll(() => {
       silentActiveOrder();
       silentHistory();
     }, 10000);
-    return () => clearInterval(interval);
   }, [silentActiveOrder, silentHistory]);
 
   // Trigger real-time notifications on status transition
@@ -1256,17 +1267,15 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold font-heading">
-            {invoicesOnly ? "Invoices & GST" : "Order History & Live Tracking"}
-          </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {invoicesOnly
-              ? "View and print GST invoices for your clinic orders."
-              : "Track deliveries from Darsh Dental Depot to your clinic."}
-          </p>
-        </div>
+      <SectionBanner
+        area={invoicesOnly ? "Billing" : "Fulfilment"}
+        title={invoicesOnly ? "Invoices & GST" : "Your orders"}
+        description={
+          invoicesOnly
+            ? "View and print GST invoices for your clinic."
+            : "Track deliveries and review past purchases."
+        }
+      >
         <Button
           variant="outline"
           size="sm"
@@ -1278,7 +1287,7 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
         >
           <RefreshCw className="h-3.5 w-3.5 mr-1.5" /> Refresh
         </Button>
-      </div>
+      </SectionBanner>
 
       {/* Swiggy / Zomato Style Live Delivery Tracker Card */}
       {!invoicesOnly &&
@@ -1288,13 +1297,13 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
           <ErrorBanner onRetry={activeOrder.retry} />
         ) : (
           activeOrder.data && (
-            <Card className="overflow-hidden border border-border/80 dark:border-white/10 bg-gradient-to-b from-card via-background to-primary/5 dark:from-[#10201C] dark:via-[#0B1210] dark:to-[#070B0A] rounded-3xl shadow-lg">
+            <Card className="overflow-hidden border border-border/80 dark:border-white/10 bg-gradient-to-b from-card via-background to-primary/5 dark:from-card dark:via-background dark:to-background rounded-3xl shadow-lg">
               {/* Top Live Bar */}
               <div className="bg-primary/10 dark:bg-primary/15 px-5 py-3 border-b border-primary/15 dark:border-white/10 flex items-center justify-between flex-wrap gap-2">
                 <div className="flex items-center gap-2">
                   <span className="relative flex h-2.5 w-2.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 dark:bg-[#3FD1B3] opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 dark:bg-[#3FD1B3]"></span>
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 dark:bg-primary opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 dark:bg-primary"></span>
                   </span>
                   <span className="text-xs font-bold text-foreground uppercase tracking-wider">
                     LIVE DISPATCH TRACKING
@@ -1342,7 +1351,7 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
                       variant="outline"
                       size="sm"
                       onClick={() => setSelectedInvoiceOrder(activeOrder.data)}
-                      className="text-xs h-9 font-bold border-primary/30 dark:border-[#12A488]/30 text-primary dark:text-primary hover:bg-primary/10 dark:hover:bg-[#12A488]/15 gap-1.5 shadow-xs"
+                      className="text-xs h-9 font-bold border-primary/30 dark:border-primary/30 text-primary dark:text-primary hover:bg-primary/10 dark:hover:bg-primary/15 gap-1.5 shadow-xs"
                     >
                       <FileText className="h-3.5 w-3.5" />
                       {activeOrder.data.invoiceNumber ? "GST Invoice" : "Order summary"}
@@ -1354,7 +1363,7 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
                       onClick={() =>
                         openDoctorSupportWhatsApp(activeOrder.data!.orderId, user?.fullName)
                       }
-                      className="text-xs h-9 font-bold border-emerald-500/30 dark:border-[#12A488]/30 text-emerald-700 dark:text-primary hover:bg-emerald-500/10 dark:hover:bg-[#12A488]/15 gap-1.5 shadow-xs"
+                      className="text-xs h-9 font-bold border-emerald-500/30 dark:border-primary/30 text-emerald-700 dark:text-primary hover:bg-emerald-500/10 dark:hover:bg-primary/15 gap-1.5 shadow-xs"
                     >
                       <MessageSquare className="h-3.5 w-3.5 text-emerald-800 dark:text-primary" />
                       WhatsApp
@@ -1385,7 +1394,7 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
                     <div className="absolute top-5 left-6 right-6 h-1 bg-border/80 dark:bg-white/10 rounded-full" />
                     {/* Active animated fill line */}
                     <div
-                      className="absolute top-5 left-6 h-1 bg-gradient-to-r from-primary via-sky-500 to-emerald-500 dark:from-[#12A488] dark:to-[#3FD1B3] rounded-full transition-all duration-700 ease-out"
+                      className="absolute top-5 left-6 h-1 bg-gradient-to-r from-primary via-sky-500 to-emerald-500 dark:from-primary dark:to-primary rounded-full transition-all duration-700 ease-out"
                       style={{ width: `calc(${getProgressWidth(activeOrder.data.status)} - 2rem)` }}
                     />
 
@@ -1401,9 +1410,9 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
                           <div
                             className={`h-11 w-11 rounded-2xl grid place-items-center border-2 transition-all duration-500 ${
                               done
-                                ? "bg-gradient-to-br from-primary to-sky-600 dark:from-[#12A488] dark:to-[#3FD1B3] border-primary dark:border-[#12A488] text-white dark:text-primary-foreground shadow-md shadow-primary/20 dark:shadow-[#12A488]/20 scale-105"
+                                ? "bg-gradient-to-br from-primary to-sky-600 dark:from-primary dark:to-primary border-primary dark:border-primary text-white dark:text-primary-foreground shadow-md shadow-primary/20 dark:shadow-primary/20 scale-105"
                                 : "bg-card dark:bg-muted border-border dark:border-white/10 text-muted-foreground dark:text-muted-foreground"
-                            } ${isCurrent ? "ring-4 ring-primary/20 dark:ring-[#12A488]/30 animate-pulse" : ""}`}
+                            } ${isCurrent ? "ring-4 ring-primary/20 dark:ring-primary/30 animate-pulse" : ""}`}
                           >
                             <s.icon className="h-5 w-5" />
                           </div>
@@ -1518,18 +1527,22 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
 
       {/* Past Orders Table */}
       <div className="space-y-3 pt-2">
-        <h2 className="text-lg font-bold font-heading text-foreground">
-          {invoicesOnly ? "Invoice downloads" : "All order records"}
-        </h2>
+        <Input
+          type="search"
+          aria-label="Search orders, invoices or status"
+          placeholder="Search orders, invoices or status"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
         {history.loading ? (
           <LoadingSpinner label="Loading records..." />
         ) : history.error ? (
           <ErrorBanner onRetry={history.retry} />
-        ) : !history.data?.length ? (
-          <EmptyBanner label="No past orders recorded" />
+        ) : !records?.length ? (
+          <EmptyBanner label={query ? "No matching orders" : "No past orders recorded"} />
         ) : (
           <Card className="overflow-hidden rounded-2xl border dark:border-white/10 dark:bg-card shadow-xs">
-            <Table>
+            <Table className="depot-records">
               <TableHeader>
                 <TableRow className="bg-muted/30 dark:bg-muted dark:border-white/10">
                   <TableHead className="font-bold text-foreground">Order #</TableHead>
@@ -1544,31 +1557,37 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {history.data.map((o) => (
+                {orderPage.rows.map((o) => (
                   <TableRow
                     key={o.orderId}
                     className="hover:bg-muted/40 hover:dark:bg-white/5 dark:border-white/10 transition-colors"
                   >
-                    <TableCell className="font-mono font-bold text-xs text-primary dark:text-primary">
+                    <TableCell
+                      data-label="Order #"
+                      className="font-mono font-bold text-xs text-primary dark:text-primary"
+                    >
                       {o.orderId}
                     </TableCell>
-                    <TableCell>
+                    <TableCell data-label="Items">
                       <span className="text-xs font-semibold bg-muted dark:bg-muted dark:border dark:border-white/10 px-2 py-0.5 rounded-md text-foreground">
                         {o.itemCount} item{o.itemCount > 1 ? "s" : ""}
                       </span>
                     </TableCell>
-                    <TableCell className="font-extrabold text-sm text-foreground">
+                    <TableCell
+                      data-label="Total amount"
+                      className="font-extrabold text-sm text-foreground"
+                    >
                       ₹{o.total.toFixed(2)}
                     </TableCell>
-                    <TableCell>
+                    <TableCell data-label="Payment">
                       <div className="space-y-1">
                         {o.paymentMethod?.toLowerCase() === "razorpay" ? (
-                          <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-500/10 dark:bg-primary/15 text-sky-700 dark:text-primary border border-sky-500/20 dark:border-[#12A488]/30">
+                          <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-500/10 dark:bg-primary/15 text-sky-700 dark:text-primary border border-sky-500/20 dark:border-primary/30">
                             <CreditCard className="h-3 w-3 text-sky-600 dark:text-primary" />{" "}
                             Razorpay
                           </div>
                         ) : (
-                          <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 dark:bg-primary/15 text-emerald-700 dark:text-primary border border-emerald-500/20 dark:border-[#12A488]/30">
+                          <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 dark:bg-primary/15 text-emerald-700 dark:text-primary border border-emerald-500/20 dark:border-primary/30">
                             <Banknote className="h-3 w-3 text-emerald-800 dark:text-primary" /> COD
                           </div>
                         )}
@@ -1585,13 +1604,16 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell>
+                    <TableCell data-label="Order Status">
                       <StatusBadge status={o.status as any} />
                     </TableCell>
-                    <TableCell className="text-muted-foreground dark:text-muted-foreground text-xs whitespace-nowrap">
+                    <TableCell
+                      data-label="Date & time"
+                      className="text-muted-foreground dark:text-muted-foreground text-xs whitespace-nowrap"
+                    >
                       {o.date}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell data-label="Actions" className="text-right">
                       <div className="flex items-center justify-end gap-1.5">
                         {online &&
                           o.id &&
@@ -1621,7 +1643,7 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
                           variant="outline"
                           size="sm"
                           onClick={() => setSelectedInvoiceOrder(o)}
-                          className="text-xs h-8 font-semibold border-primary/30 dark:border-[#12A488]/30 text-primary dark:text-primary hover:bg-primary/10 dark:hover:bg-[#12A488]/15 gap-1 px-2.5"
+                          className="text-xs h-8 font-semibold border-primary/30 dark:border-primary/30 text-primary dark:text-primary hover:bg-primary/10 dark:hover:bg-primary/15 gap-1 px-2.5"
                           title="View & Download Tally GST Invoice"
                         >
                           <FileText className="h-3.5 w-3.5" />
@@ -1631,7 +1653,7 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
                           variant="ghost"
                           size="icon"
                           onClick={() => openDoctorSupportWhatsApp(o.orderId, user?.fullName)}
-                          className="h-8 w-8 text-emerald-800 dark:text-primary hover:bg-emerald-500/10 dark:hover:bg-[#12A488]/15"
+                          className="h-8 w-8 text-emerald-800 dark:text-primary hover:bg-emerald-500/10 dark:hover:bg-primary/15"
                           title="Inquire on WhatsApp"
                         >
                           <MessageSquare className="h-3.5 w-3.5" />
@@ -1642,6 +1664,7 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
                 ))}
               </TableBody>
             </Table>
+            {orderPage.controls}
           </Card>
         )}
       </div>
@@ -1798,10 +1821,10 @@ function NotificationsSection({ onNavigate }: { onNavigate: (tab: string) => voi
             <Card
               key={n.id}
               onClick={() => handleItemClick(n)}
-              className={`p-4 rounded-2xl border transition-all cursor-pointer hover:shadow-md hover:border-primary/40 dark:hover:border-[#3FD1B3]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+              className={`p-4 rounded-2xl border transition-all cursor-pointer hover:shadow-md hover:border-primary/40 dark:hover:border-primary/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
                 !n.isRead
-                  ? "bg-primary/5 dark:bg-card border-primary/30 dark:border-[#12A488]/40 shadow-xs"
-                  : "bg-card dark:bg-[#0A100F] border-border/70 dark:border-white/10 opacity-90"
+                  ? "bg-primary/5 dark:bg-card border-primary/30 dark:border-primary/40 shadow-xs"
+                  : "bg-card dark:bg-background border-border/70 dark:border-white/10 opacity-90"
               }`}
             >
               <div className="flex items-start gap-3.5 min-w-0">
@@ -1827,7 +1850,7 @@ function NotificationsSection({ onNavigate }: { onNavigate: (tab: string) => voi
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-bold text-sm text-foreground">{n.title}</span>
                     {!n.isRead && (
-                      <span className="h-2 w-2 rounded-full bg-primary dark:bg-[#3FD1B3] animate-pulse" />
+                      <span className="h-2 w-2 rounded-full bg-primary dark:bg-primary animate-pulse" />
                     )}
                     <span className="text-[11px] text-muted-foreground dark:text-muted-foreground flex items-center gap-1">
                       <Clock className="h-3 w-3" /> {n.time}

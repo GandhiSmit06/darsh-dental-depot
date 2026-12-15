@@ -45,7 +45,7 @@ export function StatCard({
             <div
               className={`inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-full ${
                 up
-                  ? "bg-emerald-500/10 dark:bg-primary/15 text-emerald-800 dark:text-primary border border-emerald-500/20 dark:border-[#12A488]/30"
+                  ? "bg-emerald-500/10 dark:bg-primary/15 text-emerald-800 dark:text-primary border border-emerald-500/20 dark:border-primary/30"
                   : "bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20"
               }`}
             >
@@ -78,11 +78,11 @@ export function StatusBadge({ status }: { status: string }) {
     )
   ) {
     badgeClass =
-      "bg-emerald-500/10 dark:bg-primary/15 text-emerald-800 dark:text-primary border-emerald-500/30 dark:border-[#12A488]/30";
-    dotClass = "bg-emerald-500 dark:bg-[#3FD1B3] animate-pulse";
+      "bg-emerald-500/10 dark:bg-primary/15 text-emerald-800 dark:text-primary border-emerald-500/30 dark:border-primary/30";
+    dotClass = "bg-emerald-500 dark:bg-primary animate-pulse";
   } else if (["shipped", "in_transit", "processing"].includes(normalized)) {
     badgeClass =
-      "bg-sky-500/10 dark:bg-primary/10 text-sky-600 dark:text-primary border-sky-500/30 dark:border-[#12A488]/30";
+      "bg-sky-500/10 dark:bg-primary/10 text-sky-600 dark:text-primary border-sky-500/30 dark:border-primary/30";
     dotClass = "bg-sky-500 dark:bg-primary";
   } else if (["low stock", "low_stock", "pending", "review", "draft"].includes(normalized)) {
     badgeClass =

@@ -1078,15 +1078,15 @@ h2.title em{font-style:normal;color:var(--slate)}
 
 /* The same stored theme is applied before paint on the portal and storefront. */
 :root.dark {
-  --cream:#0d1c1e; --cream-2:#122629; --white:#172e30;
-  --ink:#eef6f3; --ink-2:#d4e6e3; --ink-3:#b1cecc; --slate:#b3c8c7;
-  --mint:#afd5cf; --mint-2:#2e4f50; --mint-3:#203b3d;
-  --line:#335053; --line-strong:#688889;
+  --cream:#10151e; --cream-2:#151d28; --white:#1b2330;
+  --ink:#f8f5ee; --ink-2:#e2e7ef; --ink-3:#bdcadd; --slate:#b7c4d4;
+  --mint:#a1e1c6; --mint-2:#384e5b; --mint-3:#252f3e;
+  --line:#344152; --line-strong:#71839a;
 }
 #themeBtn .sun, :root.dark #themeBtn .moon, .btn[hidden] {display:none}
 :root.dark #themeBtn .sun {display:block}
-:root.dark .site-header {background:rgba(13,28,30,.96)}
-:root.dark :is(.announce,.dark-section,.site-footer,.toast) {background:#091518}
+:root.dark .site-header {background:rgba(16,21,30,.96)}
+:root.dark :is(.announce,.dark-section,.site-footer,.toast) {background:#0b1018}
 :root.dark :is(.float-card,.p-card .pc-stock,.p-card .pc-wa,.cat-card .cc-arrow) {background:var(--white)}
 :root.dark :is(.main-nav a.active,.btn:not(.btn-outline,.btn-wa),.pc-off,.cart-head h3 .cnt,.add-btn:not(:disabled):hover,.faq-item.open .f-ico,.cat-card:hover .cc-arrow) {background:var(--mint);color:#10292b;border-color:var(--mint)}
 :root.dark .main-nav a:not(.active):hover {background:var(--mint-3)}

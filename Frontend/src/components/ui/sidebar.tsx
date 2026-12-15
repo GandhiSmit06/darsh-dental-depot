@@ -120,7 +120,7 @@ export const DesktopSidebar = ({
   return (
     <motion.div
       className={cn(
-        "depot-side h-screen sticky top-0 py-4 hidden md:flex md:flex-col bg-card/90 dark:bg-[#070B0A] border-r border-border/50 dark:border-white/10 backdrop-blur-xl flex-shrink-0 z-40 transition-colors duration-200 overflow-hidden",
+        "depot-side h-screen sticky top-0 py-4 hidden md:flex md:flex-col bg-card/90 dark:bg-background border-r border-border/50 dark:border-white/10 backdrop-blur-xl flex-shrink-0 z-40 transition-colors duration-200 overflow-hidden",
         open ? "px-3 w-[248px]" : "px-2 w-[72px]",
         className,
       )}
@@ -144,12 +144,12 @@ export const MobileSidebar = ({ className, children, ...props }: React.Component
     <>
       <div
         className={cn(
-          "h-14 px-4 flex flex-row md:hidden items-center justify-between bg-card/95 dark:bg-[#070B0A] border-b border-border/50 dark:border-white/10 w-full sticky top-0 z-40",
+          "h-14 px-4 flex flex-row md:hidden items-center justify-between bg-card/95 dark:bg-background border-b border-border/50 dark:border-white/10 w-full sticky top-0 z-40",
         )}
         {...props}
       >
         <Link href="/" className="flex items-center gap-2.5 select-none">
-          <div className="h-8 w-8 rounded-xl overflow-hidden bg-white/95 dark:bg-[#10201C] border border-white/60 dark:border-white/10 shadow-xs flex items-center justify-center p-0.5">
+          <div className="h-8 w-8 rounded-xl overflow-hidden bg-white/95 dark:bg-card border border-white/60 dark:border-white/10 shadow-xs flex items-center justify-center p-0.5">
             <img
               src="/site/assets/img/brand/logo-mark-64.png"
               alt="Darsh Dental"
@@ -165,7 +165,7 @@ export const MobileSidebar = ({ className, children, ...props }: React.Component
             type="button"
             aria-label="Toggle navigation drawer"
             aria-expanded={openMobile}
-            className="p-2 rounded-xl border border-border/50 dark:border-white/10 hover:bg-secondary/80 dark:hover:bg-[#10201C] text-foreground cursor-pointer transition-colors"
+            className="p-2 rounded-xl border border-border/50 dark:border-white/10 hover:bg-secondary/80 dark:hover:bg-card text-foreground cursor-pointer transition-colors"
             onClick={() => setOpenMobile(!openMobile)}
           >
             <Menu className="h-5 w-5" />
@@ -182,14 +182,14 @@ export const MobileSidebar = ({ className, children, ...props }: React.Component
                 ease: "easeInOut",
               }}
               className={cn(
-                "depot-side fixed h-dvh w-full max-w-[360px] inset-y-0 left-0 shadow-2xl bg-background/98 dark:bg-[#070B0A]/98 backdrop-blur-2xl p-6 z-[100] flex flex-col justify-between overflow-y-auto",
+                "depot-side fixed h-dvh w-full max-w-[360px] inset-y-0 left-0 shadow-2xl bg-background/98 dark:bg-background/98 backdrop-blur-2xl p-6 z-[100] flex flex-col justify-between overflow-y-auto",
                 className,
               )}
             >
               <button
                 type="button"
                 aria-label="Close portal navigation"
-                className="absolute right-6 top-6 z-50 p-2 rounded-xl border border-border/60 dark:border-white/10 hover:bg-secondary dark:hover:bg-[#10201C] text-foreground cursor-pointer transition-colors"
+                className="absolute right-6 top-6 z-50 p-2 rounded-xl border border-border/60 dark:border-white/10 hover:bg-secondary dark:hover:bg-card text-foreground cursor-pointer transition-colors"
                 onClick={() => setOpenMobile(false)}
               >
                 <X className="h-5 w-5" />
@@ -307,7 +307,7 @@ export const SidebarTrigger = ({ className }: { className?: string }) => {
         }
       }}
       className={cn(
-        "rounded-xl h-9 w-9 flex items-center justify-center border border-border/60 dark:border-white/10 hover:bg-secondary dark:hover:bg-[#10201C] text-muted-foreground hover:text-foreground cursor-pointer transition-colors",
+        "rounded-xl h-9 w-9 flex items-center justify-center border border-border/60 dark:border-white/10 hover:bg-secondary dark:hover:bg-card text-muted-foreground hover:text-foreground cursor-pointer transition-colors",
         className,
       )}
     >

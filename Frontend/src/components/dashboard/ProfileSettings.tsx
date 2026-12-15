@@ -1,5 +1,6 @@
 "use client";
 
+import { SectionBanner } from "@/components/dashboard/SectionBanner";
 import { useState, useRef, type FormEvent } from "react";
 import { Camera, MapPin, UserRound, Save } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
@@ -110,9 +111,13 @@ export function ProfileSettings({ openWebsite }: { openWebsite?: () => void }) {
   }
   return (
     <section className="mx-auto max-w-5xl space-y-5">
-      <h1>Account settings</h1>
+      <SectionBanner
+        area="Account"
+        title="Profile settings"
+        description="Manage your photo, contact details and address."
+      />
       <form onSubmit={save} className="grid items-start gap-5 lg:grid-cols-[minmax(240px,1fr)_2fr]">
-        <Card className="flex flex-col items-center gap-3 p-6 text-center">
+        <Card className="portrait-panel flex flex-col items-center gap-3 p-6 text-center">
           <Avatar className="size-28 ring-4 ring-accent">
             {current && (
               <AvatarImage src={current} alt="Your profile photo" className="object-cover" />

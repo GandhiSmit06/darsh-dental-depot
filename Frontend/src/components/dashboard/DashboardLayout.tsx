@@ -1,4 +1,5 @@
 "use client";
+import { visiblePoll } from "@/lib/visiblePoll";
 import { doctorApi } from "@/lib/api";
 
 import { type ReactNode, useState, useEffect, useCallback } from "react";
@@ -111,8 +112,7 @@ export function DashboardLayout({
   useEffect(() => {
     loadNotifications();
     // Poll every 30 seconds for live order & stock updates
-    const timer = setInterval(loadNotifications, 30000);
-    return () => clearInterval(timer);
+    return visiblePoll(loadNotifications, 30000);
   }, [loadNotifications]);
 
   const handleSignOut = async () => {
@@ -201,7 +201,7 @@ export function DashboardLayout({
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground dark:text-muted-foreground" />
                   <Input
                     placeholder="Search records..."
-                    className="pl-8.5 w-56 h-9 rounded-xl bg-background/70 dark:bg-muted border-border/60 dark:border-white/10 text-xs text-foreground dark:text-foreground dark:placeholder-[#9DB0A9]/60 focus:border-primary dark:focus:border-[#12A488]"
+                    className="pl-8.5 w-56 h-9 rounded-xl bg-background/70 dark:bg-muted border-border/60 dark:border-white/10 text-xs text-foreground dark:text-foreground dark:placeholder-muted-foreground/60 focus:border-primary dark:focus:border-primary"
                     value={search ?? ""}
                     onChange={(e) => onSearchChange(e.target.value)}
                   />
@@ -558,8 +558,8 @@ function NotificationsDropdown({
                 onClick={() => onNotificationClick(n)}
                 className={`flex items-start gap-2.5 p-2.5 rounded-xl cursor-pointer transition-all ${
                   !n.isRead
-                    ? "bg-primary/8 dark:bg-primary/15 font-medium border-l-2 border-primary dark:border-[#12A488]"
-                    : "hover:bg-secondary/70 dark:hover:bg-[#10201C] opacity-80"
+                    ? "bg-primary/8 dark:bg-primary/15 font-medium border-l-2 border-primary dark:border-primary"
+                    : "hover:bg-secondary/70 dark:hover:bg-card opacity-80"
                 }`}
               >
                 <div className="mt-0.5 p-1.5 rounded-lg bg-background dark:bg-card border border-border/50 dark:border-white/10">
@@ -586,7 +586,7 @@ function NotificationsDropdown({
         <DropdownMenuSeparator className="bg-border/40 dark:bg-white/10 my-1" />
         <DropdownMenuItem
           onClick={onOpenFull}
-          className="rounded-xl justify-center text-xs font-semibold text-primary dark:text-primary py-2 cursor-pointer hover:bg-primary/10 dark:hover:bg-[#12A488]/15"
+          className="rounded-xl justify-center text-xs font-semibold text-primary dark:text-primary py-2 cursor-pointer hover:bg-primary/10 dark:hover:bg-primary/15"
         >
           View All Notifications
         </DropdownMenuItem>
@@ -620,7 +620,7 @@ function ProfileDropdown({
       <DropdownMenuTrigger asChild>
         <button
           aria-label="Account and sign out"
-          className="orbit-account flex items-center gap-2 rounded-2xl hover:bg-secondary/80 dark:hover:bg-[#10201C] p-1.5 pr-3 transition-colors border border-border/40 dark:border-white/10"
+          className="orbit-account flex items-center gap-2 rounded-2xl hover:bg-secondary/80 dark:hover:bg-card p-1.5 pr-3 transition-colors border border-border/40 dark:border-white/10"
         >
           <Avatar className="h-8 w-8 rounded-full bg-primary text-primary-foreground font-bold text-xs">
             {user?.profileImage && (

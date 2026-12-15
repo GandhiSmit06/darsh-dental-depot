@@ -260,7 +260,7 @@ export default function RegisterPage() {
                     id="full-name"
                     {...register("fullName")}
                     placeholder="Dr. Rajesh Patel"
-                    className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-[#12A488]"
+                    className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-primary"
                   />
                   {errors.fullName && (
                     <p className="text-xs text-destructive mt-1">{errors.fullName.message}</p>
@@ -278,7 +278,7 @@ export default function RegisterPage() {
                     id="clinic-name"
                     {...register("clinicName")}
                     placeholder="Smile Dental Clinic"
-                    className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-[#12A488]"
+                    className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-primary"
                   />
                   {errors.clinicName && (
                     <p className="text-xs text-destructive mt-1">{errors.clinicName.message}</p>
@@ -300,7 +300,7 @@ export default function RegisterPage() {
                     type="email"
                     {...register("email")}
                     placeholder="dr.patel@gmail.com"
-                    className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-[#12A488]"
+                    className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-primary"
                   />
                   {errors.email && (
                     <p className="text-xs text-destructive mt-1">{errors.email.message}</p>
@@ -320,7 +320,7 @@ export default function RegisterPage() {
                     {...register("phone")}
                     placeholder="9876543210"
                     maxLength={10}
-                    className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-[#12A488]"
+                    className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-primary"
                   />
                   {errors.phone && (
                     <p className="text-xs text-destructive mt-1">{errors.phone.message}</p>
@@ -375,7 +375,7 @@ export default function RegisterPage() {
                     {...register("pincode")}
                     placeholder="390001"
                     maxLength={6}
-                    className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-[#12A488]"
+                    className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-primary"
                   />
                   {errors.pincode && (
                     <p className="text-xs text-destructive mt-1">{errors.pincode.message}</p>
@@ -395,7 +395,7 @@ export default function RegisterPage() {
                   id="license"
                   {...register("medicalRegistrationNumber")}
                   placeholder="e.g. GDC-A-12345 / DCI Registration"
-                  className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-[#12A488]"
+                  className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-primary"
                 />
                 {errors.medicalRegistrationNumber && (
                   <p className="text-xs text-destructive mt-1">
@@ -417,7 +417,7 @@ export default function RegisterPage() {
                   rows={2}
                   {...register("address")}
                   placeholder="Shop/Flat No., Building Name, Opposite Landmark, Road Name"
-                  className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm focus:border-primary dark:focus:border-[#12A488]"
+                  className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm focus:border-primary dark:focus:border-primary"
                 />
                 {errors.address && (
                   <p className="text-xs text-destructive mt-1">{errors.address.message}</p>
@@ -438,7 +438,7 @@ export default function RegisterPage() {
                     type="password"
                     {...register("password")}
                     placeholder="••••••••"
-                    className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-[#12A488]"
+                    className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-primary"
                   />
                   {errors.password && (
                     <p className="text-xs text-destructive mt-1">{errors.password.message}</p>
@@ -457,7 +457,7 @@ export default function RegisterPage() {
                     type="password"
                     {...register("confirmPassword")}
                     placeholder="••••••••"
-                    className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-[#12A488]"
+                    className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-primary"
                   />
                   {errors.confirmPassword && (
                     <p className="text-xs text-destructive mt-1">
@@ -487,7 +487,7 @@ export default function RegisterPage() {
             transition={{ duration: 0.3 }}
             className="space-y-6 text-center py-4"
           >
-            <div className="mx-auto h-16 w-16 rounded-3xl bg-primary/10 dark:bg-primary/15 text-primary dark:text-primary grid place-items-center mb-4 border border-primary/20 dark:border-[#12A488]/30 shadow-inner">
+            <div className="mx-auto h-16 w-16 rounded-3xl bg-primary/10 dark:bg-primary/15 text-primary dark:text-primary grid place-items-center mb-4 border border-primary/20 dark:border-primary/30 shadow-inner">
               <KeyRound className="h-8 w-8 animate-pulse" />
             </div>
 
@@ -563,7 +563,7 @@ export default function RegisterPage() {
                 <button
                   type="button"
                   onClick={() => setStep(1)}
-                  className="text-xs text-muted-foreground dark:text-muted-foreground hover:text-foreground dark:hover:text-[#F2F6F4] underline"
+                  className="text-xs text-muted-foreground dark:text-muted-foreground hover:text-foreground dark:hover:text-foreground underline"
                 >
                   ← Edit Registration Details
                 </button>

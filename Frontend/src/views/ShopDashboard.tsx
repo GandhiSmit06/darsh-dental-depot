@@ -1,4 +1,6 @@
 "use client";
+import { visiblePoll } from "@/lib/visiblePoll";
+import { SectionBanner } from "@/components/dashboard/SectionBanner";
 import { PortalWelcome } from "@/components/dashboard/PortalWelcome";
 import { quotePrice } from "@darsh/backend/catalog";
 import { ProductLookup } from "@/components/dashboard/ProductLookup";
@@ -232,7 +234,7 @@ function useApiData<T>(fetcher: () => Promise<{ data: T }>) {
 
 export default function ShopDashboard() {
   const [active, setActive] = useState("dashboard");
-  const [search, setSearch] = useState("");
+
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
 
   if (authLoading) {
@@ -263,18 +265,13 @@ export default function ShopDashboard() {
       active={active}
       onChange={(tab) => {
         setActive(tab);
-        setSearch("");
       }}
-      search={search}
-      onSearchChange={
-        ["products", "inventory", "orders", "customers"].includes(active) ? setSearch : undefined
-      }
     >
       {active === "dashboard" && <DashboardSection onNavigate={setActive} />}
-      {active === "products" && <ProductsSection search={search} />}
-      {active === "inventory" && <InventorySection search={search} />}
-      {active === "orders" && <OrdersSection search={search} />}
-      {active === "customers" && <CustomersSection search={search} />}
+      {active === "products" && <ProductsSection />}
+      {active === "inventory" && <InventorySection />}
+      {active === "orders" && <OrdersSection />}
+      {active === "customers" && <CustomersSection />}
       {active === "analytics" && <AnalyticsSection />}
       {active === "notifications" && <NotificationsSection onNavigate={setActive} />}
       {active === "website" && <WebsiteContentEditor />}
@@ -905,8 +902,17 @@ export function ProductsSection({ search: external }: { search?: string }) {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-2 flex-wrap">
-        <h1 className="text-2xl font-bold mr-auto">Products</h1>
+      <SectionBanner
+        area="Catalogue"
+        title="Products"
+        description={
+          products && !error
+            ? products.length +
+              (products.length === 1 ? " product" : " products") +
+              " in your catalogue"
+            : undefined
+        }
+      >
         {products && !error && (
           <ImportProducts existing={products.map((p) => p.sku || "")} onImported={() => retry()} />
         )}
@@ -938,10 +944,11 @@ export function ProductsSection({ search: external }: { search?: string }) {
             />
           </DialogContent>
         </Dialog>
-      </div>
+      </SectionBanner>
       {external === undefined && (
         <Input
           type="search"
+          aria-label="Search records"
           placeholder="Find by SKU, product, brand or category"
           value={local}
           onChange={(e) => setLocal(e.target.value)}
@@ -969,7 +976,7 @@ export function ProductsSection({ search: external }: { search?: string }) {
                 <TableHead>Brand</TableHead>
                 <TableHead>Price incl. GST</TableHead>
                 <TableHead>Stock</TableHead>
-                <TableHead></TableHead>
+                <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -980,19 +987,32 @@ export function ProductsSection({ search: external }: { search?: string }) {
                       <img
                         src={p.imageUrl || (p.images && p.images[0])}
                         alt=""
-                        className="h-10 w-10 rounded-lg object-cover border shadow-2xs flex-shrink-0"
+                        loading="lazy"
+                        decoding="async"
+                        className="catalog-photo"
                       />
                     ) : (
                       <div className="h-10 w-10 rounded-lg bg-muted flex items-center justify-center text-muted-foreground border flex-shrink-0">
                         <ImageIcon className="h-5 w-5" />
                       </div>
                     )}
-                    <span className="font-semibold text-foreground text-sm">{p.name}</span>
+                    <div className="min-w-0 whitespace-normal font-semibold">
+                      {p.name}
+                      {p.sku && (
+                        <div className="mt-1 text-xs font-normal text-muted-foreground">
+                          {p.sku}
+                        </div>
+                      )}
+                    </div>
                   </TableCell>
                   <TableCell>{p.category}</TableCell>
                   <TableCell>{p.brand}</TableCell>
                   <TableCell>₹{(p.price ?? p.sellingPrice ?? 0).toFixed(2)}</TableCell>
-                  <TableCell>{p.stock}</TableCell>
+                  <TableCell>
+                    <span className="stock-count" data-empty={!p.stock}>
+                      {p.stock}
+                    </span>
+                  </TableCell>
                   <TableCell className="text-right">
                     <Button size="sm" variant="ghost" onClick={() => handleEdit(p)}>
                       <Edit className="h-4 w-4 mr-2" />
@@ -1031,7 +1051,8 @@ export function ProductsSection({ search: external }: { search?: string }) {
 
 // ─── PAGE 3: Inventory ──────────────────────────────────────────────────────
 
-function InventorySection({ search }: { search?: string }) {
+function InventorySection() {
+  const [search, setSearch] = useState("");
   const {
     data: inventory,
     loading,
@@ -1049,7 +1070,14 @@ function InventorySection({ search }: { search?: string }) {
   const page = usePages(filteredInventory, search);
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold">Inventory</h1>
+      <SectionBanner area="Inventory" title="Stock levels" />
+      <Input
+        type="search"
+        aria-label="Search inventory"
+        placeholder="Search inventory"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+      />
       {loading ? (
         <LoadingSpinner label="Loading inventory..." />
       ) : error ? (
@@ -1143,10 +1171,9 @@ export function OrdersSection({ search: external }: { search?: string }) {
   // Real-time live polling every 10 seconds (silent background refresh)
   const silentOrders = silentRetry;
   useEffect(() => {
-    const interval = setInterval(() => {
+    return visiblePoll(() => {
       silentOrders();
     }, 10000);
-    return () => clearInterval(interval);
   }, [silentOrders]);
 
   const handleStatusChange = async (
@@ -1238,19 +1265,14 @@ export function OrdersSection({ search: external }: { search?: string }) {
     );
   });
 
+  const orderPage = usePages(filteredOrders, JSON.stringify([search, paymentFilter]));
   return (
     <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold font-heading">Orders & Payments</h1>
-          <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1.5">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-            </span>
-            Updates every 10 seconds
-          </p>
-        </div>
+      <SectionBanner
+        area="Fulfilment"
+        title="Orders & payments"
+        description="Refreshes every 10 seconds while this page is open."
+      >
         <Button
           variant="outline"
           size="sm"
@@ -1259,18 +1281,19 @@ export function OrdersSection({ search: external }: { search?: string }) {
         >
           <RefreshCw className="h-3.5 w-3.5" /> Refresh
         </Button>
-      </div>
+      </SectionBanner>
 
       {external === undefined && (
         <Input
           type="search"
+          aria-label="Search records"
           placeholder="Find an order, invoice or clinic"
           value={local}
           onChange={(e) => setLocal(e.target.value)}
         />
       )}
       {/* Payment & Order Summary KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="payment-metrics grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="p-4 rounded-2xl border bg-card shadow-2xs space-y-1.5">
           <div className="flex items-center justify-between text-xs text-muted-foreground font-semibold">
             <span>Total Orders Placed</span>
@@ -1333,13 +1356,14 @@ export function OrdersSection({ search: external }: { search?: string }) {
       <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
         {[
           { key: "all", label: `All Orders (${allOrders.length})` },
-          { key: "razorpay", label: `⚡ Razorpay Online (${razorpayOrders.length})` },
-          { key: "cod", label: `💵 Pay on Delivery (${codOrders.length})` },
-          { key: "paid", label: `✅ Paid (${paidOrders.length})` },
-          { key: "pending", label: `⏳ Pending (${pendingPaymentOrders.length})` },
+          { key: "razorpay", label: `Razorpay Online (${razorpayOrders.length})` },
+          { key: "cod", label: `Pay on Delivery (${codOrders.length})` },
+          { key: "paid", label: `Paid (${paidOrders.length})` },
+          { key: "pending", label: `Pending (${pendingPaymentOrders.length})` },
         ].map((tab) => (
           <button
             key={tab.key}
+            aria-pressed={paymentFilter === tab.key}
             onClick={() => setPaymentFilter(tab.key as any)}
             className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all ${
               paymentFilter === tab.key
@@ -1378,7 +1402,7 @@ export function OrdersSection({ search: external }: { search?: string }) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredOrders.map((o) => (
+              {orderPage.rows.map((o) => (
                 <TableRow key={o._id} className="hover:bg-muted/40 transition-colors">
                   <TableCell
                     data-label="Order #"
@@ -1533,6 +1557,7 @@ export function OrdersSection({ search: external }: { search?: string }) {
               ))}
             </TableBody>
           </Table>
+          {orderPage.controls}
         </Card>
       )}
 
@@ -1548,7 +1573,7 @@ export function OrdersSection({ search: external }: { search?: string }) {
 
 // ─── Customers (Real API Data with 360° History Ledger) ─────────────────────
 
-function CustomersSection({ search: globalSearch }: { search?: string }) {
+function CustomersSection() {
   const {
     data: customers,
     loading,
@@ -1561,7 +1586,7 @@ function CustomersSection({ search: globalSearch }: { search?: string }) {
   const [sortBy, setSortBy] = useState<"spent" | "orders" | "newest" | "name">("spent");
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
 
-  const activeSearch = localSearch || globalSearch || "";
+  const activeSearch = localSearch;
 
   // Summary Metrics
   const totalClinics = customers?.length || 0;
@@ -1612,14 +1637,11 @@ function CustomersSection({ search: globalSearch }: { search?: string }) {
   return (
     <div className="space-y-6">
       {/* Top Header & Vadodara Tag */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold font-heading">Registered Doctors & Clinics</h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Complete clinic intelligence, lifetime order tracking, and month-by-month purchase
-            history.
-          </p>
-        </div>
+      <SectionBanner
+        area="Account"
+        title="Doctors & clinics"
+        description="Contact details and purchase history."
+      >
         <div className="flex items-center gap-2">
           <Badge
             variant="outline"
@@ -1636,7 +1658,7 @@ function CustomersSection({ search: globalSearch }: { search?: string }) {
             <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${loading ? "animate-spin" : ""}`} /> Refresh
           </Button>
         </div>
-      </div>
+      </SectionBanner>
 
       {/* Overview Stat Ribbons */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -1940,7 +1962,7 @@ function AnalyticsSection() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold">Analytics</h1>
+      <SectionBanner area="Reports" title="Analytics" />
       <div className="grid lg:grid-cols-2 gap-4">
         <Card className="p-5">
           <h3 className="font-semibold mb-4">Product performance</h3>

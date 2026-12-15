@@ -1,0 +1,380 @@
+/* Shared surfaces for the shop, clinic and account tools. */
+.dark .portal-shell {
+  --rise: 0 10px 24px -16px #03071099;
+  --paper: var(--card);
+  background: radial-gradient(ellipse at 85% 0%, #26344280, transparent 39rem), var(--background);
+}
+.dark .orbit-nav,
+.dark .portal-shell .depot-side {
+  background: linear-gradient(115deg, #1b2330, #273646);
+}
+.dark .orbit-marker {
+  background: linear-gradient(120deg, #c8eddc, #99d9be);
+}
+.dark .portal-welcome {
+  background: #192534;
+  border: 1px solid var(--border);
+}
+.dark .portal-art {
+  background-image:
+    linear-gradient(90deg, #192534, #192534a6 28%, #19253429),
+    url("/site/assets/img/dental-mirror.jpg");
+}
+.depot-banner {
+  --art-base: #7baca1;
+  --art-mid: #b1d8c9;
+  --art-top: #f8f6e9;
+  --gold: #b97430;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: clamp(1.3rem, 2.4vw, 2.2rem);
+  padding-right: clamp(12rem, 20vw, 20rem);
+  min-height: 9.5rem;
+  overflow: hidden;
+  border-radius: 24px;
+  border: 1px solid var(--border);
+  background:
+    radial-gradient(ellipse at 92% 120%, #b9dcd5, transparent 56%),
+    linear-gradient(110deg, #faf9f1, #e5f0e9);
+  box-shadow: var(--rise);
+}
+.dark .depot-banner {
+  --art-base: #294557;
+  --art-mid: #568e8b;
+  --art-top: #c2edda;
+  --gold: #efc492;
+  background:
+    radial-gradient(ellipse at 90% 120%, #315453, transparent 52%),
+    linear-gradient(115deg, #1c2533, #253449);
+}
+.banner-label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font: 700 0.67rem/1.4 var(--font-sans);
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  color: var(--primary);
+}
+.banner-label:before {
+  content: "";
+  width: 1.65rem;
+  height: 2px;
+  background: currentColor;
+}
+.depot-workspace .depot-banner h1 {
+  font: 500 clamp(2rem, 3.1vw, 3.05rem)/1.06 var(--font-heading);
+  letter-spacing: -0.04em;
+  margin: 0.4rem 0 0;
+  text-wrap: balance;
+}
+.banner-detail {
+  font-size: 0.88rem;
+  line-height: 1.5;
+  margin-top: 0.4rem;
+  color: var(--muted-foreground);
+}
+.banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-left: auto;
+  align-items: center;
+}
+.banner-actions button,
+.banner-actions a {
+  border-radius: 2rem;
+  min-height: 42px;
+}
+.banner-art {
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  right: 2%;
+  top: 50%;
+  transform: translateY(-50%);
+  width: clamp(10rem, 17vw, 16rem);
+  color: #376d64;
+}
+.dark .banner-art {
+  color: #a1e1c6;
+}
+.banner-stack,
+.banner-star {
+  transform-origin: center;
+  transform-box: fill-box;
+}
+.catalog-photo {
+  width: 3.7rem;
+  height: 3.7rem;
+  object-fit: contain;
+  border-radius: 1rem;
+  background: white;
+  padding: 4px;
+  flex: none;
+  border: 1px solid var(--border);
+}
+.stock-count {
+  display: inline-flex;
+  gap: 0.45rem;
+  align-items: center;
+  font-weight: 700;
+}
+.stock-count:before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #42ad82;
+  box-shadow: 0 0 0 4px #42ad821c;
+}
+.stock-count[data-empty="true"]:before {
+  background: var(--destructive);
+  box-shadow: none;
+}
+.depot-workspace :is([data-catalog], .depot-records) tbody tr:hover {
+  background: color-mix(in srgb, var(--primary) 6%, transparent);
+}
+.depot-workspace [data-catalog] td:nth-child(4) {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.depot-workspace [data-catalog] td:last-child {
+  white-space: nowrap;
+}
+.depot-workspace input[type="search"] {
+  min-height: 46px;
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: var(--rise);
+}
+.depot-workspace input::placeholder {
+  color: var(--muted-foreground);
+}
+.depot-workspace :is(input, textarea, select):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.dark .depot-workspace :is(textarea, input:not([type="checkbox"], [type="radio"]), select) {
+  background: #151d28;
+  border-color: #425165;
+  color: var(--foreground);
+}
+.editor-tabs {
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.editor-tabs button {
+  min-height: 38px;
+}
+.editor-tabs button[aria-selected="false"] {
+  background: var(--card);
+}
+.editor-tabs button:hover {
+  border-color: var(--primary);
+}
+.depot-workspace[data-section="website"] h2 {
+  font: 600 1.24rem/1.25 var(--font-heading);
+  color: var(--foreground);
+  text-transform: none;
+  letter-spacing: -0.02em;
+}
+.depot-workspace .portrait-panel {
+  background: linear-gradient(155deg, #739f913b, transparent 12rem), var(--card);
+}
+.depot-workspace :is(.payment-metrics, .depot-dash-stats) > * {
+  --tone: var(--primary);
+  min-width: 0;
+}
+.depot-workspace :is(.payment-metrics, .depot-dash-stats) > :nth-child(2) {
+  --tone: light-dark(#425e90, #aac9ff);
+}
+.depot-workspace :is(.payment-metrics, .depot-dash-stats) > :nth-child(3) {
+  --tone: light-dark(#665093, #ccbaf6);
+}
+.depot-workspace :is(.payment-metrics, .depot-dash-stats) > :nth-child(4) {
+  --tone: light-dark(#885722, #edc18e);
+}
+.depot-workspace .payment-metrics > *,
+.depot-workspace .depot-dash-stats .portal-card {
+  background:
+    linear-gradient(120deg, color-mix(in srgb, var(--tone) 8%, transparent), transparent 80%),
+    var(--card);
+  border-color: var(--border);
+  overflow-wrap: anywhere;
+  box-shadow: var(--rise);
+}
+.depot-workspace .payment-metrics > * > div {
+  color: var(--muted-foreground);
+}
+.depot-workspace .payment-metrics > * > div:nth-child(2) {
+  font-weight: 600;
+  color: var(--tone);
+  letter-spacing: -0.03em;
+}
+.depot-workspace .depot-dash-stats .portal-card > div:first-child > div:first-child {
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 13%, transparent);
+  border-radius: 14px;
+}
+.assistant-launch {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  box-shadow: 0 6px 18px #07152233;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+@media (hover: hover) {
+  .assistant-launch:hover {
+    transform: translateY(-3px) rotate(-7deg);
+  }
+}
+@media (min-width: 1001px) {
+  .depot-workspace :is(.depot-records, [data-catalog]) :is(th, td):first-child {
+    padding-left: 1.3rem;
+  }
+  .depot-workspace :is(.depot-records, [data-catalog]) :is(th, td):last-child {
+    padding-right: 1.3rem;
+  }
+  .depot-workspace :is(.depot-records, [data-catalog]) th {
+    height: 46px;
+    font-weight: 700;
+  }
+}
+@media (max-width: 1000px) {
+  .depot-banner {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    padding-right: 11rem;
+  }
+  .banner-actions {
+    margin-left: 0;
+  }
+  .depot-workspace .depot-records tbody tr {
+    border-block-end: 1px solid var(--border);
+  }
+  .depot-records td[data-label="Actions"] > div {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .depot-workspace .depot-records td[data-label="Order #"] {
+    grid-column: span 2;
+    font-size: 0.88rem;
+  }
+  .depot-workspace .depot-records td[data-label="Order #"]:before {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .depot-banner {
+    padding: 1.1rem;
+    border-radius: 19px;
+    min-height: 7rem;
+  }
+  .banner-art {
+    width: 6rem;
+    top: 3rem;
+    right: 0.3rem;
+  }
+  .banner-copy {
+    width: 100%;
+    padding-right: 4.6rem;
+  }
+  .depot-workspace .depot-banner h1 {
+    font-size: 1.85rem;
+  }
+  .banner-detail {
+    font-size: 0.8rem;
+  }
+  .banner-actions {
+    gap: 0.4rem;
+    width: 100%;
+  }
+  .banner-actions > div {
+    flex-wrap: wrap;
+  }
+  .banner-actions :is(button, a) {
+    padding-inline: 0.75rem;
+    font-size: 0.79rem;
+    white-space: normal;
+  }
+  .payment-metrics {
+    gap: 0.6rem;
+  }
+  .payment-metrics > * {
+    padding: 0.85rem;
+  }
+  .payment-metrics > * > div:nth-child(2) {
+    font-size: clamp(1rem, 5vw, 1.5rem);
+  }
+  .editor-tabs {
+    flex-wrap: nowrap;
+  }
+  .depot-workspace [data-catalog] td:nth-child(4) {
+    white-space: normal;
+  }
+  .depot-workspace :is(textarea, select, input:not([type="checkbox"])) {
+    font-size: 16px;
+  }
+  .portal-toolbar[data-floating]::before {
+    backdrop-filter: none;
+    background: var(--background);
+  }
+}
+@media (max-width: 374px) {
+  .banner-art {
+    width: 4.25rem;
+    top: 2.3rem;
+  }
+  .banner-copy {
+    padding-right: 0;
+  }
+  .depot-workspace .depot-banner h1 {
+    font-size: 1.6rem;
+    padding-right: 3.4rem;
+    overflow-wrap: normal;
+  }
+  .banner-actions > :is(button, a) {
+    flex: auto;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .banner-stack {
+    animation: unfold 0.58s cubic-bezier(0.21, 0.8, 0.32, 1.18) both;
+  }
+  .banner-star {
+    animation: glint 0.5s 0.28s ease-out both;
+  }
+  @keyframes unfold {
+    from {
+      opacity: 0;
+      transform: translateY(14px) rotate(-10deg) scale(0.86);
+    }
+  }
+  @keyframes glint {
+    from {
+      opacity: 0;
+      transform: scale(0.72);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

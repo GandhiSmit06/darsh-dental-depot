@@ -1,5 +1,6 @@
 "use client";
 
+import { SectionBanner } from "@/components/dashboard/SectionBanner";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
@@ -34,7 +35,7 @@ const LIST_LABELS: Record<string, { title: string; hint: string }> = {
     title: "Product categories",
     hint: "Cards on the home page and catalog filters. The id must match a product category name in lowercase with dashes (e.g. “Impression Materials” → impression-materials).",
   },
-  brands: { title: "Brands", hint: "Brand marquee and the Brands page." },
+  brands: { title: "Brand list", hint: "Brand marquee and the Brands page." },
   testimonials: { title: "Testimonials", hint: "Doctor reviews on the home page." },
   faqs: { title: "FAQs", hint: "Questions and answers on the home page." },
 };
@@ -164,14 +165,11 @@ export function WebsiteContentEditor() {
 
   return (
     <div className="space-y-5 pb-24">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">Website content</h1>
-          <p className="text-sm text-muted-foreground">
-            Edit the text, images and details on the public website. Products come from the Products
-            section.
-          </p>
-        </div>
+      <SectionBanner
+        area="Storefront"
+        title="Website content"
+        description="Edit public pages, contact details and images."
+      >
         {page && (
           <Button asChild variant="outline" size="sm" className="self-start sm:self-auto">
             <a href={page.path} target="_blank" rel="noopener">
@@ -179,9 +177,9 @@ export function WebsiteContentEditor() {
             </a>
           </Button>
         )}
-      </div>
+      </SectionBanner>
 
-      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="tablist">
+      <div className="editor-tabs -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="tablist">
         {tabs.map((t) => (
           <button
             key={t.id}

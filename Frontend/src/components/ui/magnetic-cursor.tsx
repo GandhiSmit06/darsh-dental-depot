@@ -486,7 +486,7 @@ export const MagneticCursor: FC<MagneticCursorProps> = ({
       {/* Outer Magnetic Ring / Snapping Capsule */}
       <div
         ref={ringRef}
-        className="fixed top-0 left-0 z-[99999] pointer-events-none select-none will-change-[transform,width,height,border-radius] border border-primary/40 dark:border-[#3FD1B3]/45 bg-primary/5 dark:bg-[#12A488]/10 rounded-full"
+        className="fixed top-0 left-0 z-[99999] pointer-events-none select-none will-change-[transform,width,height,border-radius] border border-primary/40 dark:border-primary/45 bg-primary/5 dark:bg-primary/10 rounded-full"
         style={{
           width: cursorSize,
           height: cursorSize,
@@ -496,7 +496,7 @@ export const MagneticCursor: FC<MagneticCursorProps> = ({
       {/* Inner Precision Dot */}
       <div
         ref={dotRef}
-        className="fixed top-0 left-0 z-[99999] pointer-events-none select-none will-change-[transform] w-1.5 h-1.5 rounded-full bg-[#0284c7] dark:bg-[#3FD1B3] shadow-[0_0_8px_rgba(2,132,199,0.8)] dark:shadow-[0_0_8px_rgba(63,209,179,0.9)]"
+        className="fixed top-0 left-0 z-[99999] pointer-events-none select-none will-change-[transform] w-1.5 h-1.5 rounded-full bg-[#0284c7] dark:bg-primary shadow-[0_0_8px_rgba(2,132,199,0.8)] dark:shadow-[0_0_8px_rgba(63,209,179,0.9)]"
         aria-hidden="true"
       />
       {children}

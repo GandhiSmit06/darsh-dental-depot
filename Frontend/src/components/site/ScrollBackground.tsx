@@ -52,9 +52,9 @@ export function ScrollBackground() {
         <defs>
           {/* Dark Gradients */}
           <linearGradient id="dark-bg-grad" x1="0" y1="0" x2="1" y2="1">
-            <stop stopColor="#070B0A" />
-            <stop offset=".55" stopColor="#0A1713" />
-            <stop offset="1" stopColor="#030706" />
+            <stop stopColor="#10151e" />
+            <stop offset=".55" stopColor="#1b2330" />
+            <stop offset="1" stopColor="#0b1018" />
           </linearGradient>
           <radialGradient id="dark-mint-aura">
             <stop stopColor="#12A488" stopOpacity=".32" />
@@ -127,7 +127,7 @@ export function ScrollBackground() {
       {/* ─── Static / Subtle Ambient Base Background ─── */}
       <div className="absolute inset-0 w-full h-full">
         {/* Dark Mode Background Fill */}
-        <div className="hidden dark:block absolute inset-0 bg-[#070B0A]" />
+        <div className="hidden dark:block absolute inset-0 bg-background" />
         {/* Light Mode Background Fill */}
         <div className="block dark:hidden absolute inset-0 bg-[#F8FAFC]" />
 

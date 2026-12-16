@@ -1087,12 +1087,14 @@ h2.title em{font-style:normal;color:var(--slate)}
 :root.dark #themeBtn .sun {display:block}
 :root.dark .site-header {background:rgba(16,21,30,.96)}
 :root.dark :is(.announce,.dark-section,.site-footer,.toast) {background:#0b1018}
-:root.dark :is(.float-card,.p-card .pc-stock,.p-card .pc-wa,.cat-card .cc-arrow) {background:var(--white)}
+:root.dark :is(.p-card .pc-stock,.p-card .pc-wa,.cat-card .cc-arrow) {background:var(--white)}
 :root.dark :is(.main-nav a.active,.btn:not(.btn-outline,.btn-wa),.pc-off,.cart-head h3 .cnt,.add-btn:not(:disabled):hover,.faq-item.open .f-ico,.cat-card:hover .cc-arrow) {background:var(--mint);color:#10292b;border-color:var(--mint)}
 :root.dark .main-nav a:not(.active):hover {background:var(--mint-3)}
 :root.dark :is(.btn-wa,.add-btn.added,.badge) {background:#166c45;color:#fff}
 :root.dark :is(.pc-wa svg,.hero-note svg,.wa-note svg) {color:#84d9aa}
 :root.dark .hero::before {opacity:.26}
+:root.dark :is(.hours-table .closed td:last-child,.field label .req,.stat-card .sc-delta.down){color:#ffac91}
+:root.dark :is(.t-card .t-ava,.q-item button){background:var(--mint);color:#10292b}
 :root.dark .switch input:checked+.track {background:#3c867c}
 select option,select optgroup {background-color:#fffefa;color:#152a2c}
 :root.dark select, :root.dark option, :root.dark optgroup {background-color:#252f3e;color:#f8f5ee;color-scheme:dark}

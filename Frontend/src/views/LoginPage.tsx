@@ -347,7 +347,7 @@ export default function LoginPage() {
                       type="button"
                       onClick={() => handleSendOtp()}
                       disabled={otpSending}
-                      className="font-bold text-[#0284c7] dark:text-primary hover:underline inline-flex items-center gap-1"
+                      className="font-bold text-primary hover:underline inline-flex items-center gap-1"
                     >
                       <RotateCcw className="h-3 w-3" />
                       Resend OTP
@@ -399,7 +399,7 @@ export default function LoginPage() {
                 </Label>
                 <Link
                   href="/forgot-password"
-                  className="text-[11px] text-[#0284c7] dark:text-primary font-semibold hover:underline"
+                  className="text-[11px] text-primary font-semibold hover:underline"
                 >
                   Forgot password?
                 </Link>
@@ -485,10 +485,7 @@ export default function LoginPage() {
 
         <p className="text-xs text-slate-500 dark:text-slate-400">
           New doctor or clinic in Vadodara?{" "}
-          <Link
-            href="/register"
-            className="text-[#0284c7] dark:text-primary font-bold hover:underline"
-          >
+          <Link href="/register" className="text-primary font-bold hover:underline">
             Register your clinic
           </Link>
         </p>

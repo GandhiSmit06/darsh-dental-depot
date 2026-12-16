@@ -190,6 +190,7 @@ main:has(> .clinic-entry) {
   }
   .clinic-entry .portal-form > div > .border-t {
     margin-top: 0.7rem;
+    padding-inline-end: max(0px, calc(54px - 5vw));
     padding-top: 0.65rem;
   }
   .clinic-entry .portal-form-register > div > .border-t > div {
@@ -198,6 +199,7 @@ main:has(> .clinic-entry) {
   .clinic-entry .portal-form-register > div > .border-t {
     font-size: 0.75rem;
   }
+
   body:has(.clinic-entry) .depot-chat {
     right: 0.5rem;
     bottom: 0.5rem;

@@ -92,6 +92,10 @@ main {
   color: #c4e7db;
   margin-bottom: 12px;
 }
+.shop-hero .eyebrow::before {
+  background: currentColor;
+  opacity: .55;
+}
 .shop-hero h1 {
   font-size: clamp(32px, 3.2vw, 48px);
   letter-spacing: -0.037em;

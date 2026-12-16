@@ -131,7 +131,7 @@ export function Navbar() {
               </button>
             ) : (
               <Link href="/register" className="depot-action">
-                Register clinic
+                Register<span className="max-[390px]:hidden"> clinic</span>
               </Link>
             )}
             <button

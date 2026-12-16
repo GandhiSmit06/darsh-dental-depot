@@ -73,6 +73,7 @@ export function ProductCard({ product: p, onAdd, onWishlist }: ProductCardProps)
         <div className="aspect-[4/3] overflow-hidden rounded-xl bg-white p-4">
           <img
             loading="lazy"
+            decoding="async"
             referrerPolicy="no-referrer"
             src={
               p.imageUrl || p.image || p.images?.[0] || "/site/assets/img/brand/logo-mark-512.png"

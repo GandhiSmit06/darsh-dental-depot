@@ -888,20 +888,24 @@ export function ProductsSection({ search: external }: { search?: string }) {
 
   const [scope, setScope] = useState("All");
   const [preview, setPreview] = useState<ShopProduct | null>(null);
-  const demoCount = products?.filter((p) => p.sample).length || 0;
-  const filteredProducts =
-    products?.filter((p) => {
-      if (scope !== "All" && Boolean(p.sample) !== (scope === "Training")) return false;
-      if (!search) return true;
-      const s = search.toLowerCase();
-      return (
-        p.name.toLowerCase().includes(s) ||
-        p.sku?.toLowerCase().includes(s) ||
-        p.brand?.toLowerCase().includes(s) ||
-        p.category?.toLowerCase().includes(s)
-      );
-    }) || [];
-
+  const demoCount = useMemo(() => products?.filter((p) => p.sample).length || 0, [products]);
+  const index = useMemo(
+    () =>
+      products?.map((p) =>
+        [p.name, p.sku, p.brand, p.category].map((field) => field?.toLowerCase()),
+      ),
+    [products],
+  );
+  const filteredProducts = useMemo(() => {
+    const term = search.toLowerCase();
+    return (
+      products?.filter(
+        (p, i) =>
+          (scope === "All" || Boolean(p.sample) === (scope === "Training")) &&
+          (!term || index?.[i].some((field) => field?.includes(term))),
+      ) || []
+    );
+  }, [products, index, scope, search]);
   const page = usePages(filteredProducts, JSON.stringify([scope, search]));
   const handleEdit = (p: ShopProduct) => {
     setEditingProduct(p);
@@ -1145,15 +1149,30 @@ function InventorySection() {
   } = useApiData<ShopInventoryItem[]>(shopApi.getInventory);
 
   const [shopOnly, setShopOnly] = useState(false);
-  const inventory = shopOnly ? allInventory?.filter((p) => p.status !== "Training") : allInventory;
-  const filteredInventory =
-    inventory?.filter((p) => {
-      if (group !== "All" && group !== stockGroup(p)) return false;
-      if (!search) return true;
-      const s = search.toLowerCase();
-      return p.productName.toLowerCase().includes(s) || p.sku?.toLowerCase().includes(s);
-    }) || [];
-
+  const inventory = useMemo(
+    () => (shopOnly ? allInventory?.filter((p) => p.status !== "Training") : allInventory),
+    [allInventory, shopOnly],
+  );
+  const counts = useMemo(() => {
+    const totals: Record<string, number> = { All: inventory?.length || 0 };
+    for (const item of inventory || []) {
+      const key = stockGroup(item);
+      totals[key] = (totals[key] || 0) + 1;
+    }
+    return totals;
+  }, [inventory]);
+  const filteredInventory = useMemo(() => {
+    const term = search.toLowerCase();
+    return (
+      inventory?.filter(
+        (p) =>
+          (group === "All" || group === stockGroup(p)) &&
+          (!term ||
+            p.productName.toLowerCase().includes(term) ||
+            p.sku?.toLowerCase().includes(term)),
+      ) || []
+    );
+  }, [inventory, group, search]);
   const page = usePages(filteredInventory, JSON.stringify([group, search, shopOnly]));
   return (
     <div className="space-y-5">
@@ -1183,10 +1202,7 @@ function InventorySection() {
       <div className="stock-groups">
         {["All", "In stock", "Low stock", "Empty"].map((label) => (
           <button key={label} aria-pressed={group === label} onClick={() => setGroup(label)}>
-            {label}{" "}
-            <b>
-              {(inventory || []).filter((p) => label === "All" || stockGroup(p) === label).length}
-            </b>
+            {label} <b>{counts[label] || 0}</b>
           </button>
         ))}
       </div>

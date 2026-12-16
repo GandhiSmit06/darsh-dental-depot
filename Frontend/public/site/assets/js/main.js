@@ -429,7 +429,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const mm = document.getElementById('mobileMenu');
   const dockMenu = document.getElementById('dockMenu');
   if (['about','contact'].includes(page)) dockMenu?.setAttribute('aria-current','page');
-  import('./glass-nav.js').then(({installGlassNavigation})=>{
+  import('./glass-nav.js?v=fast1').then(({installGlassNavigation})=>{
     document.querySelectorAll('.glass-strip').forEach(installGlassNavigation);
   }).catch(()=>{}); // Native links still work if the gesture module is unavailable.
   let opener;

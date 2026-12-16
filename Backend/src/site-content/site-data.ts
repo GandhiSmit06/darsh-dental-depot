@@ -10,8 +10,8 @@ import {
 } from "./content";
 import { defaultSettings, type Category } from "./defaults";
 
-export async function getSiteData() {
-  const [overrides, catalog] = await Promise.all([getContentOverrides(), getCatalogProducts()]);
+export async function getSiteData(saved = getContentOverrides()) {
+  const [overrides, catalog] = await Promise.all([saved, getCatalogProducts()]);
   const practice = samples();
   const products = [...(catalog ?? []), ...practice];
   const configured = resolveList(overrides, "categories");
@@ -25,15 +25,14 @@ export async function getSiteData() {
   const usedIds = [...new Set(products.map((p) => p.cat))];
   const categories: Category[] = usedIds.map((id) => {
     const c = byId.get(id);
+    if (c) return { ...c, id };
     const items = products.filter((p) => p.cat === id);
-    return c
-      ? { ...c, id }
-      : {
-          id,
-          name: id.replace(/-/g, " ").replace(/\b\w/g, (m) => m.toUpperCase()),
-          img: items[0]?.img ?? "",
-          blurb: `${items.length} product${items.length === 1 ? "" : "s"} in stock`,
-        };
+    return {
+      id,
+      name: id.replace(/-/g, " ").replace(/\b\w/g, (m) => m.toUpperCase()),
+      img: items[0]?.img ?? "",
+      blurb: `${items.length} product${items.length === 1 ? "" : "s"} in stock`,
+    };
   });
 
   const settings = resolveSettings(overrides);
@@ -55,9 +54,9 @@ export async function getSiteData() {
   return data;
 }
 
-export async function buildSiteDataScript(): Promise<string> {
-  const data = await getSiteData();
-  const js = `const DDD = ${JSON.stringify(data)};
+export async function buildSiteDataScript(saved = getContentOverrides()): Promise<string> {
+  const data = await getSiteData(saved);
+  const js = `const DDD = JSON.parse(${JSON.stringify(JSON.stringify(data))});
 DDD.money = n => '₹' + Number(n).toLocaleString('en-IN');
 DDD.off = p => p.mrp > p.price ? Math.round((1 - p.price / p.mrp) * 100) : 0;
 DDD.wa = text => 'https://wa.me/' + DDD.phoneRaw + '?text=' + encodeURIComponent(text);

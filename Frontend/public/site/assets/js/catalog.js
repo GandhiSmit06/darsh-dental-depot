@@ -109,14 +109,17 @@ function mountCatalog(signal) {
     if (page > 1) url.searchParams.set("page", page);
     if (url.href !== location.href) history.replaceState(history.state, "", url);
   }
+  let lastVisible = [];
   function render() {
     const q = match(input.value);
+    const ceiling = Number(price.value),
+      inStock = stock.checked;
     const list = products.filter(
       (p) =>
         (!cats.size || cats.has(p.cat)) &&
         (!brands.size || brands.has(p.brand)) &&
-        p.price <= Number(price.value) &&
-        (!stock.checked || p.stock !== "out") &&
+        p.price <= ceiling &&
+        (!inStock || p.stock !== "out") &&
         q(p),
     );
     switch (sort.value) {
@@ -143,7 +146,10 @@ function mountCatalog(signal) {
     page = Math.min(page, pages || 1);
     const start = (page - 1) * pageSize;
     const visible = list.slice(start, start + pageSize);
-    grid.innerHTML = visible.map(productCard).join("");
+    if (visible.length !== lastVisible.length || visible.some((p, i) => p !== lastVisible[i])) {
+      grid.innerHTML = visible.map(productCard).join("");
+      lastVisible = visible;
+    }
     if (!highlighted && highlight) {
       highlighted = true;
       const card = grid.children[visible.findIndex((p) => p.id === highlight)];

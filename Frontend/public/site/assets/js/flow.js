@@ -80,8 +80,9 @@ function bindContent(signal) {
         const step = (t) => {
           const k = Math.min((t - t0) / dur, 1),
             eased = 1 - Math.pow(1 - k, 3);
-          el.textContent =
+          const value =
             (Number.isInteger(end) ? Math.round(end * eased) : (end * eased).toFixed(1)) + suffix;
+          if (el.textContent !== value) el.textContent = value;
           if (!signal.aborted && k < 1) requestAnimationFrame(step);
         };
         requestAnimationFrame(step);
@@ -120,6 +121,17 @@ document.addEventListener("DOMContentLoaded", () => {
   const routes = ["/", "/products", "/brands", "/about", "/location", "/contact"];
   const css = document.querySelector('link[href*="/store.css"]');
   const cache = new Map();
+  for (const [path, html] of Object.entries(DDD.pages || {})) {
+    if (training && routes.indexOf(path) >= 3) continue;
+    const raw = training
+      ? html.replace('<html lang="en">', '<html lang="en" data-training>')
+      : html;
+    cache.set(path + (training ? "?trial=1" : ""), {
+      time: Date.now(),
+      html: Promise.resolve(raw),
+    });
+  }
+  delete DDD.pages;
   let scope,
     version = 0,
     current = new URL(location.href);
@@ -153,45 +165,79 @@ document.addEventListener("DOMContentLoaded", () => {
   function read(url) {
     const key = url.pathname + (training ? "?trial=1" : "");
     let entry = cache.get(key);
-    if (!entry || Date.now() - entry.time > 30000) {
-      const html = fetch(key)
+    if (!entry || (Date.now() - entry.time > 300000 && !entry.pending)) {
+      const next = { time: Date.now(), pending: true };
+      next.html = fetch(key)
         .then((res) => {
           if (!res.ok || res.redirected) throw Error("Unavailable");
           return res.text();
         })
+        .then((raw) => {
+          next.pending = false;
+          cache.set(key, next);
+          return raw;
+        })
         .catch((error) => {
-          cache.delete(key);
+          if (entry === next) cache.delete(key);
+          else entry.pending = false;
           throw error;
         });
-      entry = { time: Date.now(), html };
-      cache.set(key, entry);
+      if (!entry) {
+        entry = next;
+        cache.set(key, next);
+      } else {
+        entry.pending = true;
+        next.html.catch(() => {});
+      }
     }
     return entry.html;
   }
-  let refreshedAt = Date.now();
+  let refreshedAt = Date.now(),
+    pendingStock,
+    refreshing = false;
   async function freshStock(url) {
-    if (training || routes.indexOf(url.pathname) > 2 || Date.now() - refreshedAt < 60000) return;
+    if (
+      training ||
+      refreshing ||
+      document.hidden ||
+      routes.indexOf(url.pathname) > 2 ||
+      Date.now() - refreshedAt < 50000
+    )
+      return;
+    refreshing = true;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 1800);
     try {
-      const res = await fetch("/site-data.js?format=json", {
+      const res = await fetch("/site-data.js?format=stock", {
         signal: controller.signal,
         cache: "no-store",
       });
-      if (res.ok) return await res.json();
+      if (res.ok) {
+        const stock = await res.json();
+        if (stock.catalogAvailable) {
+          pendingStock = stock;
+          refreshedAt = Date.now();
+        }
+      }
     } catch {
       /* Keep the last catalogue when the network is unavailable. */
     } finally {
+      refreshing = false;
       clearTimeout(timer);
     }
+  }
+  if (!training) {
+    setInterval(() => freshStock(new URL(location.href)), 55000);
+    document.addEventListener("visibilitychange", () => freshStock(new URL(location.href)));
   }
   async function visit(url, back = false) {
     const id = ++version;
     const old = document.querySelector("main");
     const direction = routes.indexOf(url.pathname) < routes.indexOf(current.pathname) ? -1 : 1;
+    const previousScroll = window.scrollY;
     old.setAttribute("aria-busy", "true");
     try {
-      const [raw, stock] = await Promise.all([read(url), freshStock(url)]);
+      const raw = await read(url);
       if (id !== version) return;
       const doc = new DOMParser().parseFromString(raw, "text/html");
       const main = doc.querySelector("main");
@@ -202,30 +248,35 @@ document.addEventListener("DOMContentLoaded", () => {
       )
         throw Error("Invalid page");
       if (!back) {
-        history.replaceState({ ...history.state, scroll: scrollY }, "");
+        history.replaceState({ ...history.state, scroll: previousScroll }, "");
         history.pushState({}, "", url);
       }
       document.dispatchEvent(new Event("store-leave"));
       scope.abort();
+      const stock = pendingStock;
+      pendingStock = undefined;
       if (stock?.catalogAvailable) {
-        refreshedAt = Date.now();
-        DDD.products = stock.products;
+        DDD.products = stock.showSamples
+          ? stock.products.concat(DDD.products.filter((p) => p.sample))
+          : stock.products;
         DDD.categories = stock.categories;
         DDD.catalogAvailable = true;
-        const byId = new Map(stock.products.map((p) => [p.id, p]));
+        const byId = new Map(DDD.products.map((p) => [p.id, p]));
         DDD.product = (id) => byId.get(id);
         Shop = createStore();
         renderCartBadge();
         renderCart();
       }
       document.body.style.overflow = "";
-      css.media = doc.querySelector('link[href*="/store.css"]').media;
+      const media = doc.querySelector('link[href*="/store.css"]').media;
+      if (css.media !== media) css.media = media;
       document.body.dataset.page = doc.body.dataset.page;
       document.title = doc.title;
       const meta = 'meta[name="description"]';
       document.querySelector(meta).content = doc.querySelector(meta).content;
       old.replaceWith(main);
       mount();
+      void freshStock(url);
       main.tabIndex = -1;
       main.focus({ preventScroll: true });
       const target = document.getElementById(url.hash.slice(1));
@@ -291,7 +342,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const a = e.target.closest(".glass-strip a[href]");
     if (!a || navigator.connection?.saveData) return;
     const url = new URL(a.href);
-    if (eligible(url) && url.pathname !== location.pathname) read(url).catch(() => {});
+    if (eligible(url) && url.pathname !== location.pathname) {
+      void freshStock(url);
+      read(url).catch(() => {});
+    }
   }
   document.addEventListener("pointerover", warm, { passive: true });
   document.addEventListener("focusin", warm);

@@ -15,15 +15,24 @@ function createStore() {
     brandCounts.set(p.brand, (brandCounts.get(p.brand) || 0) + 1);
     const category = categories.get(p.cat);
     category?.items.push(p);
-    search.set(p, norm([p.name, p.brand, category?.name, p.sku].join(" ")));
   }
   const makers = Array.from(brandCounts.keys()).sort((a, b) => a.localeCompare(b, "en"));
+  const makerByName = new Map(makers.map((name) => [norm(name), name]));
+  function indexed(p) {
+    if (!search.has(p))
+      search.set(p, norm([p.name, p.brand, categories.get(p.cat)?.name, p.sku].join(" ")));
+    return search.get(p);
+  }
   const match = (query) => {
     const needle = norm(query);
-    const exactBrand = needle && makers.find((b) => norm(b) === needle);
+    const exactBrand = needle && makerByName.get(needle);
     if (exactBrand) return (p) => p.brand === exactBrand;
+    if (!needle) return () => true;
     const words = needle.split(" ").filter(Boolean);
-    return (p) => words.every((word) => search.get(p).includes(word));
+    return (p) => {
+      const value = indexed(p);
+      return words.every((word) => value.includes(word));
+    };
   };
   const count = (n) => n.toLocaleString("en-IN") + (n === 1 ? " product" : " products");
   const shot = (p, alt = "", lazy = true) =>
@@ -31,6 +40,16 @@ function createStore() {
   let pageSignal;
   function start(signal) {
     pageSignal = signal;
+    if (window.requestIdleCallback && search.size < DDD.products.length) {
+      let cursor = 0;
+      function prepare(deadline) {
+        if (signal.aborted) return;
+        while (cursor < DDD.products.length && deadline.timeRemaining() > 2)
+          indexed(DDD.products[cursor++]);
+        if (cursor < DDD.products.length) window.requestIdleCallback(prepare);
+      }
+      window.requestIdleCallback(prepare);
+    }
     const mode = $("catalogMode");
     if (mode) {
       mode.innerHTML = training
@@ -99,9 +118,10 @@ function createStore() {
     head.append(controls);
     const [prev, next] = controls.children;
     function sync() {
-      controls.hidden = rail.scrollWidth <= rail.clientWidth + 1;
-      prev.disabled = rail.scrollLeft < 2;
-      next.disabled = rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 2;
+      const { scrollLeft, scrollWidth, clientWidth } = rail;
+      controls.hidden = scrollWidth <= clientWidth + 1;
+      prev.disabled = scrollLeft < 2;
+      next.disabled = scrollLeft + clientWidth >= scrollWidth - 2;
     }
     [prev, next].forEach((btn, i) =>
       btn.addEventListener("click", () =>
@@ -115,7 +135,7 @@ function createStore() {
     const observer = new ResizeObserver(sync);
     observer.observe(rail);
     pageSignal.addEventListener("abort", () => observer.disconnect());
-    sync();
+    // ResizeObserver measures once after all rails are mounted.
   }
   function home() {
     document
@@ -284,8 +304,13 @@ function createStore() {
       if (brand) add(shopURL("/products", { brand }), brand, "Brand");
       const category = Array.from(categories.values()).find((c) => norm(c.name).includes(q));
       if (category) add(shopURL("/products", { cat: category.id }), category.name, "Category");
-      for (const p of DDD.products.filter(match(input.value)).slice(0, 4))
+      const accepts = match(input.value);
+      let found = 0;
+      for (const p of DDD.products) {
+        if (!accepts(p)) continue;
         add(productURL(p), p.name, DDD.money(p.price), p);
+        if (++found === 4) break;
+      }
       add(shopURL("/products", { q: input.value.trim() }), "Search all products", "↗");
       panel.innerHTML = options.join("");
       panel.hidden = false;

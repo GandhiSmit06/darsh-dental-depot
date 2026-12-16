@@ -7,7 +7,7 @@ import { usePages } from "@/components/dashboard/usePages";
 
 import { ProfileSettings } from "@/components/dashboard/ProfileSettings";
 import { RedirectTo } from "@/components/RedirectTo";
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { AccessDenied } from "@/components/dashboard/AccessDenied";
 import {
   LayoutDashboard,
@@ -420,23 +420,29 @@ function Browse() {
   const [category, setCategory] = useState("");
   const [available, setAvailable] = useState(false);
   const [sort, setSort] = useState("");
-  const categories = Array.from(
-    new Set((products || []).map((p) => p.category).filter(Boolean)),
-  ).sort();
-  const matches = (products || []).filter(
-    (p) =>
-      (!available || p.stock > 0) &&
-      (!category || p.category === category) &&
-      [p.name, p.brand, p.category, p.sku]
-        .join(" ")
-        .toLowerCase()
-        .includes(search.trim().toLowerCase()),
+  const categories = useMemo(
+    () => Array.from(new Set((products || []).map((p) => p.category).filter(Boolean))).sort(),
+    [products],
   );
-  if (sort)
-    matches.sort(
-      (a, b) =>
-        ((a.price ?? a.sellingPrice) - (b.price ?? b.sellingPrice)) * (sort === "asc" ? 1 : -1),
+  const index = useMemo(
+    () => (products || []).map((p) => [p.name, p.brand, p.category, p.sku].join(" ").toLowerCase()),
+    [products],
+  );
+  const matches = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    const rows = (products || []).filter(
+      (p, i) =>
+        (!available || p.stock > 0) &&
+        (!category || p.category === category) &&
+        (!term || index[i].includes(term)),
     );
+    if (sort)
+      rows.sort(
+        (a, b) =>
+          ((a.price ?? a.sellingPrice) - (b.price ?? b.sellingPrice)) * (sort === "asc" ? 1 : -1),
+      );
+    return rows;
+  }, [products, index, search, available, category, sort]);
   const page = usePages(matches, JSON.stringify([search, category, available, sort]));
   return (
     <div className="space-y-5">

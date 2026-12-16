@@ -464,7 +464,18 @@ async function readPages(
 // The public schema can lag behind a frontend deployment. Track only
 // whether the write-only cost input exists, never a seller's private cost.
 let privateCostsAvailable: boolean | undefined;
-async function trainingProducts(): Promise<ProductResponse[]> {
+let trainingCache: { until: number; rows: Promise<ProductResponse[]> } | undefined;
+function trainingProducts() {
+  if (!trainingCache || trainingCache.until < Date.now()) {
+    const rows = loadTrainingProducts().catch((error) => {
+      if (trainingCache?.rows === rows) trainingCache = undefined;
+      throw error;
+    });
+    trainingCache = { rows, until: Date.now() + 300000 };
+  }
+  return trainingCache.rows;
+}
+async function loadTrainingProducts(): Promise<ProductResponse[]> {
   const response = await fetch("/site-data.js?format=training");
   if (!response.ok) throw new Error("Could not load training products");
   const rows: {
@@ -1540,7 +1551,7 @@ export const shopApi = {
   },
 
   getInventory: async () => {
-    const practice = await trainingProducts().catch(() => []);
+    const loadingPractice = trainingProducts().catch(() => []);
     const products = await readPages((from, to) =>
       supabase
         .from("products")
@@ -1565,6 +1576,7 @@ export const shopApi = {
       stock: p.stock,
       status: p.status,
     }));
+    const practice = await loadingPractice;
     const samples = practice.map((p) => ({
       _id: p._id,
       sku: p.sku!,

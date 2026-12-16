@@ -59,9 +59,13 @@ function getMeta(root: HTMLElement) {
 }
 
 /** Render a page with saved overrides applied. */
-export async function renderSitePage(templates: SiteTemplates, page: SitePage): Promise<string> {
+export async function renderSitePage(
+  templates: SiteTemplates,
+  page: SitePage,
+  saved?: Record<string, string>,
+): Promise<string> {
   const template = readTemplate(templates, page);
-  const overrides = await getContentOverrides();
+  const overrides = saved ?? (await getContentOverrides());
   if (!Object.keys(overrides).some((k) => k.startsWith(`${page}.`))) return template;
   const root = parse(template, { comment: true });
 

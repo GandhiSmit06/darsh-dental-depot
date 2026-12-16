@@ -1198,3 +1198,11 @@ body:is([data-page="products"], [data-page="brands"]) .page-hero {
     max-width: 1320px;
   }
 }
+
+/* Keep image decoding and hover repaints inside the existing clipped card. */
+.p-card {
+  contain: layout paint style;
+}
+.p-card .pc-media {
+  contain: size layout paint;
+}

@@ -22,15 +22,20 @@ export function installGlassNavigation(bar) {
       bar.removeAttribute("data-glass-ready");
       return;
     }
-    bar.style.setProperty("--lens-x", tab.offsetLeft + "px");
-    bar.style.setProperty("--lens-size", tab.offsetWidth + "px");
-    bar.setAttribute("data-glass-ready", "");
+    const x = tab.offsetLeft + "px",
+      size = tab.offsetWidth + "px";
+    bar.style.setProperty("--lens-x", x);
+    bar.style.setProperty("--lens-size", size);
+    if (!bar.hasAttribute("data-glass-ready")) bar.setAttribute("data-glass-ready", "");
   }
 
   function sync() {
     if (!press?.drag) light(current());
   }
+  let frame = 0;
   function reset(restore = true) {
+    cancelAnimationFrame(frame);
+    frame = 0;
     press = undefined;
     bar.removeAttribute("data-sliding");
     bar.style.removeProperty("--pull");
@@ -78,10 +83,18 @@ export function installGlassNavigation(bar) {
     if (dest === index && Math.abs(dx) >= 30)
       dest = Math.min(tabs.length - 1, Math.max(0, index + Math.sign(dx)));
     press.target = out ? undefined : tabs[dest];
-    if (press.target !== lit) light(press.target || current());
-    bar.style.setProperty("--glow", e.clientX - press.left + "px");
+    press.glow = e.clientX - press.left;
     const delta = e.clientX - boxes[dest].left - boxes[dest].width / 2;
-    bar.style.setProperty("--pull", out ? "0px" : Math.max(-8, Math.min(8, delta * 0.22)) + "px");
+    press.pull = out ? 0 : Math.max(-8, Math.min(8, delta * 0.22));
+    if (!frame)
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        if (!press) return;
+        const target = press.target || current();
+        if (target !== lit) light(target);
+        bar.style.setProperty("--glow", press.glow + "px");
+        bar.style.setProperty("--pull", press.pull + "px");
+      });
   }
   bar.addEventListener("pointermove", move, { signal });
   bar.addEventListener(
@@ -157,6 +170,7 @@ export function installGlassNavigation(bar) {
   tabs.forEach((t) => resize.observe(t));
   sync();
   return () => {
+    cancelAnimationFrame(frame);
     events.abort();
     observer.disconnect();
     resize.disconnect();

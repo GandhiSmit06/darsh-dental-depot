@@ -126,3 +126,27 @@ test("default training listings are visible but excluded from real carts", () =>
   assert.equal(shop.Cart.count(), 2);
   assert.equal(shop.Cart.read()[item.id], undefined);
 });
+
+test("photo index has complete descriptors, rejects weak matches and detects changed images", () => {
+  const read = (file) => readFileSync(new URL("../public/photo/" + file, import.meta.url));
+  const { photoKey, rankPhotos, descriptor } = runInContext(
+    read("match.js").toString() + ";({photoKey,rankPhotos,descriptor})",
+    createContext({}),
+  );
+  const bytes = read("index.bin");
+  const offset = 4 + bytes.readUInt32LE();
+  const keys = JSON.parse(bytes.subarray(4, offset));
+  assert.equal(new Set(keys).size, keys.length);
+  assert.ok(keys.length > 0);
+  assert.equal(bytes.length, offset + 512 * keys.length);
+  assert.notEqual(photoKey("id", "/old"), photoKey("id", "/new"));
+  const items = keys.map((id, i) => ({
+    id,
+    vector: descriptor(bytes.subarray(offset + i * 512, offset + (i + 1) * 512)),
+  }));
+  assert.ok(items.every((item) => item.vector.norm > 0));
+  assert.equal(rankPhotos([items[0].vector], items)[0].id, keys[0]);
+  assert.equal(rankPhotos([descriptor(new Uint8Array(512))], items).length, 0);
+  const close = [1, 2].map((id) => ({ id, vector: descriptor([9, 5]) }));
+  assert.equal(rankPhotos([descriptor([1, 0])], close).length, 0);
+});

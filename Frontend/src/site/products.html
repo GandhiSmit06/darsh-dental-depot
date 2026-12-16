@@ -12,6 +12,8 @@
   <link rel="stylesheet" href="/site/assets/css/glass.css?v=flow3">
   <link rel="stylesheet" href="/site/assets/css/store.css?v=fast1">
   <link rel="icon" type="image/svg+xml" href="/site/assets/img/logo-mark.svg">
+  <link rel="stylesheet" href="/photo/search.css">
+  <script defer src="/photo/search.js"></script>
 </head>
 <body data-page="products">
 
@@ -66,6 +68,7 @@
               <div class="search">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
                 <input type="search" id="searchInput" placeholder="Search by product, brand or SKU" aria-label="Search products">
+                <button type="button" data-photo-search="" aria-label="Search by photo" title="Search by photo" aria-haspopup="dialog"></button>
               </div>
               <select class="f-select" id="sortSelect" aria-label="Sort products">
                 <option value="featured">Sort · Featured</option>

@@ -1,3 +1,5 @@
+import Script from "next/script";
+import "../../public/photo/search.css";
 import type { Metadata, Viewport } from "next";
 import { bootScript } from "@/lib/site/theme";
 import { Providers } from "./providers";
@@ -40,6 +42,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body>
+        <Script src="/photo/search.js" strategy="afterInteractive" />
         <Providers>{children}</Providers>
       </body>
     </html>

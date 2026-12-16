@@ -459,13 +459,22 @@ function Browse() {
         }
       />
       <div className="portal-filters">
-        <Input
-          type="search"
-          aria-label="Search products"
-          placeholder="Find a product, brand or SKU"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+        <div className="photo-input">
+          <Input
+            type="search"
+            aria-label="Search products"
+            placeholder="Find a product, brand or SKU"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <button
+            type="button"
+            data-photo-search=""
+            aria-label="Search by photo"
+            title="Search by photo"
+            aria-haspopup="dialog"
+          ></button>
+        </div>
         <select
           aria-label="Category"
           value={category}

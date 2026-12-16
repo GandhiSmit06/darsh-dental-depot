@@ -1,0 +1,8 @@
+TensorFlow.js and TensorFlow.js WASM backend v4.22.0
+Copyright The TensorFlow Authors. Apache License 2.0 (see LICENSE.txt).
+https://github.com/tensorflow/tfjs
+
+MobileNet V1 0.50 224 from Google
+https://storage.googleapis.com/tfjs-models/tfjs/mobilenet_v1_0.50_224/model.json
+Modified for this application by removing classification layers after average pooling and quantizing weights.
+The separate index.bin contains catalogue descriptors only.

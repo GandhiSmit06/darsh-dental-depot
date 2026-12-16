@@ -94,6 +94,13 @@ export function Navbar() {
                 aria-label="Search catalog"
                 placeholder="Search materials"
               />
+              <button
+                type="button"
+                data-photo-search=""
+                aria-label="Search by photo"
+                title="Search by photo"
+                aria-haspopup="dialog"
+              ></button>
               <button aria-label="Search">
                 <Search size={16} />
               </button>
@@ -148,6 +155,13 @@ export function Navbar() {
                 aria-label="Search catalog"
                 placeholder="Search materials"
               />
+              <button
+                type="button"
+                data-photo-search=""
+                aria-label="Search by photo"
+                title="Search by photo"
+                aria-haspopup="dialog"
+              ></button>
               <button type="submit" aria-label="Search">
                 <Search size={18} />
               </button>

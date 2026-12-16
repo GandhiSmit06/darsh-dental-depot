@@ -12,6 +12,8 @@
   <link rel="stylesheet" href="/site/assets/css/glass.css?v=flow3">
   <link rel="stylesheet" href="/site/assets/css/store.css?v=fast1">
   <link rel="icon" type="image/svg+xml" href="/site/assets/img/logo-mark.svg">
+  <link rel="stylesheet" href="/photo/search.css">
+  <script defer src="/photo/search.js"></script>
 </head>
 <body data-page="home">
 
@@ -27,6 +29,7 @@
         <h1 data-cms="home.t2">Dental supplies, at your clinic in <em>2 hours.</em></h1>
         <form action="/products" role="search" id="quickSearch" autocomplete="off">
           <input name="q" id="query" type="search" placeholder="Search products, brands or SKU" aria-label="Search dental supplies" maxlength="120" aria-controls="suggestions" aria-expanded="false" role="combobox" aria-autocomplete="list">
+          <button type="button" data-photo-search="" aria-label="Search by photo" title="Search by photo" aria-haspopup="dialog"></button>
           <button type="submit" aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
           <div id="suggestions" role="listbox" aria-label="Matching products" hidden></div>
         </form>

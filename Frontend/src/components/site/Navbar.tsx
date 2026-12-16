@@ -51,10 +51,16 @@ export function Navbar() {
   const { toggle } = useTheme();
   const [menu, setMenu] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  const rail = useRef<HTMLElement>(null);
   const dock = useRef<HTMLElement>(null);
   const detail = path.startsWith("/products/");
   useEffect(() => {
-    if (dock.current) return installGlassNavigation(dock.current);
+    const desktop = rail.current && installGlassNavigation(rail.current);
+    const mobile = dock.current && installGlassNavigation(dock.current);
+    return () => {
+      desktop?.();
+      mobile?.();
+    };
   }, [detail]);
   const portal =
     user?.role === "admin" ? "/admin" : user?.role === "shop_owner" ? "/shop" : "/doctor";
@@ -74,9 +80,10 @@ export function Navbar() {
       <header className="depot-header">
         <div className="depot-header-row">
           <Logo />
-          <nav className="depot-nav" aria-label="Main navigation">
+          <nav ref={rail} className="depot-nav glass-strip" aria-label="Main navigation">
             {links.map(([href, label]) => (
               <a
+                data-tab=""
                 href={href}
                 key={href}
                 aria-current={

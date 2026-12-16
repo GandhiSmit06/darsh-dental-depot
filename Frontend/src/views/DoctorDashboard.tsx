@@ -7,7 +7,7 @@ import { usePages } from "@/components/dashboard/usePages";
 
 import { ProfileSettings } from "@/components/dashboard/ProfileSettings";
 import { RedirectTo } from "@/components/RedirectTo";
-import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { memo, useDeferredValue, useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { AccessDenied } from "@/components/dashboard/AccessDenied";
 import {
   LayoutDashboard,
@@ -130,7 +130,10 @@ function useApiData<T>(fetcher: () => Promise<{ data: T } | { products: T }>) {
     fetcherRef.current = fetcher;
   }, [fetcher]);
 
+  const running = useRef(0);
   const load = useCallback(async (isSilent = false) => {
+    if (isSilent && running.current) return;
+    running.current++;
     if (!isSilent) setLoading(true);
     setError(false);
     try {
@@ -139,6 +142,7 @@ function useApiData<T>(fetcher: () => Promise<{ data: T } | { products: T }>) {
     } catch {
       setError(true);
     } finally {
+      running.current--;
       if (!isSilent) setLoading(false);
     }
   }, []);
@@ -408,6 +412,29 @@ function Overview({ onNavigate }: { onNavigate: (tab: string) => void }) {
   );
 }
 
+const BrowseCard = memo(function BrowseCard({ p }: { p: ProductResponse }) {
+  return (
+    <ProductCard
+      product={mapToProductCardProps(p)}
+      onAdd={async () => {
+        try {
+          await doctorApi.addToCart(p._id, 1);
+          toast.success(`${p.name} added to cart`);
+        } catch {
+          toast.error("Failed to add to cart");
+        }
+      }}
+      onWishlist={async () => {
+        try {
+          await doctorApi.addToWishlist(p._id);
+          toast.success("Added to wishlist");
+        } catch {
+          toast.error("Failed to add to wishlist");
+        }
+      }}
+    />
+  );
+});
 function Browse() {
   const {
     data: products,
@@ -428,8 +455,9 @@ function Browse() {
     () => (products || []).map((p) => [p.name, p.brand, p.category, p.sku].join(" ").toLowerCase()),
     [products],
   );
+  const deferredSearch = useDeferredValue(search);
   const matches = useMemo(() => {
-    const term = search.trim().toLowerCase();
+    const term = deferredSearch.trim().toLowerCase();
     const rows = (products || []).filter(
       (p, i) =>
         (!available || p.stock > 0) &&
@@ -442,8 +470,8 @@ function Browse() {
           ((a.price ?? a.sellingPrice) - (b.price ?? b.sellingPrice)) * (sort === "asc" ? 1 : -1),
       );
     return rows;
-  }, [products, index, search, available, category, sort]);
-  const page = usePages(matches, JSON.stringify([search, category, available, sort]));
+  }, [products, index, deferredSearch, available, category, sort]);
+  const page = usePages(matches, JSON.stringify([deferredSearch, category, available, sort]));
   return (
     <div className="space-y-5">
       <SectionBanner
@@ -510,26 +538,7 @@ function Browse() {
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {page.rows.map((p) => (
-            <ProductCard
-              key={p._id}
-              product={mapToProductCardProps(p)}
-              onAdd={async () => {
-                try {
-                  await doctorApi.addToCart(p._id, 1);
-                  toast.success(`${p.name} added to cart`);
-                } catch {
-                  toast.error("Failed to add to cart");
-                }
-              }}
-              onWishlist={async () => {
-                try {
-                  await doctorApi.addToWishlist(p._id);
-                  toast.success("Added to wishlist");
-                } catch {
-                  toast.error("Failed to add to wishlist");
-                }
-              }}
-            />
+            <BrowseCard key={p._id} p={p} />
           ))}
         </div>
       )}
@@ -1160,8 +1169,11 @@ function Wishlist() {
 function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
   const online = usePaymentAvailable();
   const { user } = useAuth();
-  const activeOrder = useApiData<DoctorActiveOrder | null>(doctorApi.getActiveOrder);
-  const history = useApiData<DoctorOrderHistoryItem[]>(doctorApi.getOrderHistory);
+  const history = useApiData<DoctorActiveOrder[]>(doctorApi.getOrderHistory);
+  const activeOrder = {
+    ...history,
+    data: history.data?.find((o) => !["delivered", "cancelled"].includes(o.status)) ?? null,
+  };
   const [query, setQuery] = useState("");
 
   const [group, setGroup] = useState("All");
@@ -1201,14 +1213,8 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
   const previousStatusRef = useRef<string | null>(null);
 
   // Real-time asynchronous live polling every 10 seconds (silent background refresh)
-  const silentActiveOrder = activeOrder.silentRetry;
   const silentHistory = history.silentRetry;
-  useEffect(() => {
-    return visiblePoll(() => {
-      silentActiveOrder();
-      silentHistory();
-    }, 10000);
-  }, [silentActiveOrder, silentHistory]);
+  useEffect(() => visiblePoll(silentHistory, 10000), [silentHistory]);
 
   // Trigger real-time notifications on status transition
   useEffect(() => {
@@ -1234,7 +1240,7 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
       await doctorApi.cancelOrder(id);
       toast.success("Order cancelled successfully");
       activeOrder.mutate(null);
-      await Promise.all([activeOrder.retry(), history.retry()]);
+      await history.retry();
     } catch (err: any) {
       toast.error(err.message || "Failed to cancel order");
     } finally {
@@ -1340,7 +1346,6 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
           variant="outline"
           size="sm"
           onClick={() => {
-            activeOrder.retry();
             history.retry();
           }}
           className="text-xs"
@@ -1634,7 +1639,6 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
                               user?.phone || "",
                               () => {
                                 history.retry();
-                                activeOrder.retry();
                               },
                             )
                           }

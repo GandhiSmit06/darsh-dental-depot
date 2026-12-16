@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PortalEntry } from "@/components/site/PortalEntry";
-import { Input } from "@/components/ui/input";
+import { Input, PasswordInput } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { useForm } from "react-hook-form";
@@ -210,9 +210,10 @@ export default function LoginPage() {
       </p>
       {/* Sub-Tabs / Mode Switches */}
       <div className="flex items-center justify-between pb-4 mb-2 text-xs font-semibold border-b border-slate-100 dark:border-white/5">
-        <div className="flex gap-2">
+        <div className="entry-modes" data-mode={mode}>
           <button
             type="button"
+            aria-pressed={mode === "otp"}
             onClick={() => {
               setMode("otp");
               setOtpStep("enter_id");
@@ -227,6 +228,7 @@ export default function LoginPage() {
           </button>
           <button
             type="button"
+            aria-pressed={mode === "password"}
             onClick={() => setMode("password")}
             className={`px-3 py-1.5 rounded-lg transition-all ${
               mode === "password"
@@ -405,10 +407,9 @@ export default function LoginPage() {
                 </Link>
               </div>
               <div className="relative">
-                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                <Input
+                <Lock className="pointer-events-none z-10 absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <PasswordInput
                   id="login-password"
-                  type="password"
                   placeholder="••••••••"
                   className="pl-10 rounded-xl h-11 text-sm border-slate-200 dark:border-white/10 focus:border-[#12A488]"
                   {...registerPassword("password")}

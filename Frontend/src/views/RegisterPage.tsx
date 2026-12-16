@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PortalEntry } from "@/components/site/PortalEntry";
-import { Input } from "@/components/ui/input";
+import { Input, PasswordInput } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -473,9 +473,8 @@ export default function RegisterPage() {
                     >
                       Password (min 8 chars) *
                     </Label>
-                    <Input
+                    <PasswordInput
                       id="password"
-                      type="password"
                       {...register("password")}
                       placeholder="••••••••"
                       className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-primary"
@@ -492,9 +491,8 @@ export default function RegisterPage() {
                     >
                       Confirm Password *
                     </Label>
-                    <Input
+                    <PasswordInput
                       id="confirm-password"
-                      type="password"
                       {...register("confirmPassword")}
                       placeholder="••••••••"
                       className="rounded-xl bg-background/80 dark:bg-muted border-border/60 dark:border-white/10 dark:text-foreground text-sm h-11 focus:border-primary dark:focus:border-primary"

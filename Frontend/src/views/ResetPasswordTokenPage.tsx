@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useParams } from "next/navigation";
 import { PortalEntry } from "@/components/site/PortalEntry";
-import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
@@ -89,9 +89,8 @@ export default function ResetPasswordPage() {
               <Label htmlFor="new-password" className="mb-1.5 text-xs font-semibold">
                 New Password
               </Label>
-              <Input
+              <PasswordInput
                 id="new-password"
-                type="password"
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -103,9 +102,8 @@ export default function ResetPasswordPage() {
               <Label htmlFor="confirm-password" className="mb-1.5 text-xs font-semibold">
                 Confirm Password
               </Label>
-              <Input
+              <PasswordInput
                 id="confirm-password"
-                type="password"
                 placeholder="••••••••"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}

@@ -519,6 +519,11 @@ async function catalog(staff = false) {
   if (staff && data.length) privateCostsAvailable = Object.hasOwn(data[0], "cost_input");
   return data.map((p) => mapProduct(p, staff));
 }
+const orderDate = new Intl.DateTimeFormat("en-IN", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "Asia/Kolkata",
+});
 function orderSummary(o: any) {
   const items: ShopOrderItem[] = (o.order_items || [])
     .sort((a: any, b: any) => a.line_number - b.line_number)
@@ -558,11 +563,7 @@ function orderSummary(o: any) {
     paymentId: o.payment_id,
     rawDate: o.created_at,
     createdAt: o.created_at,
-    date: new Date(o.created_at).toLocaleString("en-IN", {
-      dateStyle: "medium",
-      timeStyle: "short",
-      timeZone: "Asia/Kolkata",
-    }),
+    date: orderDate.format(new Date(o.created_at)),
     items,
     products: items.map((i) => ({ ...i, brand: i.brand || "" })),
     shippingAddress: { ...a, street: a.street || a.address },

@@ -158,7 +158,7 @@ main:has(> .clinic-entry) {
     display: block;
     padding: 0;
     flex: none;
-    height: clamp(88px, 19dvh, 200px);
+    height: clamp(88px, 15dvh, 200px);
   }
   .clinic-entry .portal-visual > img {
     object-position: 30% 40%;
@@ -275,4 +275,121 @@ main:has(> .clinic-entry) {
 }
 .clinic-entry .portal-form .portal-kicker {
   color: var(--primary);
+}
+
+/* Keep the glass rim outside the fields so compact screens retain their form width. */
+.clinic-entry .portal-form {
+  background:
+    radial-gradient(ellipse at 88% 12%, #55bba92b, transparent 55%),
+    radial-gradient(ellipse at 4% 86%, #85b4eb26, transparent 56%);
+}
+.clinic-entry .portal-form > div {
+  --entry-rim: clamp(12px, 2.6vw, 38px);
+  position: relative;
+  isolation: isolate;
+}
+.clinic-entry .portal-form > div:before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1 * var(--entry-rim));
+  background: var(--glass-glint), var(--glass-surface);
+  box-shadow:
+    inset 0 1px 1px var(--glass-reflection),
+    0 18px 58px -34px #132d385c;
+  border: 1px solid var(--glass-edge);
+  border-radius: 32px;
+}
+.clinic-entry .portal-form input:not([type="checkbox"]) {
+  box-shadow:
+    inset 0 1px 1px var(--glass-reflection),
+    0 3px 8px -6px #11273948;
+}
+.clinic-entry .portal-form input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+@media (min-width: 901px) {
+  .clinic-entry .portal-form {
+    padding-block: clamp(18px, 5vh, 46px);
+  }
+  .clinic-entry .portal-form > div {
+    --entry-rim: min(3vw, 4vh, 36px);
+  }
+}
+@media (max-width: 900px) {
+  .clinic-entry .portal-form > div {
+    --entry-rim: 10px;
+  }
+  .clinic-entry .portal-form > div:before {
+    border-radius: 22px;
+  }
+}
+@media (min-width: 1081px) {
+  :root .depot-header .depot-nav.glass-strip {
+    padding: 6px;
+    gap: 2px;
+  }
+  :root .depot-header .depot-nav.glass-strip > [data-tab] {
+    padding: 0 clamp(6px, calc(3vw - 27px), 16px);
+    text-decoration: none;
+  }
+  .depot-nav.glass-strip form {
+    position: relative;
+    background: var(--glass-surface);
+    box-shadow: inset 0 1px 1px var(--glass-edge);
+    border: 1px solid var(--glass-line);
+    border-radius: 99px;
+    padding-right: 10px;
+    gap: 3px;
+  }
+  .depot-header .depot-nav.glass-strip form input {
+    background: transparent;
+    border: none;
+    width: clamp(92px, calc(15vw - 65px), 152px);
+  }
+  .depot-nav.glass-strip form button {
+    min-width: 30px;
+  }
+}
+
+.entry-modes {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--glass-surface);
+  border: 1px solid var(--glass-line);
+  border-radius: 99px;
+  padding: 3px;
+  box-shadow: inset 0 1px 1px var(--glass-reflection);
+}
+.entry-modes::before {
+  content: "";
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: calc(50% - 3px);
+  border-radius: 99px;
+  background: var(--lens-fill);
+  box-shadow:
+    inset 0 1px 2px var(--lens-rim),
+    0 2px 6px #10222422;
+  transition: transform 0.36s var(--glass-ease);
+}
+.entry-modes[data-mode="password"]::before {
+  transform: translateX(100%);
+}
+.entry-modes button {
+  position: relative;
+  background: transparent;
+  color: var(--glass-ink);
+  border-radius: 99px;
+}
+.entry-modes button[aria-pressed="true"] {
+  color: var(--lens-ink);
+}
+@media (prefers-reduced-motion: reduce) {
+  .entry-modes::before {
+    transition: none;
+  }
 }

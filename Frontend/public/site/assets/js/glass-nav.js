@@ -32,6 +32,28 @@ export function installGlassNavigation(bar) {
   function sync() {
     if (!press?.drag) light(current());
   }
+  // Authentication routes have no selected storefront tab.
+  if (bar.classList.contains("depot-nav")) {
+    for (const tab of tabs) {
+      tab.addEventListener(
+        "pointerenter",
+        (e) => {
+          if (!press && e.pointerType === "mouse") light(tab);
+        },
+        { signal },
+      );
+      tab.addEventListener(
+        "focus",
+        () => {
+          if (!press) light(tab);
+        },
+        { signal },
+      );
+    }
+    bar.addEventListener("pointerleave", sync, { signal });
+    bar.addEventListener("focusout", sync, { signal });
+    bar.querySelector("form")?.addEventListener("pointerenter", sync, { signal });
+  }
   let frame = 0;
   function reset(restore = true) {
     cancelAnimationFrame(frame);

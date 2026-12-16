@@ -107,3 +107,22 @@ test("practice cart never replaces guest or doctor items and offers no checkout 
     assert.equal(live.productURL(live.DDD.product("p1")), "/products/p1");
   }
 });
+
+test("default training listings are visible but excluded from real carts", () => {
+  const shop = storefront(false);
+  const item = {
+    ...shop.DDD.products[0],
+    id: "trial-123",
+    sample: true,
+    stock: "in",
+    img: "/example.png",
+  };
+  shop.DDD.products.push(item);
+  assert.equal(shop.productURL(item), "/products?item=trial-123");
+  assert.match(shop.productCard(item), /Training/);
+  assert.doesNotMatch(shop.productCard(item), /data-add|wa\.me/);
+  assert.equal(shop.Cart.add(item.id), false);
+  shop.Cart.write({ p1: 2, [item.id]: 1 });
+  assert.equal(shop.Cart.count(), 2);
+  assert.equal(shop.Cart.read()[item.id], undefined);
+});

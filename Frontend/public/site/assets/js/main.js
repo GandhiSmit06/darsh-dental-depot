@@ -25,7 +25,7 @@ function shopURL(path, filters = {}) {
   return url.pathname + url.search + url.hash;
 }
 function productURL(p) {
-  return training ? shopURL('/products',{item:p.id}) : '/products/' + encodeURIComponent(p.id);
+  return training || p.sample ? shopURL('/products',{item:p.id}) : '/products/' + encodeURIComponent(p.id);
 }
 document.addEventListener('error', event => {
   const img = event.target;
@@ -229,13 +229,13 @@ const Cart = {
       const saved = JSON.parse(localStorage.getItem(this.key) || '[]');
       const quantities = {};
       for (const {productId, quantity} of saved) {
-        if (DDD.product(productId) && Number.isInteger(quantity) && quantity > 0) quantities[productId] = quantity;
+        if (DDD.product(productId) && !DDD.product(productId).sample && Number.isInteger(quantity) && quantity > 0) quantities[productId] = quantity;
       }
       return quantities;
     } catch { return {}; }
   },
   write(cart) {
-    const items = Object.entries(cart).map(([productId, quantity]) => {
+    const items = Object.entries(cart).filter(([id])=>!DDD.product(id)?.sample).map(([productId, quantity]) => {
       const p = DDD.product(productId);
       return { cartItemId: 'cart-' + productId, productId, name: p.name, brand: p.brand,
         imageUrl: p.img, price: p.price, quantity, stock: p.available };
@@ -252,7 +252,7 @@ const Cart = {
   setQty(id, qty) {
     const c = this.read();
     const product = DDD.product(id);
-    if (!product || !Number.isInteger(qty)) return false;
+    if (!product || product.sample || !Number.isInteger(qty)) return false;
     if (!c[id] && Object.keys(c).length >= 50) {
       toast('Each order can contain up to 50 different products.');
       return false;
@@ -400,7 +400,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const legacy = JSON.parse(localStorage.getItem('ddd_cart_v1'));
       const cart = Cart.read();
       for (const [id, qty] of Object.entries(legacy)) {
-        if (DDD.product(id) && Number.isInteger(qty) && qty > 0) cart[id] = (cart[id] || 0) + qty;
+        if (DDD.product(id) && !DDD.product(id).sample && Number.isInteger(qty) && qty > 0) cart[id] = (cart[id] || 0) + qty;
       }
       Cart.write(cart);
       localStorage.removeItem('ddd_cart_v1');
@@ -506,9 +506,9 @@ function productCard(p) {
       <a class="pc-detail-link" href="${detail}" aria-label="${name}">
         <img src="${escapeCardText(p.img)}" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async">
       </a>
-      ${training ? '<span class="pc-off">Trial</span>' : p.mrp>p.price ? '<span class="pc-off">'+DDD.off(p)+'% off</span>' : ''}
+      ${training || p.sample ? '<span class="pc-off">Training</span>' : p.mrp>p.price ? '<span class="pc-off">'+DDD.off(p)+'% off</span>' : ''}
       <span class="pc-stock ${p.stock}"><span class="dot"></span>${tag}</span>
-      ${training ? '' : `<a class="pc-wa" href="${escapeCardText(DDD.wa('Hello Darsh Dental Depot, is ' + p.name + ' available?'))}" target="_blank" rel="noopener noreferrer" aria-label="Ask about ${name}">${ICONS.wa}</a>`}
+      ${training || p.sample ? '' : `<a class="pc-wa" href="${escapeCardText(DDD.wa('Hello Darsh Dental Depot, is ' + p.name + ' available?'))}" target="_blank" rel="noopener noreferrer" aria-label="Ask about ${name}">${ICONS.wa}</a>`}
     </div>
     <div class="pc-body">
       <a class="pc-brand" href="${escapeCardText(shopURL('/products',{brand:p.brand}))}">${escapeCardText(p.brand)}</a>
@@ -517,7 +517,7 @@ function productCard(p) {
       ${p.reviews ? `<div class="pc-rating"><span class="stars">★</span> ${p.rating} (${p.reviews})</div>` : ''}
       <div class="pc-foot">
         <div class="pc-price"><span class="now">${DDD.money(p.price)}</span>${p.mrp > p.price ? `<span class="was">${DDD.money(p.mrp)}</span>` : ''}</div>
-        <button class="add-btn" data-add="${escapeCardText(p.id)}" aria-label="${out?'Sold out':training?'Add to practice cart':'Add to cart'} · ${name}" ${out?'disabled':''}>${out?'Sold out':ICONS.plus+' Add'}</button>
+        ${p.sample ? `<a class="add-btn" href="${detail}">Details</a>` : `<button class="add-btn" data-add="${escapeCardText(p.id)}" aria-label="${out?'Sold out':training?'Add to practice cart':'Add to cart'} · ${name}" ${out?'disabled':''}>${out?'Sold out':ICONS.plus+' Add'}</button>`}
       </div>
     </div>
   </article>`;

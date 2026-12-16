@@ -8,19 +8,19 @@ function mountCatalog(signal) {
     empty = $("emptyState"),
     result = $("resultCount");
   const products = DDD.products;
-  if (training && params.has("item")) {
+  if (params.has("item") && (training || params.get("item").startsWith("trial-"))) {
     const p = DDD.product(params.get("item"));
     hero.hidden = true;
     document.querySelector(".results-section").hidden = true;
     detail.hidden = false;
     const back = `<a href="${to({})}">All products</a>`;
-    if (!p) {
+    if (!p || (!training && !p.sample)) {
       detail.innerHTML = "<h1>Practice item unavailable</h1>" + back;
       return;
     }
     const more = categories
       .get(p.cat)
-      .items.filter((item) => item !== p)
+      .items.filter((item) => item !== p && (training || item.sample))
       .slice(0, 6);
     document.title = p.name + " · Practice catalogue";
     const brandLink = to({ brand: p.brand }),
@@ -33,7 +33,8 @@ function mountCatalog(signal) {
           <h1>${text(p.name)}</h1>
           <span>${text(p.sku)} · ${p.available ? p.available + " in practice stock" : "Out of stock"}</span>
           <h2>${DDD.money(p.price)} <small>Sample price</small></h2>
-          <button class="btn" data-add="${p.id}" ${p.available ? "" : "disabled"}>${p.available ? "Add to practice cart" : "Sold out"}</button>
+          <p>${text(p.description || DDD.catName(p.cat) + " · " + p.name)}</p>
+          ${p.sample ? `<a class="btn" href="/products?trial=1&amp;item=${text(p.id)}">Try in practice cart ↗</a>` : `<button class="btn" data-add="${p.id}" ${p.available ? "" : "disabled"}>${p.available ? "Add to practice cart" : "Sold out"}</button>`}
           <p>For browsing practice only. This listing cannot be purchased.</p>
           <a class="link-arrow" href="${brandLink}">More from ${text(p.brand)} ↗</a>
         </div>

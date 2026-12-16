@@ -1,4 +1,5 @@
 import "server-only";
+import { samples } from "./samples";
 
 import {
   getCatalogProducts,
@@ -11,12 +12,16 @@ import { defaultSettings, type Category } from "./defaults";
 
 export async function getSiteData() {
   const [overrides, catalog] = await Promise.all([getContentOverrides(), getCatalogProducts()]);
-  const products = catalog ?? [];
+  const practice = samples();
+  const products = [...(catalog ?? []), ...practice];
   const configured = resolveList(overrides, "categories");
 
   // Show every category that has products; configured cards supply the
   // name/image/blurb when their id matches the product category slug.
   const byId = new Map(configured.map((c) => [slugify(c.id), c]));
+  for (const p of practice)
+    if (!byId.has(p.cat))
+      byId.set(p.cat, { id: p.cat, name: p.category, img: p.img, blurb: "Training products" });
   const usedIds = [...new Set(products.map((p) => p.cat))];
   const categories: Category[] = usedIds.map((id) => {
     const c = byId.get(id);

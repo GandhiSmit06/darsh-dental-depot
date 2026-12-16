@@ -886,8 +886,12 @@ export function ProductsSection({ search: external }: { search?: string }) {
   const [editingProduct, setEditingProduct] = useState<ShopProduct | null>(null);
   const { data: products, loading, error, retry } = useApiData<ShopProduct[]>(shopApi.getProducts);
 
+  const [scope, setScope] = useState("All");
+  const [preview, setPreview] = useState<ShopProduct | null>(null);
+  const demoCount = products?.filter((p) => p.sample).length || 0;
   const filteredProducts =
     products?.filter((p) => {
+      if (scope !== "All" && Boolean(p.sample) !== (scope === "Training")) return false;
       if (!search) return true;
       const s = search.toLowerCase();
       return (
@@ -898,7 +902,7 @@ export function ProductsSection({ search: external }: { search?: string }) {
       );
     }) || [];
 
-  const page = usePages(filteredProducts, search);
+  const page = usePages(filteredProducts, JSON.stringify([scope, search]));
   const handleEdit = (p: ShopProduct) => {
     setEditingProduct(p);
     setOpen(true);
@@ -923,7 +927,10 @@ export function ProductsSection({ search: external }: { search?: string }) {
         }
       >
         {products && !error && (
-          <ImportProducts existing={products.map((p) => p.sku || "")} onImported={() => retry()} />
+          <ImportProducts
+            existing={products.filter((p) => !p.sample).map((p) => p.sku || "")}
+            onImported={() => retry()}
+          />
         )}
         <Dialog
           open={open}
@@ -954,6 +961,57 @@ export function ProductsSection({ search: external }: { search?: string }) {
           </DialogContent>
         </Dialog>
       </SectionBanner>
+      {demoCount > 0 && (
+        <div className="space-y-2">
+          <div className="stock-groups">
+            {["All", "Shop", "Training"].map((label) => (
+              <button key={label} aria-pressed={scope === label} onClick={() => setScope(label)}>
+                {label}{" "}
+                <b>
+                  {label === "All"
+                    ? products?.length
+                    : label === "Training"
+                      ? demoCount
+                      : (products?.length ?? 0) - demoCount}
+                </b>
+              </button>
+            ))}
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Training prices and quantities are simulated. Only shop products can be sold or billed.
+          </p>
+        </div>
+      )}
+      <Dialog
+        open={!!preview}
+        onOpenChange={(open) => {
+          if (!open) setPreview(null);
+        }}
+      >
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+          {preview && (
+            <>
+              <DialogHeader>
+                <DialogTitle>{preview.name}</DialogTitle>
+              </DialogHeader>
+              <img
+                src={preview.imageUrl}
+                alt={preview.name}
+                referrerPolicy="no-referrer"
+                className="h-48 w-full rounded-xl bg-white object-contain p-3"
+              />
+              <p className="text-sm text-muted-foreground">
+                Training · {preview.category} · {preview.sku}
+              </p>
+              <p>{preview.description}</p>
+              <div className="flex flex-wrap justify-between gap-2 font-semibold">
+                <span>₹{preview.sellingPrice.toLocaleString("en-IN")}</span>
+                <span>{preview.stock} in practice stock</span>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
       {external === undefined && (
         <Input
           type="search"
@@ -998,6 +1056,7 @@ export function ProductsSection({ search: external }: { search?: string }) {
                         alt=""
                         loading="lazy"
                         decoding="async"
+                        referrerPolicy="no-referrer"
                         className="catalog-photo"
                       />
                     ) : (
@@ -1006,9 +1065,16 @@ export function ProductsSection({ search: external }: { search?: string }) {
                       </div>
                     )}
                     <div className="min-w-0 whitespace-normal font-semibold">
-                      {p.name}
+                      {p.sample ? (
+                        <button className="text-left hover:underline" onClick={() => setPreview(p)}>
+                          {p.name}
+                        </button>
+                      ) : (
+                        p.name
+                      )}
                       {p.sku && (
                         <div className="mt-1 text-xs font-normal text-muted-foreground">
+                          {p.sample && "Training · "}
                           {p.sku}
                         </div>
                       )}
@@ -1023,29 +1089,37 @@ export function ProductsSection({ search: external }: { search?: string }) {
                     </span>
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button size="sm" variant="ghost" onClick={() => handleEdit(p)}>
-                      <Edit className="h-4 w-4 mr-2" />
-                      Edit
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="text-destructive hover:text-destructive"
-                      onClick={async () => {
-                        if (confirm("Are you sure you want to delete this product?")) {
-                          try {
-                            await shopApi.deleteProduct(p._id);
-                            toast.success("Product deleted successfully");
-                            retry();
-                          } catch (e: unknown) {
-                            toast.error((e as Error).message || "Failed to delete product");
-                          }
-                        }
-                      }}
-                    >
-                      <Trash2 className="h-4 w-4 mr-2" />
-                      Delete
-                    </Button>
+                    {p.sample ? (
+                      <Button size="sm" variant="outline" onClick={() => setPreview(p)}>
+                        View details
+                      </Button>
+                    ) : (
+                      <>
+                        <Button size="sm" variant="ghost" onClick={() => handleEdit(p)}>
+                          <Edit className="h-4 w-4 mr-2" />
+                          Edit
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-destructive hover:text-destructive"
+                          onClick={async () => {
+                            if (confirm("Are you sure you want to delete this product?")) {
+                              try {
+                                await shopApi.deleteProduct(p._id);
+                                toast.success("Product deleted successfully");
+                                retry();
+                              } catch (e: unknown) {
+                                toast.error((e as Error).message || "Failed to delete product");
+                              }
+                            }
+                          }}
+                        >
+                          <Trash2 className="h-4 w-4 mr-2" />
+                          Delete
+                        </Button>
+                      </>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}
@@ -1064,12 +1138,14 @@ function InventorySection() {
   const [group, setGroup] = useState("All");
   const [search, setSearch] = useState("");
   const {
-    data: inventory,
+    data: allInventory,
     loading,
     error,
     retry,
   } = useApiData<ShopInventoryItem[]>(shopApi.getInventory);
 
+  const [shopOnly, setShopOnly] = useState(false);
+  const inventory = shopOnly ? allInventory?.filter((p) => p.status !== "Training") : allInventory;
   const filteredInventory =
     inventory?.filter((p) => {
       if (group !== "All" && group !== stockGroup(p)) return false;
@@ -1078,7 +1154,7 @@ function InventorySection() {
       return p.productName.toLowerCase().includes(s) || p.sku?.toLowerCase().includes(s);
     }) || [];
 
-  const page = usePages(filteredInventory, JSON.stringify([group, search]));
+  const page = usePages(filteredInventory, JSON.stringify([group, search, shopOnly]));
   return (
     <div className="space-y-5">
       <SectionBanner
@@ -1092,6 +1168,18 @@ function InventorySection() {
             " products"
         }
       />{" "}
+      {allInventory?.some((p) => p.status === "Training") && (
+        <label className="flex gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={shopOnly}
+            onChange={(e) => setShopOnly(e.target.checked)}
+          />{" "}
+          {shopOnly
+            ? "Showing shop stock only"
+            : "Show shop stock only · totals include simulated stock"}
+        </label>
+      )}
       <div className="stock-groups">
         {["All", "In stock", "Low stock", "Empty"].map((label) => (
           <button key={label} aria-pressed={group === label} onClick={() => setGroup(label)}>

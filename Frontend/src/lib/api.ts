@@ -65,6 +65,7 @@ export interface LoginPayload {
 }
 
 export interface ProductResponse {
+  sample?: boolean;
   _id: string;
   id?: string;
   name: string;
@@ -463,6 +464,41 @@ async function readPages(
 // The public schema can lag behind a frontend deployment. Track only
 // whether the write-only cost input exists, never a seller's private cost.
 let privateCostsAvailable: boolean | undefined;
+async function trainingProducts(): Promise<ProductResponse[]> {
+  const response = await fetch("/site-data.js?format=training");
+  if (!response.ok) throw new Error("Could not load training products");
+  const rows: {
+    id: string;
+    name: string;
+    sku: string;
+    category: string;
+    brand: string;
+    description: string;
+    price: number;
+    available: number;
+    img: string;
+  }[] = await response.json();
+  return rows.map((p) => ({
+    _id: p.id,
+    sku: p.sku,
+    brand: p.brand,
+    name: p.name,
+    category: p.category,
+    description: p.description,
+    price: p.price,
+    sellingPrice: p.price,
+    stock: p.available,
+    images: [p.img],
+    imageUrl: p.img,
+    sample: true,
+    rating: 0,
+    reviewCount: 0,
+  }));
+}
+async function withTraining(staff = false) {
+  const [real, practice] = await Promise.all([catalog(staff), trainingProducts().catch(() => [])]);
+  return [...real, ...practice];
+}
 async function catalog(staff = false) {
   const data = await readPages((from, to) => {
     let query = supabase.from("products").select("*", { count: "exact" });
@@ -888,7 +924,7 @@ export const authApi = {
 
 export const productsApi = {
   getProducts: async (_recommended = false) => {
-    return { success: true as const, message: "OK", data: await catalog() };
+    return { success: true as const, message: "OK", data: await withTraining() };
   },
   related: async (id: string, category: string) => {
     const { data, error } = await supabase
@@ -1315,7 +1351,7 @@ export const shopApi = {
     return { cost: Number(data?.cost || 0) };
   },
   getProducts: async () => {
-    return { success: true as const, message: "OK", data: await catalog(true) };
+    return { success: true as const, message: "OK", data: await withTraining(true) };
   },
 
   createProduct: async (data: CreateProductPayload) => {
@@ -1504,6 +1540,7 @@ export const shopApi = {
   },
 
   getInventory: async () => {
+    const practice = await trainingProducts().catch(() => []);
     const products = await readPages((from, to) =>
       supabase
         .from("products")
@@ -1528,7 +1565,18 @@ export const shopApi = {
       stock: p.stock,
       status: p.status,
     }));
-    return { success: true as const, message: "OK", data: mapped };
+    const samples = practice.map((p) => ({
+      _id: p._id,
+      sku: p.sku!,
+      productName: p.name,
+      image: p.imageUrl,
+      category: p.category,
+      brand: p.brand,
+      stock: p.stock,
+      status: "Training",
+      threshold: 4,
+    }));
+    return { success: true as const, message: "OK", data: [...mapped, ...samples] };
   },
 
   getCustomers: async () => {

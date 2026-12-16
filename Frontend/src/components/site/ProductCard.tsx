@@ -31,6 +31,7 @@ export function ProductCard({ product: p, onAdd, onWishlist }: ProductCardProps)
   const { user } = useAuth();
   const [busy, setBusy] = useState(false);
   const id = (p._id || p.id)!;
+  const sample = id.startsWith("trial-");
   const original = p.sellingPrice ?? p.price ?? 0;
   const price =
     p.discountPrice && p.discountPrice > 0 && p.discountPrice < original
@@ -53,7 +54,7 @@ export function ProductCard({ product: p, onAdd, onWishlist }: ProductCardProps)
   }
   return (
     <article className="group relative flex min-w-0 flex-col rounded-2xl border border-border bg-card p-3 transition-colors hover:border-primary">
-      {onWishlist && (
+      {!sample && onWishlist && (
         <Button
           variant="outline"
           size="icon"
@@ -64,10 +65,15 @@ export function ProductCard({ product: p, onAdd, onWishlist }: ProductCardProps)
           <Heart />
         </Button>
       )}
-      <Link href={"/products/" + id} className="block flex-1">
+      <Link
+        prefetch={sample ? false : undefined}
+        href={sample ? "/products?item=" + encodeURIComponent(id) : "/products/" + id}
+        className="block flex-1"
+      >
         <div className="aspect-[4/3] overflow-hidden rounded-xl bg-white p-4">
           <img
             loading="lazy"
+            referrerPolicy="no-referrer"
             src={
               p.imageUrl || p.image || p.images?.[0] || "/site/assets/img/brand/logo-mark-512.png"
             }
@@ -77,6 +83,7 @@ export function ProductCard({ product: p, onAdd, onWishlist }: ProductCardProps)
         </div>
         <div className="px-1 py-4">
           <small className="text-muted-foreground">
+            {sample && "Training · "}
             {[p.brand, p.sku].filter(Boolean).join(" · ")}
           </small>
           <h3 className="mt-1 font-heading font-semibold leading-snug group-hover:underline">
@@ -91,13 +98,24 @@ export function ProductCard({ product: p, onAdd, onWishlist }: ProductCardProps)
       <div className="flex flex-wrap items-center justify-between gap-2 border-t py-2">
         <div>
           <b className="text-lg">₹{price.toFixed(2)}</b>
-          <small className="block text-muted-foreground">Incl. GST</small>
+          <small className="block text-muted-foreground">
+            {sample ? "Sample price" : "Incl. GST"}
+          </small>
         </div>
-        {canShop && (
-          <Button className="rounded-full" disabled={!p.stock || busy} onClick={add}>
-            <Plus />
-            {busy ? "Adding…" : "Add to cart"}
-          </Button>
+        {sample ? (
+          <a
+            className="text-sm font-semibold underline"
+            href={"/products?item=" + encodeURIComponent(id)}
+          >
+            View details
+          </a>
+        ) : (
+          canShop && (
+            <Button className="rounded-full" disabled={!p.stock || busy} onClick={add}>
+              <Plus />
+              {busy ? "Adding…" : "Add to cart"}
+            </Button>
+          )
         )}
       </div>
     </article>

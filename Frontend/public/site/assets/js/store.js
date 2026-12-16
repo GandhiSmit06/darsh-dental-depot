@@ -37,6 +37,12 @@ function createStore() {
         ? `<span><b>Practice catalogue</b> · Sample prices &amp; stock · No checkout</span><a href="${location.pathname}" data-exit>Exit trial ↗</a>`
         : `<span>${DDD.catalogAvailable ? count(DDD.products.length) + " · " + makers.length + (makers.length === 1 ? " brand" : " brands") : "Stock updates unavailable"}</span><a href="${location.pathname}?trial=1">Try the 2,000-item catalogue ↗</a>`;
     }
+    if (mode && !training) {
+      const n = DDD.products.filter((p) => p.sample).length;
+      if (n)
+        mode.firstElementChild.textContent =
+          DDD.products.length - n + " shop products · " + count(n) + " for training only";
+    }
     if (training) {
       document.title = "Practice · " + document.title;
       const mark = (selector, value) => {
@@ -145,7 +151,7 @@ function createStore() {
           );
         focus.innerHTML =
           shot(p, "", false) +
-          `<div><small>${training ? "Trial · " : ""}${text(p.brand)}</small><strong>${text(p.name)}</strong><b>${DDD.money(p.price)} ↗</b></div>`;
+          `<div><small>${training || p.sample ? "Training · " : ""}${text(p.brand)}</small><strong>${text(p.name)}</strong><b>${DDD.money(p.price)} ↗</b></div>`;
         if (picks.length > 1)
           spotlight.querySelector(".pick-nav span").textContent = index + 1 + " / " + picks.length;
       };

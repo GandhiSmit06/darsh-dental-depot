@@ -18,10 +18,10 @@ function mountHome() {
   // FAQs
   document.getElementById("faqWrap").innerHTML = DDD.faqs
     .map(
-      (f) => `
+      (f, i) => `
       <div class="faq-item">
-        <button class="faq-q">${escapeCardText(f.q)}<span class="f-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></button>
-        <div class="faq-a"><p>${escapeCardText(f.a)}</p></div>
+        <button type="button" class="faq-q" aria-expanded="false" aria-controls="answer-${i}"><span class="help-num" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span>${escapeCardText(f.q)}<span class="f-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></button>
+        <div class="faq-a" id="answer-${i}" aria-hidden="true"><div><p>${escapeCardText(f.a)}</p></div></div>
       </div>`,
     )
     .join("");
@@ -101,11 +101,13 @@ function bindContent(signal) {
       const open = item.classList.contains("open");
       document.querySelectorAll(".faq-item.open").forEach((o) => {
         o.classList.remove("open");
-        o.querySelector(".faq-a").style.maxHeight = null;
+        o.querySelector(".faq-q").setAttribute("aria-expanded", "false");
+        o.querySelector(".faq-a").setAttribute("aria-hidden", "true");
       });
       if (!open) {
         item.classList.add("open");
-        a.style.maxHeight = a.scrollHeight + "px";
+        q.setAttribute("aria-expanded", "true");
+        a.setAttribute("aria-hidden", "false");
       }
     });
   });

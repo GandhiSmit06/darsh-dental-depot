@@ -40,14 +40,15 @@
       results = get(".photo-results");
     let worker, request, url, timer;
     const trial = document.documentElement.hasAttribute("data-training");
-    function stop() {
+    function stop(keepWorker = false) {
       clearTimeout(timer);
       request?.abort();
+      if (keepWorker) return;
       worker?.terminate();
       worker = null;
     }
-    function finish(message) {
-      stop();
+    function finish(message, keepWorker = false) {
+      stop(keepWorker);
       drop.classList.remove("scanning");
       status.textContent = message;
     }
@@ -85,7 +86,7 @@
     }
     async function search(file) {
       if (!file) return;
-      stop();
+      stop(!drop.classList.contains("scanning"));
       results.replaceChildren();
       if (url) URL.revokeObjectURL(url);
       preview.hidden = true;
@@ -104,14 +105,14 @@
       preview.hidden = false;
       get(".photo-art").hidden = true;
       drop.classList.add("scanning");
-      status.textContent = "Checking the catalogue…";
+      status.textContent = "Checking stock…";
       const controller = (request = new AbortController());
       timer = setTimeout(
         () => finish("Search took too long. Check your connection or try another photo."),
-        45000,
+        95000,
       );
       try {
-        worker = new Worker("/photo/worker.js");
+        worker ??= new Worker("/photo/worker.js");
         worker.onerror = () =>
           finish("Photo search couldn't start. Refresh the page and try again.");
         const stock = trial
@@ -126,8 +127,12 @@
         const items = await stock;
         if (controller.signal.aborted) return;
         if (!items.length) return finish("No products are available. Try another search later.");
-        status.textContent = "Matching your photo…";
+        status.textContent = "Checking product photos…";
         worker.onmessage = ({ data }) => {
+          if (data.progress) {
+            status.textContent = data.progress;
+            return;
+          }
           if (controller.signal.aborted) return;
           if (data.error) return finish(data.error);
           const found = data.matches.map((m) => items.find((p) => p.id === m.id)).filter(Boolean);
@@ -142,7 +147,7 @@
                 : found.every((p) => p.sample || p.available <= 0)
                   ? "This item is out of stock. Try another product."
                   : "Possible matches · Check the name and variant";
-          finish(message);
+          finish(message, true);
           found.forEach(result);
         };
         worker.postMessage({ file, items: items.map(({ id, img }) => ({ id, img })) });

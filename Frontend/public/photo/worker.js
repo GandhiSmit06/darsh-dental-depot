@@ -1,16 +1,29 @@
-importScripts("match.js", "tf.js", "wasm.js");
 const base = new URL("./", location.href).href;
 async function load() {
+  // Start downloading the independent weights and catalogue while JS initializes.
+  async function asset(path, format) {
+    const response = await fetch(path);
+    if (!response.ok) throw Error("Missing search asset " + path);
+    return response[format]();
+  }
+  const files = Promise.all([
+    asset("features.json", "json"),
+    asset("features.bin", "arrayBuffer"),
+    asset("index.bin", "arrayBuffer"),
+  ]);
+  importScripts("match.js", "tf.js", "wasm.js");
   tf.wasm.setWasmPaths(base);
   tf.wasm.setThreadsCount(1);
-  if (!(await tf.setBackend("wasm"))) await tf.setBackend("cpu");
-  const [model, response] = await Promise.all([
-    tf.loadLayersModel(base + "features.json"),
-    fetch("index.bin"),
-  ]);
-  if (!response.ok) throw Error("Photo index unavailable");
-  const bytes = await response.arrayBuffer(),
-    offset = 4 + new DataView(bytes).getUint32(0, true);
+  const [[config, weightData, bytes], wasm] = await Promise.all([files, tf.setBackend("wasm")]);
+  if (!wasm) await tf.setBackend("cpu");
+  const model = await tf.loadLayersModel(
+    tf.io.fromMemory({
+      modelTopology: config.modelTopology,
+      weightSpecs: config.weightsManifest[0].weights,
+      weightData,
+    }),
+  );
+  const offset = 4 + new DataView(bytes).getUint32(0, true);
   const keys = JSON.parse(new TextDecoder().decode(new Uint8Array(bytes, 4, offset - 4)));
   const index = new Map(
     keys.map((k, i) => [k, descriptor(new Uint8Array(bytes, offset + 512 * i, 512))]),
@@ -74,9 +87,11 @@ async function resolveItems(items, model, index) {
 self.onmessage = async ({ data }) => {
   let photo;
   try {
+    if (!loading) postMessage({ progress: "Loading photo search for the first time…" });
     loading ??= load();
     const { model, index } = await loading;
     if (!data.file) return;
+    postMessage({ progress: "Matching your photo…" });
     try {
       photo = await createImageBitmap(data.file);
     } catch {

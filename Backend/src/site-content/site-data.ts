@@ -55,7 +55,10 @@ export async function getSiteData(saved = getContentOverrides()) {
 }
 
 export async function buildSiteDataScript(saved = getContentOverrides()): Promise<string> {
-  const data = await getSiteData(saved);
+  return serializeSiteData(await getSiteData(saved));
+}
+
+export function serializeSiteData(data: Awaited<ReturnType<typeof getSiteData>>) {
   const js = `const DDD = JSON.parse(${JSON.stringify(JSON.stringify(data))});
 DDD.money = n => '₹' + Number(n).toLocaleString('en-IN');
 DDD.off = p => p.mrp > p.price ? Math.round((1 - p.price / p.mrp) * 100) : 0;

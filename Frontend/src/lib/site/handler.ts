@@ -1,3 +1,6 @@
+import { getContentOverrides } from "@darsh/backend/site-content/content";
+import { getSiteData, serializeSiteData } from "@darsh/backend/site-content/site-data";
+import { homePreview } from "./home-preview";
 import { renderSitePage, SITE_PAGES, type SitePage } from "@darsh/backend/site-content/pages";
 import { bootScript } from "./theme";
 import { templates } from "./templates.generated";
@@ -7,23 +10,41 @@ export { templates };
 /** Render edited pages. A training request never changes the inventory of the public shop. */
 export function sitePageHandler(page: SitePage) {
   return async function GET(request: Request) {
-    const html = await renderSitePage(templates, page);
     const training = new URL(request.url).searchParams.get("trial") === "1" && previewEnabled(page);
-    const body = prepare(html, page, training);
-    return new Response(
-      body.replace(
-        "<head>",
-        `<head><link rel="preload" as="script" href="/site-data.js?format=boot"><script>${bootScript}</script>`,
-      ),
-      {
-        headers: {
-          "content-type": "text/html; charset=utf-8",
-          ...(training
-            ? { "X-Robots-Tag": "noindex, nofollow", "Cache-Control": "private, no-store" }
-            : {}),
-        },
+    const saved = getContentOverrides();
+    const home = page === "home" && !training;
+    const [html, data, pages] = await Promise.all([
+      saved.then((v) => renderSitePage(templates, page, v)),
+      home ? getSiteData(saved) : null,
+      home ? saved.then(navigationPages) : null,
+    ]);
+    let body = prepare(html, page, training);
+    let preload = '<link rel="preload" as="script" href="/site-data.js?format=boot">';
+    if (data) {
+      // One request for the first screen, stock and navigation. Escape HTML script delimiters in CMS values.
+      const script = (
+        serializeSiteData(data) +
+        "\nDDD.pages=" +
+        JSON.stringify(pages) +
+        ";"
+      ).replaceAll("<", "\\u003c");
+      preload = Array.from(
+        body.matchAll(/<script src="(\/site\/assets\/js\/[a-z]+\.js\?v=\w+)"/g),
+        (m) => '<link rel="preload" as="script" href="' + m[1] + '">',
+      ).join("");
+      body = homePreview(body, data).replace(
+        '<script src="/site-data.js?format=boot"></script>',
+        () => "<script>" + script + "</script>",
+      );
+    }
+    return new Response(body.replace("<head>", `<head>${preload}<script>${bootScript}</script>`), {
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        ...(training
+          ? { "X-Robots-Tag": "noindex, nofollow", "Cache-Control": "private, no-store" }
+          : {}),
       },
-    );
+    });
   };
 }
 function previewEnabled(page: SitePage) {

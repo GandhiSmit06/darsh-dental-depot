@@ -1210,3 +1210,8 @@ body:is([data-page="products"], [data-page="brands"]) .page-hero {
 .p-card .pc-media {
   contain: size layout paint;
 }
+
+body[data-page="home"] .why-visual .wv-frame img { display:block; height:auto; aspect-ratio:1; object-position:50% 55%; }
+@media (max-width:960px) {
+  body[data-page="home"] .why-visual .wv-frame img { aspect-ratio:4/3; }
+}

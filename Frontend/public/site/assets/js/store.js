@@ -150,6 +150,8 @@ function createStore() {
       .filter((p) => p.featured)
       .concat(available.filter((p) => !p.featured))
       .slice(0, 6);
+    let preview = spotlight.hasChildNodes();
+    if (!picks.length) spotlight.replaceChildren();
     if (picks.length) {
       spotlight.innerHTML =
         '<a id="focusProduct"></a>' +
@@ -161,7 +163,7 @@ function createStore() {
         const p = picks[index];
         const focus = $("focusProduct");
         focus.href = productURL(p);
-        if (!motion.matches)
+        if (!motion.matches && !preview)
           focus.animate(
             [
               { opacity: 0.35, transform: "translateY(6px)" },
@@ -169,6 +171,7 @@ function createStore() {
             ],
             { duration: 320, easing: "ease-out" },
           );
+        preview = false;
         focus.innerHTML =
           shot(p, "", false) +
           `<div><small>${training || p.sample ? "Training · " : ""}${text(p.brand)}</small><strong>${text(p.name)}</strong><b>${DDD.money(p.price)} ↗</b></div>`;

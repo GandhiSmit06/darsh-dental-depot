@@ -1,9 +1,9 @@
+/* eslint-disable @next/next/no-html-link-for-pages -- The storefront is a standalone HTML endpoint. */
 "use client";
 import { visiblePoll } from "@/lib/visiblePoll";
 import { doctorApi } from "@/lib/api";
 
 import { type ReactNode, useRef, useLayoutEffect, useState, useEffect, useCallback } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useReducedMotion, motion, AnimatePresence } from "framer-motion";
 import { installGlassNavigation } from "../../../public/site/assets/js/glass-nav.js";
@@ -143,12 +143,12 @@ export function DashboardLayout({
           data-floating
           className="portal-toolbar h-16 border-b border-border/50 dark:border-white/10 bg-card dark:bg-background sticky top-0 z-30 flex items-center gap-3 px-4 sm:px-6 justify-between"
         >
-          <Link href="/" className="orbit-brand" aria-label="Darsh Dental Depot storefront">
+          <a href="/" className="orbit-brand" aria-label="Darsh Dental Depot storefront">
             <span aria-hidden="true" />
             <strong>
               Darsh<small>Dental Depot</small>
             </strong>
-          </Link>
+          </a>
           <PortalNavigation
             items={items}
             role={role}
@@ -303,11 +303,11 @@ export function PortalNavigation({
           ))}
           <DropdownMenuSeparator />
           <DropdownMenuItem asChild>
-            <Link href="/">
+            <a href="/">
               <Home />
               Storefront
               <ArrowUpRight className="ml-auto" />
-            </Link>
+            </a>
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -496,9 +496,9 @@ function ProfileDropdown({
           </DropdownMenuItem>
         )}
         <DropdownMenuItem asChild className="rounded-xl cursor-pointer text-xs">
-          <Link href="/">
+          <a href="/">
             <Home className="h-3.5 w-3.5 mr-2" /> Storefront
-          </Link>
+          </a>
         </DropdownMenuItem>
         <DropdownMenuItem
           onClick={onSignOut}

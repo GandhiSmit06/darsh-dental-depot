@@ -9,8 +9,7 @@ import {
 } from "./content";
 import { defaultSettings, type Category } from "./defaults";
 
-/** Builds the `window.DDD` script consumed by the marketing pages. */
-export async function buildSiteDataScript(): Promise<string> {
+export async function getSiteData() {
   const [overrides, catalog] = await Promise.all([getContentOverrides(), getCatalogProducts()]);
   const products = catalog ?? [];
   const configured = resolveList(overrides, "categories");
@@ -48,6 +47,11 @@ export async function buildSiteDataScript(): Promise<string> {
     products,
   };
 
+  return data;
+}
+
+export async function buildSiteDataScript(): Promise<string> {
+  const data = await getSiteData();
   const js = `const DDD = ${JSON.stringify(data)};
 DDD.money = n => '₹' + Number(n).toLocaleString('en-IN');
 DDD.off = p => p.mrp > p.price ? Math.round((1 - p.price / p.mrp) * 100) : 0;

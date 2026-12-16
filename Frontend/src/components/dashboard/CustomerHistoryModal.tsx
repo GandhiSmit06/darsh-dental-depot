@@ -49,17 +49,42 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGri
 import { shopApi, type CustomerHistoryData, type CustomerOrderTransaction } from "@/lib/api";
 import { toast } from "sonner";
 
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
+export function DoctorAvatar({
+  photo,
+  name,
+  large = false,
+}: {
+  photo?: string;
+  name?: string;
+  large?: boolean;
+}) {
+  return (
+    <Avatar className={large ? "size-16 ring-2 ring-primary/25" : "size-10"}>
+      <AvatarImage src={photo || undefined} className="object-cover" alt="" />
+      <AvatarFallback className="bg-primary/10 text-primary font-bold">
+        {name?.trim().charAt(0).toUpperCase() || "D"}
+      </AvatarFallback>
+    </Avatar>
+  );
+}
 interface CustomerHistoryModalProps {
+  initialTab?: "profile" | "ledger";
   customerId: string | null;
   isOpen: boolean;
   onClose: () => void;
 }
 
-export function CustomerHistoryModal({ customerId, isOpen, onClose }: CustomerHistoryModalProps) {
+export function CustomerHistoryModal({
+  customerId,
+  isOpen,
+  onClose,
+  initialTab = "ledger",
+}: CustomerHistoryModalProps) {
   const [data, setData] = useState<CustomerHistoryData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"ledger" | "analytics" | "profile">("ledger");
+  const [activeTab, setActiveTab] = useState<"ledger" | "analytics" | "profile">(initialTab);
 
   // Ledger filters
   const [ledgerSearch, setLedgerSearch] = useState("");
@@ -301,10 +326,8 @@ export function CustomerHistoryModal({ customerId, isOpen, onClose }: CustomerHi
         {/* Dialog Header */}
         <DialogHeader className="px-6 pt-6 pb-4 border-b border-border/50 shrink-0 bg-muted/20">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5">
-              <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-primary via-sky-600 to-indigo-600 text-white grid place-items-center font-extrabold text-lg shadow-md shrink-0">
-                {data?.profile.name ? data.profile.name.charAt(0).toUpperCase() : "D"}
-              </div>
+            <div className="flex min-w-0 items-center gap-3.5 [overflow-wrap:anywhere]">
+              <DoctorAvatar photo={data?.profile.profileImage} name={data?.profile.name} large />
               <div>
                 <DialogTitle className="text-xl font-extrabold font-heading text-foreground flex items-center gap-2">
                   <span>{data?.profile.name || "Doctor Details"}</span>
@@ -449,22 +472,21 @@ export function CustomerHistoryModal({ customerId, isOpen, onClose }: CustomerHi
                 <TabsList className="grid grid-cols-3 w-full bg-secondary/60 p-1 rounded-2xl border border-border/50">
                   <TabsTrigger
                     value="ledger"
-                    className="rounded-xl text-xs font-bold gap-1.5 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-xs"
+                    className="rounded-xl min-w-0 px-1 [&>svg]:hidden sm:[&>svg]:block text-xs font-bold gap-1.5 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-xs"
                   >
-                    <Receipt className="h-3.5 w-3.5" /> Order History Ledger (
-                    {data.transactions.length})
+                    <Receipt className="h-3.5 w-3.5" /> Orders ({data.transactions.length})
                   </TabsTrigger>
                   <TabsTrigger
                     value="analytics"
-                    className="rounded-xl text-xs font-bold gap-1.5 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-xs"
+                    className="rounded-xl min-w-0 px-1 [&>svg]:hidden sm:[&>svg]:block text-xs font-bold gap-1.5 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-xs"
                   >
-                    <TrendingUp className="h-3.5 w-3.5" /> Monthly & Yearly Trends
+                    <TrendingUp className="h-3.5 w-3.5" /> Trends
                   </TabsTrigger>
                   <TabsTrigger
                     value="profile"
-                    className="rounded-xl text-xs font-bold gap-1.5 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-xs"
+                    className="rounded-xl min-w-0 px-1 [&>svg]:hidden sm:[&>svg]:block text-xs font-bold gap-1.5 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-xs"
                   >
-                    <Building className="h-3.5 w-3.5" /> Clinic Profile
+                    <Building className="h-3.5 w-3.5" /> Profile
                   </TabsTrigger>
                 </TabsList>
 
@@ -918,7 +940,7 @@ export function CustomerHistoryModal({ customerId, isOpen, onClose }: CustomerHi
                             Medical Registration Number
                           </label>
                           <div className="text-sm font-mono font-medium text-foreground mt-0.5">
-                            {data.profile.medicalRegistrationNumber || "Verified Vadodara Dentist"}
+                            {data.profile.medicalRegistrationNumber || "Not provided"}
                           </div>
                         </div>
                       </div>

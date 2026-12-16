@@ -1,5 +1,5 @@
 // The catalogue, brand directory and home page all use the same exact facets.
-const Shop = (() => {
+function createStore() {
   const $ = (id) => document.getElementById(id);
   const text = escapeCardText;
   const to = (params) => text(shopURL("/products", params));
@@ -28,37 +28,43 @@ const Shop = (() => {
   const count = (n) => n.toLocaleString("en-IN") + (n === 1 ? " product" : " products");
   const shot = (p, alt = "", lazy = true) =>
     `<img referrerpolicy="no-referrer" src="${text(p.img)}" alt="${text(alt)}" decoding="async" ${lazy ? 'loading="lazy"' : ""}>`;
-  const mode = $("catalogMode");
-  if (mode) {
-    mode.innerHTML = training
-      ? `<span><b>Practice catalogue</b> · Sample prices &amp; stock · No checkout</span><a href="${location.pathname}" data-exit>Exit trial ↗</a>`
-      : `<span>${DDD.catalogAvailable ? count(DDD.products.length) + " · " + makers.length + (makers.length === 1 ? " brand" : " brands") : "Stock updates unavailable"}</span><a href="${location.pathname}?trial=1">Try the 2,000-item catalogue ↗</a>`;
-  }
-  if (training) {
-    document.title = "Practice · " + document.title;
-    const mark = (selector, value) => {
-      const node = document.querySelector(selector);
-      if (node) node.textContent = value;
-    };
-    mark(".page-hero .eyebrow", "Training · Illustrative prices");
-    mark(".page-hero .lead", "Browse sample products by brand. These are not Darsh stock.");
-    mark(".shop-hero .eyebrow", "Practice catalogue · " + count(DDD.products.length));
-    mark(".shop-hero h1", "Explore dental supplies by brand or speciality.");
-    mark(".switch .track + span", "In stock in this trial");
-    mark("#emptyState p", "Try another brand, category or price.");
-    mark(".empty-state h3", "No matching practice items");
-    document.addEventListener("DOMContentLoaded", () => {
-      document.querySelectorAll('a[href^="/"]').forEach((a) => {
-        const url = new URL(a.href);
-        if (!a.hasAttribute("data-exit") && ["/", "/products", "/brands"].includes(url.pathname))
-          a.href = shopURL(a.getAttribute("href"));
-      });
-      const attribution = document.createElement("p");
-      attribution.className = "training-source container-wide";
-      attribution.innerHTML =
-        'Product references and linked thumbnails from <a href="https://www.dentalkart.com/" rel="noreferrer" target="_blank">DentalKart</a>. Prices and stock are simulated for practice.';
-      document.querySelector("main").append(attribution);
-    });
+  let pageSignal;
+  function start(signal) {
+    pageSignal = signal;
+    const mode = $("catalogMode");
+    if (mode) {
+      mode.innerHTML = training
+        ? `<span><b>Practice catalogue</b> · Sample prices &amp; stock · No checkout</span><a href="${location.pathname}" data-exit>Exit trial ↗</a>`
+        : `<span>${DDD.catalogAvailable ? count(DDD.products.length) + " · " + makers.length + (makers.length === 1 ? " brand" : " brands") : "Stock updates unavailable"}</span><a href="${location.pathname}?trial=1">Try the 2,000-item catalogue ↗</a>`;
+    }
+    if (training) {
+      document.title = "Practice · " + document.title;
+      const mark = (selector, value) => {
+        const node = document.querySelector(selector);
+        if (node) node.textContent = value;
+      };
+      mark(".page-hero .eyebrow", "Training · Illustrative prices");
+      mark(".page-hero .lead", "Browse sample products by brand. These are not Darsh stock.");
+      mark(".shop-hero .eyebrow", "Practice catalogue · " + count(DDD.products.length));
+      mark(".shop-hero h1", "Explore dental supplies by brand or speciality.");
+      mark(".switch .track + span", "In stock in this trial");
+      mark("#emptyState p", "Try another brand, category or price.");
+      mark(".empty-state h3", "No matching practice items");
+      {
+        document.querySelectorAll('a[href^="/"]').forEach((a) => {
+          const url = new URL(a.href);
+          if (!a.hasAttribute("data-exit") && ["/", "/products", "/brands"].includes(url.pathname))
+            a.href = shopURL(a.getAttribute("href"));
+        });
+        const attribution = document.createElement("p");
+        attribution.className = "training-source container-wide";
+        attribution.innerHTML =
+          'Product references and linked thumbnails from <a href="https://www.dentalkart.com/" rel="noreferrer" target="_blank">DentalKart</a>. Prices and stock are simulated for practice.';
+        document.querySelector("main").append(attribution);
+      }
+    }
+    if ($("brandGrid")) directory();
+    if ($("quickSearch")) home();
   }
   function makerCard(brand) {
     const meta = DDD.brands.find((b) => b.name.toLowerCase() === brand.toLowerCase());
@@ -100,7 +106,9 @@ const Shop = (() => {
       ),
     );
     rail.addEventListener("scroll", sync, { passive: true });
-    new ResizeObserver(sync).observe(rail);
+    const observer = new ResizeObserver(sync);
+    observer.observe(rail);
+    pageSignal.addEventListener("abort", () => observer.disconnect());
     sync();
   }
   function home() {
@@ -112,30 +120,88 @@ const Shop = (() => {
     const featured = available.length ? available : items;
     const spotlight = $("spotlight");
     let index = 0;
-    const picks = featured.slice(0, 6);
+    const picks = available
+      .filter((p) => p.featured)
+      .concat(available.filter((p) => !p.featured))
+      .slice(0, 6);
     if (picks.length) {
       spotlight.innerHTML =
         '<a id="focusProduct"></a>' +
         (picks.length > 1
-          ? '<div class="pick-nav"><button aria-label="Previous product">‹</button><span></span><button aria-label="Next product">›</button></div>'
+          ? '<div class="pick-nav"><button aria-label="Pause rotation" class="rotation"></button><button aria-label="Previous product">‹</button><span></span><button aria-label="Next product">›</button></div>'
           : "");
+      const motion = matchMedia("(prefers-reduced-motion: reduce)");
       const draw = () => {
         const p = picks[index];
         const focus = $("focusProduct");
         focus.href = productURL(p);
+        if (!motion.matches)
+          focus.animate(
+            [
+              { opacity: 0.35, transform: "translateY(6px)" },
+              { opacity: 1, transform: "none" },
+            ],
+            { duration: 320, easing: "ease-out" },
+          );
         focus.innerHTML =
           shot(p, "", false) +
           `<div><small>${training ? "Trial · " : ""}${text(p.brand)}</small><strong>${text(p.name)}</strong><b>${DDD.money(p.price)} ↗</b></div>`;
         if (picks.length > 1)
           spotlight.querySelector(".pick-nav span").textContent = index + 1 + " / " + picks.length;
       };
-      spotlight.querySelectorAll("button").forEach((button, i) =>
-        button.addEventListener("click", () => {
-          index = (index + (i ? 1 : -1) + picks.length) % picks.length;
-          draw();
-        }),
-      );
       draw();
+      if (picks.length > 1) {
+        const [toggle, prev, next] = spotlight.querySelectorAll("button");
+        const signal = pageSignal;
+        let visible = false,
+          paused = motion.matches,
+          timer;
+        function schedule() {
+          clearTimeout(timer);
+          toggle.textContent = paused ? "▶" : "Ⅱ";
+          toggle.setAttribute("aria-label", paused ? "Play rotation" : "Pause rotation");
+          if (
+            visible &&
+            !paused &&
+            !document.hidden &&
+            !signal.aborted &&
+            !spotlight.querySelector("#focusProduct:is(:hover,:focus)")
+          )
+            timer = setTimeout(() => move(1), 5500);
+        }
+        function move(step) {
+          index = (index + step + picks.length) % picks.length;
+          draw();
+          schedule();
+        }
+        toggle.onclick = () => {
+          paused = !paused;
+          schedule();
+        };
+        prev.onclick = () => move(-1);
+        next.onclick = () => move(1);
+        for (const event of ["mouseenter", "mouseleave", "focus", "blur"])
+          $("focusProduct").addEventListener(event, () => queueMicrotask(schedule));
+        const observer = new IntersectionObserver(([entry]) => {
+          visible = entry.isIntersecting;
+          schedule();
+        });
+        observer.observe(spotlight);
+        motion.addEventListener(
+          "change",
+          () => {
+            paused = motion.matches;
+            schedule();
+          },
+          { signal },
+        );
+        document.addEventListener("visibilitychange", schedule, { signal });
+        signal.addEventListener("abort", () => {
+          clearTimeout(timer);
+          observer.disconnect();
+        });
+        schedule();
+      }
     }
     const rail = $("brandRail");
     rail.innerHTML = makers
@@ -239,16 +305,19 @@ const Shop = (() => {
       input.setAttribute("aria-activedescendant", panel.children[active].id);
       panel.children[active].scrollIntoView({ block: "nearest" });
     });
-    document.addEventListener("pointerdown", (e) => {
-      if (!form.contains(e.target)) hide();
-    });
+    document.addEventListener(
+      "pointerdown",
+      (e) => {
+        if (!form.contains(e.target)) hide();
+      },
+      { signal: pageSignal },
+    );
     form.addEventListener("focusout", () =>
       setTimeout(() => {
         if (!form.contains(document.activeElement)) hide();
       }, 0),
     );
   }
-  if ($("brandGrid")) directory();
-  if ($("quickSearch")) home();
-  return { $, text, to, norm, match, count, shot, makers, brandCounts, categories };
-})();
+  return { start, $, text, to, norm, match, count, shot, makers, brandCounts, categories };
+}
+let Shop = createStore();

@@ -407,6 +407,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch { /* Keep the old list if storage is unavailable. */ }
   }
 
+  document.addEventListener('store-leave',()=>{if(mm.classList.contains('open')) closeMM();if(document.getElementById('cartDrawer').classList.contains('open'))closeCart()});
   // Active nav
   const page = document.body.dataset.page;
   document.querySelectorAll('[data-nav]').forEach(a => {
@@ -471,40 +472,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (rm) { Cart.setQty(rm.dataset.rm, 0); toast('Removed from order list'); }
   });
   renderCartBadge();
-
-  // Reveal on scroll
-  const io = new IntersectionObserver(entries => {
-    entries.forEach(en => { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } });
-  }, { threshold: 0.12, rootMargin: '0px 0px -30px 0px' });
-  document.querySelectorAll('.reveal').forEach(el => io.observe(el));
-
-  // Animated counters
-  const counters = document.querySelectorAll('[data-count]');
-  const cio = new IntersectionObserver(entries => {
-    entries.forEach(en => {
-      if (!en.isIntersecting) return;
-      cio.unobserve(en.target);
-      const el = en.target, end = parseFloat(el.dataset.count), suffix = el.dataset.suffix || '', dur = 1600, t0 = performance.now();
-      const step = t => {
-        const k = Math.min((t - t0) / dur, 1), eased = 1 - Math.pow(1 - k, 3);
-        el.textContent = (Number.isInteger(end) ? Math.round(end * eased) : (end * eased).toFixed(1)) + suffix;
-        if (k < 1) requestAnimationFrame(step);
-      };
-      requestAnimationFrame(step);
-    });
-  }, { threshold: 0.4 });
-  counters.forEach(el => cio.observe(el));
-
-  // FAQ accordion
-  document.querySelectorAll('.faq-item').forEach(item => {
-    const q = item.querySelector('.faq-q'), a = item.querySelector('.faq-a');
-    if (!q || !a) return;
-    q.addEventListener('click', () => {
-      const open = item.classList.contains('open');
-      document.querySelectorAll('.faq-item.open').forEach(o => { o.classList.remove('open'); o.querySelector('.faq-a').style.maxHeight = null; });
-      if (!open) { item.classList.add('open'); a.style.maxHeight = a.scrollHeight + 'px'; }
-    });
-  });
 
   // Expose add-to-cart for rendered cards
   document.addEventListener('click', e => {

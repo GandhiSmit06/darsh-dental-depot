@@ -1,4 +1,4 @@
-(() => {
+function mountCatalog(signal) {
   const { $, text, to, norm, match, count, shot, makers, brandCounts, categories } = Shop;
   const params = new URLSearchParams(location.search);
   const detail = $("trialDetail");
@@ -106,7 +106,7 @@
     if (price.value !== price.max) url.searchParams.set("max", price.value);
     if (sort.value !== "featured") url.searchParams.set("sort", sort.value);
     if (page > 1) url.searchParams.set("page", page);
-    if (url.href !== location.href) history.replaceState(null, "", url);
+    if (url.href !== location.href) history.replaceState(history.state, "", url);
   }
   function render() {
     const q = match(input.value);
@@ -213,6 +213,7 @@
     syncURL();
   }
   let timer;
+  signal.addEventListener("abort", () => clearTimeout(timer));
   function update() {
     clearTimeout(timer);
     page = 1;
@@ -284,8 +285,12 @@
       close.focus();
     }
   });
-  matchMedia("(max-width:1020px)").addEventListener("change", (e) => {
-    if (!e.matches) closeFilters();
-  });
+  matchMedia("(max-width:1020px)").addEventListener(
+    "change",
+    (e) => {
+      if (!e.matches) closeFilters();
+    },
+    { signal },
+  );
   render();
-})();
+}

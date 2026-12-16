@@ -1175,7 +1175,12 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
           .includes(query.trim().toLowerCase()),
     )
     .sort((a, b) => Number(b.status === "shipped") - Number(a.status === "shipped"));
-  const orderPage = usePages(records ?? [], JSON.stringify([query, group]));
+  const orderPage = usePages(
+    records ?? [],
+    JSON.stringify([query, group]),
+    6,
+    "Load more previous orders",
+  );
   const [isCanceling, setIsCanceling] = useState(false);
   const [selectedInvoiceOrder, setSelectedInvoiceOrder] = useState<InvoiceOrderData | null>(null);
   const previousStatusRef = useRef<string | null>(null);

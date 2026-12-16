@@ -346,6 +346,7 @@ export interface CustomerHistoryData {
 }
 
 export interface ShopCustomer {
+  profileImage?: string;
   _id: string;
   name: string;
   email: string;
@@ -1614,6 +1615,7 @@ export const shopApi = {
       return {
         _id: p.id,
         name: p.full_name || "Doctor",
+        profileImage: p.profile_image,
         email: p.email,
         phone: p.phone || "",
         clinicName: p.clinic_name || "",
@@ -1833,6 +1835,7 @@ export const shopApi = {
     const customerProfile: ShopCustomer = {
       _id: profile.id,
       name: profile.full_name || "Doctor",
+      profileImage: profile.profile_image,
       email: profile.email,
       phone: profile.phone || "",
       clinicName: profile.clinic_name || "",

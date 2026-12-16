@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/site/assets/css/style.css">
-  <link rel="stylesheet" href="/site/assets/css/glass.css">
-  <link rel="stylesheet" href="/site/assets/css/store.css?v=2">
+  <link rel="stylesheet" href="/site/assets/css/glass.css?v=flow3">
+  <link rel="stylesheet" href="/site/assets/css/store.css?v=flow3">
   <link rel="icon" type="image/svg+xml" href="/site/assets/img/logo-mark.svg">
 </head>
 <body data-page="home">
@@ -194,28 +194,9 @@
   <div id="siteFooter"></div>
 
   <script src="/site-data.js"></script>
-  <script src="/site/assets/js/main.js?v=shop2"></script>
-  <script src="/site/assets/js/store.js?v=2"></script>
-  <script>
-    // Testimonials
-    document.getElementById('testiGrid').closest('section').hidden = !DDD.testimonials.length;
-    document.getElementById('testiGrid').innerHTML = DDD.testimonials.map((t, i) => `
-      <article class="t-card reveal d${i}">
-        <div class="t-quote">“</div>
-        <blockquote>${escapeCardText(t.quote)}</blockquote>
-        <div class="t-who">
-          <span class="t-ava">${escapeCardText(t.initials)}</span>
-          <div><div class="t-name">${escapeCardText(t.name)}</div><div class="t-role">${escapeCardText(t.role)}</div></div>
-        </div>
-      </article>`).join('');
-
-    // FAQs
-    document.getElementById('faqWrap').innerHTML = DDD.faqs.map(f => `
-      <div class="faq-item">
-        <button class="faq-q">${escapeCardText(f.q)}<span class="f-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></button>
-        <div class="faq-a"><p>${escapeCardText(f.a)}</p></div>
-      </div>`).join('');
-
-  </script>
+  <script src="/site/assets/js/main.js?v=flow3"></script>
+  <script src="/site/assets/js/store.js?v=flow3"></script>
+  <script src="/site/assets/js/catalog.js?v=flow3"></script>
+  <script src="/site/assets/js/flow.js?v=flow3"></script>
 </body>
 </html>

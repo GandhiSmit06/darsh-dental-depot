@@ -463,3 +463,30 @@
     display: none !important;
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes depot-enter {
+    from {
+      opacity: 0.7;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  body > main:not([tabindex]) {
+    animation: depot-enter 0.18s ease-out;
+  }
+}
+.glass-strip[data-glass-ready]::before {
+  background: radial-gradient(ellipse 65% 44% at 35% 0%, #ffffff50, transparent), var(--lens-fill);
+}
+.glass-strip[data-glass-ready][data-sliding]::before {
+  border-radius: 43% 57% 47% 53% / 58% 47% 53% 42%;
+  background:
+    radial-gradient(
+      ellipse at calc(var(--glow) - var(--lens-x) - var(--pull, 0px)) 0%,
+      #ffffff65,
+      transparent 65%
+    ),
+    var(--lens-fill);
+}

@@ -65,7 +65,7 @@ main {
   grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
   align-items: center;
   gap: 6%;
-  padding: clamp(28px, 3vw, 48px) clamp(22px, 4vw, 64px);
+  padding: clamp(22px, 2.3vw, 36px) clamp(22px, 4vw, 64px);
   background: #132e30;
   border-radius: 28px;
   color: #fffaf1;
@@ -86,14 +86,14 @@ main {
 .shop-hero::before {
   content: "";
   z-index: -1;
-  background: linear-gradient(100deg, #10292afc 12%, #142f30f4 37%, #18373982 76%, #29474740);
+  background: linear-gradient(100deg, #10292afc 12%, #142f30f4 37%, #22504dbc 76%, #447267aa);
 }
 .shop-hero .eyebrow {
   color: #c4e7db;
   margin-bottom: 12px;
 }
 .shop-hero h1 {
-  font-size: clamp(33px, 3.55vw, 54px);
+  font-size: clamp(32px, 3.2vw, 48px);
   letter-spacing: -0.037em;
   text-wrap: balance;
   max-width: 23ch;
@@ -1178,5 +1178,23 @@ body:is([data-page="products"], [data-page="brands"]) .page-hero {
   }
   .short-list .shelf-head {
     margin: 18px 0 8px;
+  }
+}
+
+.pick-nav .rotation {
+  font: 700 13px/1 sans-serif;
+}
+#spotlight:empty {
+  display: none;
+}
+.shop-hero:has(#spotlight:empty) {
+  grid-template-columns: 1fr;
+}
+@media (min-width: 1021px) {
+  #focusProduct img {
+    height: clamp(162px, 13vw, 190px);
+  }
+  .shop-hero.container-wide {
+    max-width: 1320px;
   }
 }

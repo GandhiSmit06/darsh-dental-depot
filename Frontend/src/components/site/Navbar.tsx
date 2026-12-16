@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-html-link-for-pages -- The storefront route handlers serve standalone HTML documents. */
 "use client";
+import Link from "next/link";
 
 import { usePathname } from "next/navigation";
 import { installGlassNavigation } from "../../../public/site/assets/js/glass-nav.js";
@@ -110,21 +111,21 @@ export function Navbar() {
               <Sun className="hidden dark:block" size={18} />
               <Moon className="dark:hidden" size={18} />
             </button>
-            <a
+            <Link
               className="depot-tool depot-signin"
               href={user ? portal : "/login"}
               aria-label={user ? "Open dashboard" : "Sign in"}
             >
               <UserRound size={18} />
-            </a>
+            </Link>
             {user ? (
               <button onClick={() => void logout()} className="depot-action">
                 Sign out
               </button>
             ) : (
-              <a href="/register" className="depot-action">
+              <Link href="/register" className="depot-action">
                 Register clinic
-              </a>
+              </Link>
             )}
             <button
               className="depot-tool depot-menu-button"
@@ -156,9 +157,9 @@ export function Navbar() {
                 {label}
               </a>
             ))}
-            <a href={user ? portal : "/login"}>
+            <Link href={user ? portal : "/login"}>
               {user ? "Open dashboard" : "Sign in to the portal"}
-            </a>
+            </Link>
           </nav>
         )}
       </header>

@@ -1,11 +1,32 @@
 "use client";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-export function usePages<T>(rows: T[], search = "", size = 24) {
+export function usePages<T>(rows: T[], search = "", size = 24, loadMoreLabel?: string) {
   const [cursor, set] = useState({ search, page: 0 });
   const count = Math.ceil(rows.length / size);
   const page = cursor.search === search ? Math.max(0, Math.min(cursor.page, count - 1)) : 0;
   const start = page * size;
+  if (loadMoreLabel) {
+    const end = start + size;
+    return {
+      rows: rows.slice(0, end),
+      controls:
+        end < rows.length ? (
+          <div className="flex flex-col items-center gap-2 py-4">
+            <span className="text-muted-foreground text-sm" aria-live="polite">
+              {end} of {rows.length} orders
+            </span>
+            <Button
+              variant="outline"
+              className="rounded-full px-6"
+              onClick={() => set({ search, page: page + 1 })}
+            >
+              {loadMoreLabel}
+            </Button>
+          </div>
+        ) : null,
+    };
+  }
   const controls =
     count > 1 ? (
       <nav

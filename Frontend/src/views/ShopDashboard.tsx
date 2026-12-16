@@ -56,7 +56,7 @@ import {
   Send,
   Globe,
 } from "lucide-react";
-import { CustomerHistoryModal } from "@/components/dashboard/CustomerHistoryModal";
+import { DoctorAvatar, CustomerHistoryModal } from "@/components/dashboard/CustomerHistoryModal";
 import { InvoiceModal } from "@/components/invoice/InvoiceModal";
 import type { InvoiceOrderData } from "@/components/invoice/TallyGstInvoice";
 import { ClinicalLoader } from "@/components/ui/ClinicalLoader";
@@ -1506,6 +1506,7 @@ function CustomersSection() {
   const [localSearch, setLocalSearch] = useState("");
   const [filterType, setFilterType] = useState<"all" | "active" | "high_value" | "new">("all");
   const [sortBy, setSortBy] = useState<"spent" | "orders" | "newest" | "name">("spent");
+  const [customerTab, setCustomerTab] = useState<"ledger" | "profile">("ledger");
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
 
   const activeSearch = localSearch;
@@ -1728,14 +1729,15 @@ function CustomersSection() {
                   <TableRow
                     key={c._id}
                     className="hover:bg-muted/30 transition-colors cursor-pointer"
-                    onClick={() => setSelectedCustomerId(c._id)}
+                    onClick={() => {
+                      setCustomerTab("ledger");
+                      setSelectedCustomerId(c._id);
+                    }}
                   >
                     {/* Doctor & Clinic */}
                     <TableCell data-label="Doctor & Clinic">
                       <div className="flex items-center gap-3">
-                        <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-primary via-sky-600 to-indigo-600 text-white grid place-items-center font-extrabold text-sm shadow-xs shrink-0">
-                          {c.name ? c.name.charAt(0).toUpperCase() : "D"}
-                        </div>
+                        <DoctorAvatar photo={c.profileImage} name={c.name} />
                         <div className="space-y-0.5 min-w-0">
                           <div className="font-bold text-sm text-foreground flex items-center gap-1.5">
                             <span className="truncate">{c.name || "Doctor"}</span>
@@ -1848,15 +1850,30 @@ function CustomersSection() {
                       className="text-right"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setSelectedCustomerId(c._id)}
-                        className="rounded-xl text-xs h-8 px-3 gap-1.5 font-semibold hover:bg-primary hover:text-white hover:border-primary transition-colors"
-                      >
-                        <History className="h-3.5 w-3.5 text-primary group-hover:text-white" />
-                        <span>View History</span>
-                      </Button>
+                      <div className="flex flex-wrap justify-end gap-2">
+                        <Button
+                          size="sm"
+                          className="rounded-xl text-xs"
+                          onClick={() => {
+                            setCustomerTab("profile");
+                            setSelectedCustomerId(c._id);
+                          }}
+                        >
+                          View profile
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setCustomerTab("ledger");
+                            setSelectedCustomerId(c._id);
+                          }}
+                          className="rounded-xl text-xs h-8 px-3 gap-1.5 font-semibold hover:bg-primary hover:text-white hover:border-primary transition-colors"
+                        >
+                          <History className="h-3.5 w-3.5 text-primary group-hover:text-white" />
+                          <span>View History</span>
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 );
@@ -1868,6 +1885,8 @@ function CustomersSection() {
 
       {/* Customer Full Purchase History Modal */}
       <CustomerHistoryModal
+        key={selectedCustomerId ?? "closed"}
+        initialTab={customerTab}
         customerId={selectedCustomerId}
         isOpen={!!selectedCustomerId}
         onClose={() => setSelectedCustomerId(null)}

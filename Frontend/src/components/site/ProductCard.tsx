@@ -53,7 +53,7 @@ export function ProductCard({ product: p, onAdd, onWishlist }: ProductCardProps)
     }
   }
   return (
-    <article className="group relative flex min-w-0 flex-col rounded-2xl border border-border bg-card p-3 transition-colors hover:border-primary">
+    <article className="clinic-product group relative flex min-w-0 flex-col rounded-2xl border border-border bg-card p-3 transition-colors hover:border-primary">
       {!sample && onWishlist && (
         <Button
           variant="outline"
@@ -62,7 +62,7 @@ export function ProductCard({ product: p, onAdd, onWishlist }: ProductCardProps)
           aria-label={"Update wishlist for " + p.name}
           onClick={() => void onWishlist()}
         >
-          <Heart />
+          <Heart className="wishlist-heart" />
         </Button>
       )}
       <Link

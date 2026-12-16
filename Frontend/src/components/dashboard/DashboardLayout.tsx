@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-html-link-for-pages -- The storefront is a standalone HTML endpoint. */
 "use client";
+import { QuietBell } from "@/components/dashboard/QuietBell";
 import { visiblePoll } from "@/lib/visiblePoll";
 import { doctorApi } from "@/lib/api";
 
@@ -330,6 +331,13 @@ function NotificationsDropdown({
   onMarkAllRead: () => void;
   onOpenFull: () => void;
 }) {
+  const [group, setGroup] = useState("All");
+  const groups = ["All", "Orders", "Stock", "Other"];
+  const visible = notifications.filter(
+    (n) =>
+      group === "All" ||
+      (n.type === "order" ? "Orders" : n.type === "stock" ? "Stock" : "Other") === group,
+  );
   const getIcon = (type: string) => {
     switch (type) {
       case "order":
@@ -344,7 +352,11 @@ function NotificationsDropdown({
   };
 
   return (
-    <DropdownMenu>
+    <DropdownMenu
+      onOpenChange={(open) => {
+        if (open) setGroup("All");
+      }}
+    >
       <DropdownMenuTrigger asChild>
         <Button
           aria-label="Notifications"
@@ -352,7 +364,7 @@ function NotificationsDropdown({
           size="icon"
           className="relative rounded-xl h-9 w-9"
         >
-          <Bell className="h-4 w-4 text-muted-foreground" />
+          <Bell key={unreadCount} className="alert-trigger h-4 w-4 text-muted-foreground" />
           {unreadCount > 0 && (
             <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-primary dark:bg-primary text-white dark:text-primary-foreground text-[9px] font-extrabold shadow-sm animate-pulse">
               {unreadCount}
@@ -383,17 +395,32 @@ function NotificationsDropdown({
         </div>
         <DropdownMenuSeparator className="bg-border/40 dark:bg-white/10 my-1" />
 
-        {notifications.length === 0 ? (
+        <div className="grid grid-cols-4 gap-1 mb-2 rounded-xl bg-muted/60 p-1">
+          {groups.map((name) => (
+            <DropdownMenuItem
+              key={name}
+              onSelect={(event) => {
+                event.preventDefault();
+                setGroup(name);
+              }}
+              aria-current={group === name ? "true" : undefined}
+              className="alert-filter justify-center rounded-lg text-xs px-1 py-2 cursor-pointer"
+            >
+              {name}
+            </DropdownMenuItem>
+          ))}
+        </div>
+        {visible.length === 0 ? (
           <div className="p-6 text-center text-muted-foreground dark:text-muted-foreground space-y-1">
-            <Bell className="h-6 w-6 mx-auto opacity-40 mb-2" />
-            <p className="text-xs font-semibold">No notifications yet</p>
-            <p className="text-[10px]">
-              Real-time orders, dispatch, and restock alerts will appear here.
+            <QuietBell key={group} />
+            <p className="text-xs font-semibold">
+              {group === "All" ? "No notifications yet" : "All caught up"}
             </p>
+            <p className="text-[10px]">New alerts will appear here automatically.</p>
           </div>
         ) : (
-          <div className="max-h-80 overflow-y-auto space-y-1 pr-1">
-            {notifications.slice(0, 6).map((n) => (
+          <div key={group} className="alert-list max-h-80 overflow-y-auto space-y-1 pr-1">
+            {visible.slice(0, 6).map((n) => (
               <DropdownMenuItem
                 key={n.id}
                 onClick={() => onNotificationClick(n)}

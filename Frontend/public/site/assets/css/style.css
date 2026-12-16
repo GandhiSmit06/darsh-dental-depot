@@ -1121,3 +1121,44 @@ select option,select optgroup {background-color:#fffefa;color:#152a2c}
   .cart-items,.cart-head,.cart-foot{padding-inline:16px}
 }
 @media(max-width:355px){.brand .b-sub{display:none}}
+
+/* Brief, interaction-driven motion. Keep idle shelves still. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes bag-swing {
+    0%, 65%, 100% { transform: none; }
+    18% { transform: translateY(-4px) rotate(-11deg); }
+    36% { transform: translateY(-2px) rotate(8deg); }
+    50% { transform: rotate(-4deg); }
+  }
+  @keyframes scan-shelf {
+    0%, 90%, 100% { transform: none; }
+    25% { transform: translate(-5px,-2px) rotate(-12deg); }
+    64% { transform: translate(5px,2px) rotate(8deg); }
+  }
+  @keyframes confirm-add {
+    from { opacity:.3; transform: scale(.65) rotate(-18deg); }
+    65% { opacity:1; transform: scale(1.16); }
+    to { transform: none; }
+  }
+  @keyframes suggest-in {
+    from { opacity:.5; transform:translateY(-5px); }
+    to { opacity:1; transform:none; }
+  }
+  .cart-drawer.open .ce-ico svg { transform-origin: 50% 10%; animation: bag-swing 1.65s .24s ease-in-out 3; }
+  #emptyState .es-ico svg { animation: scan-shelf 1.5s ease-in-out 2; }
+  #suggestions:not([hidden]) { animation: suggest-in .17s ease-out; }
+  .add-btn.added svg, .toast svg { animation: confirm-add .32s ease-out; }
+  #quickSearch:focus-within button[type="submit"] svg { animation: scan-shelf .68s ease-in-out; }
+  :is(.qty-stepper button,.pick-nav button,.shelf-head button,.add-btn,.icon-btn):enabled {
+    transition-property: scale, background-color, color, border-color, transform;
+    transition-duration: .16s;
+  }
+  :is(.qty-stepper button,.pick-nav button,.shelf-head button,.add-btn,.icon-btn):enabled:active { scale:.93; }
+  @media (hover:hover) {
+    .maker-tile strong, .dept-tile img, .hero-links a, .pick-nav button, .shelf-head a, #suggestions img { transition: transform .22s ease-out; }
+    .maker-tile:hover strong, .dept-tile:hover img, #suggestions a:hover img { transform: scale(1.055); }
+    .hero-links a:hover, .shelf-head a:hover { transform: translateY(-2px); }
+    .depot-benefits .float-card:hover svg, .why-visual:hover .wv-badge svg { animation: confirm-add .4s ease-out; }
+    #cartBtn:hover svg { animation: bag-swing .75s ease-out; }
+  }
+}

@@ -1,4 +1,5 @@
 "use client";
+import { QuietBell } from "@/components/dashboard/QuietBell";
 import dynamic from "next/dynamic";
 import { BookOpen } from "lucide-react";
 import { DispatchCard, StockCard, stockGroup } from "@/components/dashboard/DispatchCards";
@@ -196,9 +197,12 @@ function ErrorBanner({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-function EmptyBanner({ label }: { label: string }) {
+function EmptyBanner({ label, icon: Icon = Package }: { label: string; icon?: typeof Package }) {
   return (
-    <div className="flex items-center justify-center py-16 text-muted-foreground">
+    <div className="flex flex-col gap-3 items-center justify-center py-16 text-muted-foreground">
+      <span className="empty-symbol rounded-full bg-primary/10 p-4 text-primary">
+        <Icon aria-hidden="true" />
+      </span>
       <p className="text-sm">{label}</p>
     </div>
   );
@@ -2250,9 +2254,7 @@ function NotificationsSection({ onNavigate }: { onNavigate: (tab: string) => voi
         </div>
       ) : filtered.length === 0 ? (
         <Card className="p-12 text-center space-y-3 rounded-3xl border-dashed">
-          <div className="h-14 w-14 rounded-2xl bg-primary/10 text-primary mx-auto grid place-items-center">
-            <Bell className="h-7 w-7 opacity-70" />
-          </div>
+          <QuietBell key={filter} />
           <h3 className="font-bold text-lg">No Notifications</h3>
           <p className="text-xs text-muted-foreground max-w-sm mx-auto leading-relaxed">
             All caught up! New orders placed by Vadodara dental clinics and low-stock alerts will

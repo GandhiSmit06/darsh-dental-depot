@@ -270,12 +270,20 @@ const Cart = {
   total() { return Object.entries(this.read()).reduce((sum, [id, q]) => { const p = DDD.product(id); return p ? sum + p.price * q : sum; }, 0); },
 };
 
+let lastCartCount;
 function renderCartBadge() {
   const badge = document.getElementById('cartBadge');
   if (!badge) return;
   const n = Cart.count();
   badge.textContent = n > 99 ? '99+' : n;
   badge.classList.toggle('show', n > 0);
+  if (lastCartCount !== undefined && lastCartCount !== n && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const target = document.querySelector('#cartBtn svg');
+    target?.getAnimations().forEach(a => { if (a.id === 'cart-change') a.cancel(); });
+    target?.animate([{transform:'none'}, {transform:'translateY(-3px) rotate(-12deg) scale(1.14)'}, {transform:'rotate(7deg)'}, {transform:'none'}],
+      {id:'cart-change',duration:380,easing:'ease-out'});
+  }
+  lastCartCount = n;
 }
 
 function renderCart() {

@@ -1,4 +1,5 @@
 "use client";
+import { QuietBell } from "@/components/dashboard/QuietBell";
 import { ProductsSection, OrdersSection } from "./ShopDashboard";
 
 import { ProfileSettings } from "@/components/dashboard/ProfileSettings";
@@ -923,9 +924,7 @@ export default function AdminDashboard() {
           </div>
         ) : notifications.length === 0 ? (
           <Card className="p-12 text-center space-y-3 rounded-3xl border-dashed">
-            <div className="h-14 w-14 rounded-2xl bg-primary/10 text-primary mx-auto grid place-items-center">
-              <Bell className="h-7 w-7 opacity-70" />
-            </div>
+            <QuietBell />
             <h3 className="font-bold text-lg">No Platform Alerts</h3>
             <p className="text-xs text-muted-foreground max-w-sm mx-auto leading-relaxed">
               All platform systems are operational. New registrations, platform orders, and critical

@@ -811,3 +811,45 @@ html.ddd-seen .neoleaf-loader-overlay {
 :root [role=listbox] [role=option][data-disabled]{opacity:.6;cursor:default}
 :root select option,:root select optgroup{color:var(--popover-foreground);background-color:var(--popover)}
 @media(pointer:coarse){:root [role=listbox] [role=option]{min-height:44px}}
+
+.alert-filter[aria-current="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.alert-filter[data-highlighted] { outline: 2px solid var(--primary); outline-offset: -2px; }
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes depot-ring {
+    0%, 70%, 100% { transform: rotate(0deg); }
+    16% { transform: rotate(-14deg); }
+    34% { transform: rotate(10deg); }
+    52% { transform: rotate(-5deg); }
+  }
+  @keyframes depot-dream {
+    0%, 100% { opacity: 0; transform: translate(-3px, 6px); }
+    35%, 65% { opacity: .85; }
+    90%, 100% { transform: translate(3px, -6px); }
+  }
+  @keyframes depot-pop {
+    from { opacity: .35; transform: translateY(5px) scale(.9); }
+    65% { opacity: 1; transform: translateY(-1px) scale(1.055); }
+    to { transform: none; }
+  }
+  @keyframes alert-enter {
+    from { opacity: .35; transform: translateY(4px); }
+    to { opacity: 1; transform: none; }
+  }
+  .quiet-bell .bell-body { transform-origin: 60px 21px; animation: depot-ring 2.2s ease-in-out 3; }
+  .quiet-bell .bell-dream { animation: depot-dream 2.2s ease-in-out 3; }
+  .quiet-bell .bell-spark { transform-origin: center; animation: depot-pop 1.1s ease-out 3; }
+  .alert-trigger { transform-origin: 50% 10%; animation: depot-ring .78s ease-out; }
+  button[data-state="open"] .alert-trigger { animation: depot-ring .7s ease-in-out 2; }
+  .alert-list { animation: alert-enter .19s ease-out; }
+  .empty-symbol, .alert-filter[aria-current="true"] { animation: depot-pop .34s ease-out; }
+  .wishlist-heart { transition: transform .2s ease-out; }
+  button:active .wishlist-heart { transform: scale(.77); }
+  .clinic-product img { transition: transform .28s ease-out; }
+  @media (hover:hover) {
+    .clinic-product a:hover img { transform: scale(1.045); }
+    button:hover .wishlist-heart { transform: scale(1.16) rotate(-9deg); }
+  }
+}

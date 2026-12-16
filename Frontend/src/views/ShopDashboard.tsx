@@ -878,6 +878,10 @@ function ProductForm({
   );
 }
 
+function needsRestock(p: ShopProduct) {
+  return !p.sample && p.status !== "inactive" && p.stock < 5;
+}
+
 export function ProductsSection({ search: external }: { search?: string }) {
   const [local, setLocal] = useState("");
   const search = external ?? local;
@@ -888,6 +892,7 @@ export function ProductsSection({ search: external }: { search?: string }) {
 
   const [scope, setScope] = useState("All");
   const [preview, setPreview] = useState<ShopProduct | null>(null);
+  const lowCount = useMemo(() => products?.filter(needsRestock).length ?? 0, [products]);
   const demoCount = useMemo(() => products?.filter((p) => p.sample).length || 0, [products]);
   const index = useMemo(
     () =>
@@ -901,7 +906,9 @@ export function ProductsSection({ search: external }: { search?: string }) {
     return (
       products?.filter(
         (p, i) =>
-          (scope === "All" || Boolean(p.sample) === (scope === "Training")) &&
+          (scope === "Low"
+            ? needsRestock(p)
+            : scope === "All" || Boolean(p.sample) === (scope === "Training")) &&
           (!term || index?.[i].some((field) => field?.includes(term))),
       ) || []
     );
@@ -965,6 +972,24 @@ export function ProductsSection({ search: external }: { search?: string }) {
           </DialogContent>
         </Dialog>
       </SectionBanner>
+      {(lowCount > 0 || scope === "Low") && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3">
+          <span role="status" className="text-sm font-semibold">
+            {lowCount} shop {lowCount === 1 ? "product" : "products"} below 5 units
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            aria-pressed={scope === "Low"}
+            onClick={() => {
+              setScope(scope === "Low" ? "All" : "Low");
+              setLocal("");
+            }}
+          >
+            {scope === "Low" ? "Show all" : "View low stock"}
+          </Button>
+        </div>
+      )}
       {demoCount > 0 && (
         <div className="space-y-2">
           <div className="stock-groups">
@@ -1088,8 +1113,9 @@ export function ProductsSection({ search: external }: { search?: string }) {
                   <TableCell>{p.brand}</TableCell>
                   <TableCell>₹{(p.price ?? p.sellingPrice ?? 0).toFixed(2)}</TableCell>
                   <TableCell>
-                    <span className="stock-count" data-empty={!p.stock}>
+                    <span className="stock-count" data-low={needsRestock(p)} data-empty={!p.stock}>
                       {p.stock}
+                      {needsRestock(p) && (p.stock === 0 ? " · Empty" : " · Low")}
                     </span>
                   </TableCell>
                   <TableCell className="text-right">
@@ -2083,21 +2109,28 @@ function NotificationsSection({ onNavigate }: { onNavigate: (tab: string) => voi
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const load = useCallback(async () => {
-    if (!user) return;
-    setLoading(true);
-    try {
-      const data = await notificationService.getNotifications(user);
-      setNotifications(data);
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setLoading(false);
-    }
-  }, [user]);
+  const load = useCallback(
+    async (quiet = false) => {
+      if (!user) return;
+      if (!quiet) setLoading(true);
+      try {
+        const data = await notificationService.getNotifications(user);
+        setNotifications(data);
+      } catch (e) {
+        console.error(e);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [user],
+  );
 
   useEffect(() => {
     load();
+    const timer = setInterval(() => {
+      if (!document.hidden) void load(true);
+    }, 30000);
+    return () => clearInterval(timer);
   }, [load]);
 
   const handleMarkAllRead = () => {
@@ -2129,7 +2162,7 @@ function NotificationsSection({ onNavigate }: { onNavigate: (tab: string) => voi
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold font-heading">Shop Alerts & Notifications</h1>
             {unreadCount > 0 && (
-              <Badge className="bg-primary text-white font-bold text-xs px-2.5 py-0.5 rounded-full">
+              <Badge className="bg-primary text-primary-foreground font-bold text-xs px-2.5 py-0.5 rounded-full">
                 {unreadCount} New
               </Badge>
             )}
@@ -2151,7 +2184,12 @@ function NotificationsSection({ onNavigate }: { onNavigate: (tab: string) => voi
               <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" /> Mark all as read
             </Button>
           )}
-          <Button variant="outline" size="sm" onClick={load} className="text-xs rounded-xl h-9">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => load()}
+            className="text-xs rounded-xl h-9"
+          >
             <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${loading ? "animate-spin" : ""}`} /> Refresh
           </Button>
         </div>
@@ -2182,7 +2220,7 @@ function NotificationsSection({ onNavigate }: { onNavigate: (tab: string) => voi
           onClick={() => setFilter("stock")}
           className="rounded-xl text-xs h-8 px-3.5"
         >
-          <Package className="h-3.5 w-3.5 mr-1.5 text-amber-500" /> Stock & Inventory (
+          <Package className="h-3.5 w-3.5 mr-1.5 text-amber-500" /> Low Stock (
           {notifications.filter((n) => n.type === "stock").length})
         </Button>
         <Button
@@ -2196,6 +2234,15 @@ function NotificationsSection({ onNavigate }: { onNavigate: (tab: string) => voi
         </Button>
       </div>
 
+      {filter === "stock" && (
+        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4">
+          <h2 className="font-bold">Low stock alerts</h2>
+          <p className="text-sm text-muted-foreground">
+            Shop products with fewer than 5 units, including empty stock. Training items are
+            excluded.
+          </p>
+        </div>
+      )}
       {/* Notifications List */}
       {loading ? (
         <div className="py-12 flex justify-center">
@@ -2257,7 +2304,21 @@ function NotificationsSection({ onNavigate }: { onNavigate: (tab: string) => voi
                 </div>
               </div>
 
-              <div className="shrink-0 flex items-center gap-2 self-end sm:self-center">
+              <div className="flex flex-wrap items-center gap-2 self-end sm:self-center">
+                {n.type === "stock" && (
+                  <a
+                    className="rounded-xl px-3 py-2 text-xs font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-500/10"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    href={
+                      "https://wa.me/919727076119?text=" +
+                      encodeURIComponent("Darsh Dental Depot · " + n.message)
+                    }
+                  >
+                    Open WhatsApp
+                  </a>
+                )}
                 {n.actionTab && (
                   <Button
                     variant="secondary"

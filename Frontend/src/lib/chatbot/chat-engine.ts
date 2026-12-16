@@ -140,7 +140,7 @@ function evaluateInteractiveCard(
       query.includes("out of stock") ||
       query.includes("inventory alert"))
   ) {
-    const lowStockItems = allProducts.filter((p) => (p.stock || 0) <= 5).slice(0, 4);
+    const lowStockItems = allProducts.filter((p) => (p.stock || 0) < 5).slice(0, 4);
     return {
       cardType: "low_stock_list",
       cardData: lowStockItems,

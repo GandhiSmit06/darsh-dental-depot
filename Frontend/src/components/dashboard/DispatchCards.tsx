@@ -141,11 +141,11 @@ export function DispatchCard({
   );
 }
 export function stockGroup(p: ShopInventoryItem) {
-  return p.stock <= 0 ? "Empty" : p.stock <= (p.threshold ?? 3) ? "Low stock" : "In stock";
+  return p.stock <= 0 ? "Empty" : p.stock <= (p.threshold ?? 4) ? "Low stock" : "In stock";
 }
 export function StockCard({ product: p }: { product: ShopInventoryItem }) {
   const group = stockGroup(p),
-    limit = p.threshold ?? 3;
+    limit = p.threshold ?? 4;
   return (
     <article className="dispatch-card stock-tile" data-state={group}>
       <section>

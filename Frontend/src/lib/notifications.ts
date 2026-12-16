@@ -220,30 +220,30 @@ export const notificationService = {
         // B. Low Stock & Out of Stock Alerts
         const { data: stockProducts } = await supabase
           .from("products")
-          .select("id, name, stock, low_stock_threshold, updated_at")
-          .order("stock", { ascending: true })
-          .limit(10);
+          .select("id, name, sku, stock, updated_at")
+          .neq("status", "inactive")
+          .lt("stock", 5)
+          .order("stock", { ascending: true });
 
         (stockProducts || []).forEach((p) => {
-          const threshold = p.low_stock_threshold || 3;
           if (p.stock <= 0) {
-            const id = `notif-shop-outofstock-${p.id}`;
+            const id = `notif-shop-outofstock-${p.id}-${p.updated_at}`;
             notifications.push({
               id,
               title: "Product Out of Stock! ⚠️",
-              message: `"${p.name}" has 0 stock remaining. Clinics cannot order until refilled.`,
+              message: `"${p.name}" (${p.sku || "no SKU"}) has 0 stock remaining. Clinics cannot order until refilled.`,
               time: formatRelativeTime(p.updated_at || new Date()),
               timestamp: new Date(p.updated_at || Date.now()).getTime(),
               type: "stock",
               isRead: readIds.has(id),
               actionTab: "inventory",
             });
-          } else if (p.stock <= threshold) {
-            const id = `notif-shop-lowstock-${p.id}`;
+          } else if (p.stock < 5) {
+            const id = `notif-shop-lowstock-${p.id}-${p.updated_at}`;
             notifications.push({
               id,
               title: "Low Stock Warning 📦",
-              message: `"${p.name}" is running low (${p.stock} units left, threshold is ${threshold}).`,
+              message: `"${p.name}" (${p.sku || "no SKU"}) is running low (${p.stock} units left, below 5).`,
               time: formatRelativeTime(p.updated_at || new Date()),
               timestamp: new Date(p.updated_at || Date.now()).getTime(),
               type: "stock",
@@ -326,7 +326,8 @@ export const notificationService = {
         const { data: lowStockProds } = await supabase
           .from("products")
           .select("id, name, stock")
-          .lte("stock", 3)
+          .neq("status", "inactive")
+          .lt("stock", 5)
           .limit(5);
 
         (lowStockProds || []).forEach((p) => {

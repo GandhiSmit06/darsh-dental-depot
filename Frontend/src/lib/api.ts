@@ -1570,7 +1570,7 @@ export const shopApi = {
       image: p.images?.[0],
       category: p.category,
       brand: p.brand,
-      threshold: p.low_stock_threshold,
+      threshold: 4,
       expiry: p.expiry_date,
       unit: p.unit,
       stock: p.stock,
@@ -2187,7 +2187,7 @@ export const adminApi = {
     const products = await readPages((from, to) =>
       supabase
         .from("products")
-        .select("stock,low_stock_threshold", { count: "exact" })
+        .select("stock,status", { count: "exact" })
         .order("id")
         .range(from, to),
     );
@@ -2198,7 +2198,7 @@ export const adminApi = {
       .filter((o) => o.order_status !== "cancelled")
       .reduce((sum, o) => sum + Number(o.total_price || 0), 0);
     const lowStockCount = (products || []).filter(
-      (p) => (p.stock || 0) <= (p.low_stock_threshold || 3),
+      (p) => p.stock < 5 && p.status !== "inactive",
     ).length;
 
     // Recent orders formatted for table

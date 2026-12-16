@@ -127,6 +127,10 @@
   background: #42ad82;
   box-shadow: 0 0 0 4px #42ad821c;
 }
+.stock-count[data-low="true"]:before {
+  background: #d99019;
+  box-shadow: 0 0 0 4px #d990191c;
+}
 .stock-count[data-empty="true"]:before {
   background: var(--destructive);
   box-shadow: none;

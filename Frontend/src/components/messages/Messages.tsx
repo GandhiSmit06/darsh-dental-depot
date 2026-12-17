@@ -1,16 +1,7 @@
 "use client";
 import { useState, useEffect, useRef, useCallback } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import {
-  MessageCircle,
-  ArrowLeft,
-  Search,
-  X,
-  Phone,
-  Video,
-  MessagesSquare,
-  Store,
-} from "lucide-react";
+import { MessageCircle, ArrowLeft, Search, X, Phone, Video, MessagesSquare } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
 import { Call, type Signal } from "./Call";
@@ -33,6 +24,25 @@ export function Messages({ uid, owner }: { uid: string; owner: boolean }) {
   const [show, setShow] = useState(false),
     [search, setSearch] = useState(""),
     [selected, select] = useState("");
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!show || !viewport) return;
+    const adjust = () => {
+      const el = panel.current;
+      if (!el || viewport.scale !== 1) return;
+      el.style.setProperty("--chat-height", viewport.height + "px");
+      el.style.setProperty("--chat-top", viewport.offsetTop + "px");
+    };
+    const first = requestAnimationFrame(adjust);
+    viewport.addEventListener("resize", adjust);
+    viewport.addEventListener("scroll", adjust);
+    return () => {
+      cancelAnimationFrame(first);
+      viewport.removeEventListener("resize", adjust);
+      viewport.removeEventListener("scroll", adjust);
+    };
+  }, [show]);
   const [draft, compose] = useState("");
   useEffect(() => {
     if (owner) return;
@@ -166,6 +176,7 @@ export function Messages({ uid, owner }: { uid: string; owner: boolean }) {
         <Dialog.Portal>
           <Dialog.Overlay className="dm-shade" />
           <Dialog.Content
+            ref={panel}
             aria-describedby={undefined}
             className={"dm dm-panel " + (owner ? "dm-owner " : "") + (current ? "dm-selected" : "")}
             onOpenAutoFocus={(e) => {
@@ -236,11 +247,7 @@ export function Messages({ uid, owner }: { uid: string; owner: boolean }) {
                     <ArrowLeft />
                   </button>
                 )}
-                {!owner && (
-                  <i>
-                    <Store />
-                  </i>
-                )}
+                {!owner && <i aria-hidden className="dm-brand" />}
                 <span>
                   <strong>{title || "Clinic inbox"}</strong>
                   <small>
@@ -278,8 +285,10 @@ export function Messages({ uid, owner }: { uid: string; owner: boolean }) {
               {current ? (
                 <>
                   <div className="dm-hours">
-                    {data?.open ? "Calls open" : "Messages available anytime"} · Calls Mon–Sat, 10
-                    am – 8:30 pm IST
+                    <span data-open={!!data?.open}>
+                      {data?.open ? "Calls open" : "Calls closed"}
+                    </span>{" "}
+                    · Mon–Sat, 10 am – 8:30 pm IST
                   </div>
                   <Thread
                     draft={draft}

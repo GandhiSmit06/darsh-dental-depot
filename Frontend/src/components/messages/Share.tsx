@@ -1,3 +1,4 @@
+import { Search, Package, Zap, ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { productsApi, doctorApi, type ProductResponse } from "@/lib/api";
 import { money } from "@/lib/books";
@@ -72,9 +73,18 @@ export function Share({
   const [goods, set] = useState<ProductResponse[]>(),
     [term, search] = useState("");
   return (
-    <details className="dm-extras">
-      <summary>Search · Share product · Quick replies</summary>
+    <details
+      className="dm-extras"
+      onToggle={(e) => {
+        if (!e.currentTarget.open) find("");
+      }}
+    >
+      <summary>
+        <Search /> Search <Package /> Products <Zap /> Quick replies <ChevronDown />
+      </summary>
       <input
+        type="search"
+        aria-label="Search loaded messages"
         placeholder="Search loaded messages"
         value={query}
         onChange={(e) => find(e.target.value)}

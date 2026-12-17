@@ -1,6 +1,21 @@
 /* eslint-disable @next/next/no-img-element */
-import { useEffect, useState, useRef, useLayoutEffect } from "react";
-import { CheckCheck, Check, Mic, Send, ImagePlus, Square, X, LoaderCircle } from "lucide-react";
+import { Fragment, useEffect, useState, useRef, useLayoutEffect } from "react";
+import { VoiceNote } from "./VoiceNote";
+import {
+  CornerUpLeft,
+  SmilePlus,
+  Copy,
+  ArrowDown,
+  Clock3,
+  CheckCheck,
+  Check,
+  Mic,
+  Send,
+  ImagePlus,
+  Square,
+  X,
+  LoaderCircle,
+} from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Shared, Share } from "./Share";
 import { EmojiPicker } from "./EmojiPicker";
@@ -17,11 +32,25 @@ type Msg = {
 };
 const bucket = supabase.storage.from("depot-chat");
 const date = new Intl.DateTimeFormat("en-IN", {
-  month: "short",
-  day: "numeric",
+  timeZone: "Asia/Kolkata",
   hour: "numeric",
   minute: "2-digit",
 });
+const calendar = new Intl.DateTimeFormat("en-IN", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "Asia/Kolkata",
+});
+function excerpt(m: Msg) {
+  return m.kind === "text"
+    ? m.body.split("\n").at(-1)!.slice(0, 80)
+    : m.kind === "audio"
+      ? "Voice note"
+      : m.kind === "pdf"
+        ? "PDF"
+        : "Photo";
+}
 function Attachment({ path, media }: { path?: string; media?: Media }) {
   const [url, setUrl] = useState(""),
     [retry, setRetry] = useState(0);
@@ -49,8 +78,7 @@ function Attachment({ path, media }: { path?: string; media?: Media }) {
         Download PDF
       </a>
     );
-  if (media?.kind === "audio" || path?.endsWith("/audio"))
-    return <audio controls preload="metadata" src={url} />;
+  if (media?.kind === "audio" || path?.endsWith("/audio")) return <VoiceNote url={url} />;
   return (
     <Dialog.Root>
       <Dialog.Trigger aria-label="Expand photo">
@@ -100,6 +128,23 @@ export function Thread({
   const list = useRef<HTMLDivElement>(null),
     picker = useRef<HTMLInputElement>(null),
     record = useRef<MediaRecorder | null>(null);
+  const [reply, quote] = useState(""),
+    [unseen, notify] = useState(0),
+    [optimistic, preview] = useState<Msg>();
+  const last = useRef<string | null>(null);
+  const gesture = useRef<{ x: number; y: number; el: HTMLElement } | null>(null);
+  function respond(m: Msg) {
+    if (text.length + excerpt(m).length + 3 > 2000) {
+      warn("Shorten your draft before replying.");
+      react("");
+      return;
+    }
+    quote(excerpt(m));
+    pending.current = "";
+    react("");
+    find("");
+    field.current?.focus({ preventScroll: true });
+  }
   const [reacting, react] = useState(""),
     [typing, indicate] = useState(false),
     [activity, reload] = useState(0);
@@ -166,6 +211,16 @@ export function Thread({
       }
       warn((s) => (s.startsWith("Can’t load") ? "" : s));
       const page = (data as Msg[]).slice(0, limit).reverse();
+      if (last.current !== null && !anchor.current) {
+        const index = page.findIndex((m) => m.id === last.current);
+        const arrivals = page.slice(index < 0 ? 0 : index + 1).filter((m) => m.sender_id !== uid);
+        if (arrivals.length) {
+          indicate(false);
+          if (!bottom.current) notify((n) => n + arrivals.length);
+        }
+      }
+      last.current = page.at(-1)?.id ?? "";
+      preview((old) => (old && page.some((m) => m.id === old.id) ? undefined : old));
       setOlder(data.length > limit);
       setRows((prev) =>
         prev.length === page.length &&
@@ -180,7 +235,13 @@ export function Thread({
       );
       ready(true);
       const unread = page.filter((m) => !m.read_at && m.sender_id !== uid);
-      if (unread.length && !document.hidden && !interrupt) {
+      if (
+        unread.length &&
+        bottom.current &&
+        !document.hidden &&
+        !interrupt &&
+        !list.current?.parentElement?.querySelector(".dm-extras[open]")
+      ) {
         const result = await supabase
           .from("depot_messages")
           .update({ read_at: new Date().toISOString() })
@@ -197,14 +258,59 @@ export function Thread({
       active = false;
     };
   }, [revision, id, uid, limit, refresh, interrupt, activity]);
+  const tail = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const input = field.current;
+    if (input) {
+      input.style.height = "auto";
+      input.style.height = Math.min(input.scrollHeight + 2, 132) + "px";
+    }
+    const el = list.current;
+    if (el && bottom.current) el.scrollTop = el.scrollHeight;
+  }, [text, reply, media, sending, elapsed]);
   useLayoutEffect(() => {
     const el = list.current;
-    if (!el) return;
+    if (!el || !loaded) return;
+    const latest = optimistic?.id || rows.at(-1)?.id || "";
     if (anchor.current) {
       el.scrollTop = el.scrollHeight - anchor.current;
       anchor.current = 0;
-    } else if (bottom.current) el.scrollTop = el.scrollHeight;
-  }, [rows]);
+    } else {
+      if (bottom.current) el.scrollTop = el.scrollHeight;
+      if (
+        tail.current !== null &&
+        latest !== tail.current &&
+        !query &&
+        !matchMedia("(prefers-reduced-motion: reduce)").matches
+      ) {
+        const nodes = Array.from(el.querySelectorAll<HTMLElement>("article"));
+        const start = nodes.findIndex((node) => node.dataset.mid === tail.current);
+        for (const node of nodes.slice(Math.max(start + 1, nodes.length - 5))) {
+          const mine = node.classList.contains("dm-mine");
+          node.animate(
+            [
+              {
+                opacity: 0,
+                transform: "translate3d(" + (mine ? 14 : -14) + "px,16px,0) scale(.89)",
+              },
+              { opacity: 1, transform: "translate3d(0,-1px,0) scale(1.012)", offset: 0.76 },
+              { opacity: 1, transform: "none" },
+            ],
+            { duration: mine ? 300 : 340, easing: "cubic-bezier(.2,.75,.25,1)" },
+          );
+        }
+      }
+    }
+    tail.current = latest;
+  }, [rows, optimistic, loaded, query]);
+  useEffect(() => {
+    const el = list.current!;
+    const resize = new ResizeObserver(() => {
+      if (bottom.current) el.scrollTop = el.scrollHeight;
+    });
+    resize.observe(el);
+    return () => resize.disconnect();
+  }, []);
   function stop(discard = false) {
     generation.current++;
     const r = record.current;
@@ -275,9 +381,15 @@ export function Thread({
       warn("Allow microphone access in a browser that supports recording.");
     }
   }
+  function changeDraft(value: string) {
+    pending.current = "";
+    setText(value);
+  }
   function write(value: string) {
+    if (sending) return;
     if (text && !confirm("Replace your current draft?")) return;
     pending.current = "";
+    quote("");
     setText(value);
     find("");
     const tools = list.current?.parentElement?.querySelector<HTMLDetailsElement>(".dm-extras");
@@ -287,11 +399,24 @@ export function Thread({
   async function submit() {
     if (sending || (!media && !text.trim())) return;
     send(true);
+    react("");
     warn("");
     const key = pending.current || crypto.randomUUID();
     pending.current = key;
     try {
-      let body = text.trim();
+      let body = (reply ? "↪ " + reply + "\n" : "") + text.trim();
+      bottom.current = true;
+      notify(0);
+      find("");
+      if (!media)
+        preview({
+          id: key,
+          body,
+          kind: "text",
+          created_at: new Date().toISOString(),
+          read_at: null,
+          sender_id: uid,
+        });
       if (media) {
         body = [id, uid, key, media.kind].join("/");
         const { error } = await bucket.upload(body, media.blob, { contentType: media.blob.type });
@@ -301,21 +426,40 @@ export function Thread({
         .from("depot_messages")
         .insert({ id: key, doctor_id: id, kind: media?.kind || "text", body });
       if (error && error.code !== "23505") throw error;
-      if (!media) setText("");
+      if (!media) {
+        setText("");
+        quote("");
+        const sent = {
+          id: key,
+          body,
+          kind: "text" as const,
+          created_at: new Date().toISOString(),
+          read_at: null,
+          sender_id: uid,
+        };
+        setRows((prev) => (prev.some((m) => m.id === key) ? prev : [...prev, sent]));
+        preview(undefined);
+      }
       attach(undefined);
       pending.current = "";
       bottom.current = true;
       refresh();
       more((n) => n + 1);
     } catch {
+      preview(undefined);
       warn("Message not sent. Check your connection and tap send to retry.");
     } finally {
       send(false);
     }
   }
+  const visible = (
+    optimistic && !rows.some((m) => m.id === optimistic.id) ? [...rows, optimistic] : rows
+  ).filter((m) => !query || m.body.toLowerCase().includes(query.toLowerCase()));
+  const selected = rows.find((m) => m.id === reacting);
+  const canReply = !media && !sending && elapsed < 0;
   return (
     <>
-      {!media && elapsed < 0 && !sending && (
+      {!media && elapsed < 0 && (
         <Share query={query} find={find} doctor={uid === id} write={write} />
       )}
       <div
@@ -326,6 +470,10 @@ export function Thread({
         onScroll={(e) => {
           const el = e.currentTarget;
           bottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 65;
+          if (bottom.current && unseen) {
+            notify(0);
+            reload((n) => n + 1);
+          }
         }}
       >
         {older && (
@@ -339,74 +487,213 @@ export function Thread({
             Earlier messages
           </button>
         )}
-        {loaded && !rows.length && (
+        {loaded && !rows.length && !optimistic && (
           <div className="dm-empty">
             <Send />
             <strong>Start a conversation</strong>Ask about stock, an order or a delivery.
           </div>
         )}
-        {rows
-          .filter((m) => !query || m.body.toLowerCase().includes(query.toLowerCase()))
-          .map((m) => (
-            <article key={m.id} className={m.sender_id === uid ? "dm-mine" : ""}>
-              {m.kind === "text" ? (
-                <Shared body={m.body} doctor={uid === id} />
-              ) : (
-                <Attachment path={m.body} />
+        {query && !visible.length && <p className="dm-day">No matches in loaded messages</p>}
+        {visible.map((m, i) => {
+          const mine = m.sender_id === uid;
+          const stamp = new Date(m.created_at),
+            day = calendar.format(stamp);
+          const previous = visible[i - 1];
+          const divider = !previous || calendar.format(new Date(previous.created_at)) !== day;
+          const grouped =
+            !divider &&
+            previous.sender_id === m.sender_id &&
+            stamp.getTime() - Date.parse(previous.created_at) < 180000;
+          const quoted =
+            m.kind === "text" && m.body.startsWith("↪ ") && m.body.includes("\n")
+              ? m.body.split("\n")[0]
+              : "";
+          const body = quoted ? m.body.slice(quoted.length + 1) : m.body;
+          const waiting = m.id === optimistic?.id;
+          const symbols = m.depot_reactions?.map((r) => r.symbol).join("");
+          return (
+            <Fragment key={m.id}>
+              {divider && (
+                <span className="dm-day">
+                  {day === calendar.format(new Date()) ? "Today" : day}
+                </span>
               )}
-              {m.depot_reactions?.some((r) => r.symbol) && (
-                <div className="dm-symbols">{m.depot_reactions.map((r) => r.symbol).join(" ")}</div>
-              )}
-              {reacting === m.id && (
-                <div className="dm-pick">
-                  {["👍", "🙏", "❤️", "✅", "😊", "👀"].map((symbol) => (
-                    <button
-                      key={symbol}
-                      type="button"
-                      aria-pressed={m.depot_reactions?.some(
-                        (r) => r.actor === uid && r.symbol === symbol,
-                      )}
-                      onClick={() => reaction(m, symbol)}
-                    >
-                      {symbol}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <small>
-                <button
-                  type="button"
-                  className="dm-reply"
-                  aria-label="React to message"
-                  aria-expanded={reacting === m.id}
-                  onClick={() => react(reacting === m.id ? "" : m.id)}
-                >
-                  ♡
-                </button>
-                {!media && !sending && elapsed < 0 && (
-                  <button
-                    className="dm-reply"
-                    onClick={() =>
-                      write(
-                        "↪ " +
-                          (m.kind === "text" ? m.body.split("\n").at(-1)?.slice(0, 80) : m.kind) +
-                          "\n",
+              <article
+                className={(mine ? "dm-mine " : "") + (grouped ? "dm-grouped" : "")}
+                data-mid={m.id}
+                onPointerDown={(e) => {
+                  if (
+                    !canReply ||
+                    waiting ||
+                    e.pointerType !== "touch" ||
+                    !e.isPrimary ||
+                    (e.target as Element).closest("button,input,a,audio")
+                  )
+                    return;
+                  gesture.current = { x: e.clientX, y: e.clientY, el: e.currentTarget };
+                }}
+                onPointerMove={(e) => {
+                  const g = gesture.current;
+                  if (!g || g.el !== e.currentTarget) return;
+                  const dx = e.clientX - g.x;
+                  if (Math.abs(e.clientY - g.y) > 24) {
+                    g.el.style.translate = "";
+                    gesture.current = null;
+                    return;
+                  }
+                  if (dx > 8) g.el.style.translate = Math.min(54, dx * 0.75) + "px";
+                }}
+                onPointerCancel={(e) => {
+                  gesture.current = null;
+                  e.currentTarget.style.translate = "";
+                }}
+                onPointerUp={(e) => {
+                  const g = gesture.current;
+                  gesture.current = null;
+                  e.currentTarget.style.translate = "";
+                  if (g?.el === e.currentTarget && e.clientX - g.x > 54 && canReply) respond(m);
+                }}
+              >
+                {quoted && <blockquote>{quoted.slice(2)}</blockquote>}
+                {m.kind === "text" ? (
+                  <div
+                    className={
+                      /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\uFE0F|\u200D){1,6}$/u.test(
+                        body,
                       )
+                        ? "dm-emote"
+                        : ""
                     }
                   >
-                    Reply
-                  </button>
+                    <Shared body={body} doctor={uid === id} />
+                  </div>
+                ) : (
+                  <Attachment path={m.body} />
                 )}
-                {date.format(new Date(m.created_at))}
-                {m.sender_id === uid &&
-                  (m.read_at ? <CheckCheck aria-label="Read" /> : <Check aria-label="Sent" />)}
-              </small>
-            </article>
-          ))}
+                <small>
+                  {!waiting && (
+                    <button
+                      className="dm-reply"
+                      aria-label="React to message"
+                      title="Reply, react or copy"
+                      aria-haspopup="dialog"
+                      onClick={() => react(m.id)}
+                    >
+                      {symbols ? (
+                        <span className="dm-symbols" key={symbols}>
+                          {symbols}
+                        </span>
+                      ) : (
+                        <SmilePlus />
+                      )}
+                    </button>
+                  )}
+                  <time dateTime={m.created_at} title={day}>
+                    {date.format(stamp)}
+                  </time>
+                  {mine &&
+                    (waiting ? (
+                      <Clock3 aria-label="Sending" />
+                    ) : m.read_at ? (
+                      <CheckCheck aria-label="Read" />
+                    ) : (
+                      <Check aria-label="Sent" />
+                    ))}
+                </small>
+              </article>
+            </Fragment>
+          );
+        })}
       </div>
+      {selected && (
+        <Dialog.Root
+          open
+          onOpenChange={(open) => {
+            if (!open) react("");
+          }}
+        >
+          <Dialog.Overlay className="dm-emoji-shade" />
+          <Dialog.Content className="dm-actions" aria-describedby={undefined}>
+            <Dialog.Title>{excerpt(selected)}</Dialog.Title>
+            <div className="dm-pick">
+              {["👍", "🙏", "❤️", "✅", "😊", "👀"].map((symbol) => (
+                <button
+                  key={symbol}
+                  aria-pressed={selected.depot_reactions?.some(
+                    (r) => r.actor === uid && r.symbol === symbol,
+                  )}
+                  onClick={() => reaction(selected, symbol)}
+                >
+                  {symbol}
+                </button>
+              ))}
+            </div>
+            <div>
+              {canReply && (
+                <button onClick={() => respond(selected)}>
+                  <CornerUpLeft />
+                  Reply
+                </button>
+              )}
+              {selected.kind === "text" && (
+                <button
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(selected.body);
+                    } catch {
+                      warn("Could not copy. Select the message text to copy it.");
+                    }
+                    react("");
+                  }}
+                >
+                  <Copy />
+                  Copy
+                </button>
+              )}
+              <Dialog.Close aria-label="Close actions">
+                <X />
+              </Dialog.Close>
+            </div>
+          </Dialog.Content>
+        </Dialog.Root>
+      )}
+      {unseen > 0 && !query && (
+        <button
+          className="dm-jump"
+          onClick={() => {
+            const el = list.current!;
+            el.scrollTop = el.scrollHeight;
+            bottom.current = true;
+            notify(0);
+            reload((n) => n + 1);
+          }}
+        >
+          <ArrowDown />
+          {unseen} new
+        </button>
+      )}
       {typing && (
-        <div className="dm-hours" role="status">
+        <div className="dm-writing" role="status">
+          <span />
+          <span />
+          <span />
           Typing…
+        </div>
+      )}
+      {reply && !media && elapsed < 0 && (
+        <div className="dm-quote">
+          <CornerUpLeft />
+          <span>{reply}</span>
+          <button
+            disabled={sending}
+            aria-label="Cancel reply"
+            onClick={() => {
+              quote("");
+              pending.current = "";
+            }}
+          >
+            <X />
+          </button>
         </div>
       )}
       {error && <p role="alert">{error}</p>}
@@ -470,26 +757,18 @@ export function Thread({
                 >
                   <ImagePlus />
                 </button>
-                <EmojiPicker
-                  field={field}
-                  disabled={sending}
-                  change={(value) => {
-                    setText(value);
-                    pending.current = "";
-                  }}
-                />
+                <EmojiPicker field={field} disabled={sending} change={changeDraft} />
                 <textarea
                   ref={field}
                   rows={1}
-                  maxLength={2000}
+                  maxLength={2000 - (reply ? reply.length + 3 : 0)}
                   placeholder="Message…"
                   aria-label="Message"
-                  value={text}
-                  disabled={sending}
+                  value={sending ? "" : text}
+                  readOnly={sending}
                   onChange={(e) => {
                     if (e.target.value.trim()) hint();
-                    setText(e.target.value);
-                    pending.current = "";
+                    changeDraft(e.target.value);
                   }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -498,23 +777,31 @@ export function Thread({
                     }
                   }}
                 />
-                <button
-                  aria-label="Record voice note"
-                  disabled={sending || interrupt}
-                  onClick={start}
-                >
-                  <Mic />
-                </button>
+                {!text.trim() && (
+                  <button
+                    className="dm-yes"
+                    aria-label="Record voice note"
+                    disabled={sending || interrupt}
+                    onClick={start}
+                  >
+                    <Mic />
+                  </button>
+                )}
               </>
             )}
-            <button
-              className="dm-yes"
-              aria-label="Send message"
-              disabled={sending || (!media && !text.trim())}
-              onClick={submit}
-            >
-              {sending ? <LoaderCircle className="animate-spin" /> : <Send />}
-            </button>
+            {(media || text.trim()) && (
+              <button
+                className="dm-yes"
+                aria-label="Send message"
+                disabled={sending || (!media && !text.trim())}
+                onPointerDown={(e) => {
+                  if (document.activeElement === field.current) e.preventDefault();
+                }}
+                onClick={submit}
+              >
+                {sending ? <LoaderCircle className="animate-spin" /> : <Send />}
+              </button>
+            )}
           </>
         )}
       </footer>

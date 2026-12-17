@@ -778,3 +778,135 @@
     padding-left: 18px;
   }
 }
+
+/* Doctor catalogue */
+.clinic-browse .portal-filters {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 0.6rem;
+  gap: 0.5rem;
+}
+.clinic-browse .photo-input > svg {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--primary);
+}
+.clinic-browse .portal-filters .photo-input input[type="search"] {
+  padding-inline: 2.6rem 3rem;
+  font-size: 16px;
+  height: 50px;
+  border-radius: 15px;
+  border-color: color-mix(in srgb, var(--primary) 46%, var(--border));
+}
+.clinic-browse .photo-input button[data-photo-search] {
+  top: 50%;
+  transform: translateY(-50%);
+}
+.browse-actions {
+  display: flex;
+  gap: 5px;
+}
+.browse-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex: auto;
+  min-height: 42px;
+  padding: 0 14px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  border-radius: 999px;
+  background: var(--muted);
+  color: var(--foreground);
+  transition:
+    background-color 0.18s,
+    color 0.18s;
+}
+.browse-actions button[aria-expanded="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.clinic-browse [id^="browse-"] {
+  grid-column: 1/-1;
+}
+.browse-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto auto auto;
+  gap: 8px;
+}
+.browse-options button {
+  min-height: 42px;
+  padding-inline: 12px;
+}
+.clinic-browse .browse-options select {
+  padding-right: 26px;
+}
+@media (max-width: 1000px) {
+  .clinic-browse .portal-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .browse-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .browse-options button:last-child {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 639px) {
+  .browse-actions button {
+    font-size: 13px;
+    padding-inline: 5px;
+    gap: 4px;
+  }
+  .clinic-browse .browse-results {
+    gap: 10px;
+  }
+  .browse-results .clinic-product {
+    padding: 8px;
+    overflow-wrap: anywhere;
+  }
+  .browse-results .clinic-product > button.absolute {
+    top: 12px;
+    min-width: 36px;
+    min-height: 36px;
+  }
+  .browse-results .clinic-product > button:first-child {
+    left: 12px;
+  }
+  .browse-results .clinic-product > button[aria-label^="Update"] {
+    right: 12px;
+  }
+  .browse-results .clinic-product > a > div:first-child {
+    aspect-ratio: 1.1;
+    padding: 30px 4px 6px;
+  }
+  .browse-results .clinic-product > a > div:nth-child(2) {
+    padding-block: 8px;
+  }
+  .clinic-browse .browse-results article.group h3 {
+    font-size: 0.94rem;
+    line-height: 1.3;
+  }
+  .browse-results .clinic-product > div:last-child > button {
+    width: 100%;
+    min-height: 42px;
+    padding-inline: 5px;
+  }
+}
+@media (min-width: 360px) and (max-width: 639px) {
+  .clinic-browse .browse-results {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 374px) {
+  .browse-actions svg,
+  .clinic-browse .photo-input > svg {
+    display: none;
+  }
+  .clinic-browse .portal-filters .photo-input input[type="search"] {
+    padding-left: 12px;
+  }
+}

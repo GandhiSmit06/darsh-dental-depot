@@ -16,6 +16,10 @@ import { RedirectTo } from "@/components/RedirectTo";
 import { memo, useDeferredValue, useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { AccessDenied } from "@/components/dashboard/AccessDenied";
 import {
+  Search,
+  SlidersHorizontal,
+  Mic,
+  ListChecks,
   LayoutDashboard,
   ShoppingCart,
   Heart,
@@ -488,50 +492,24 @@ function Browse() {
     [matches.length, deferredSearch, index],
   );
   const page = usePages(matches, JSON.stringify([deferredSearch, category, available, sort]));
+  const [panel, setPanel] = useState("");
+  const filterCount = Number(!!category) + Number(!!sort) + Number(available);
+  function pick(term: string) {
+    setSearch(term);
+    setCategory("");
+    setAvailable(false);
+    setPanel("");
+  }
   return (
-    <div className="space-y-5">
-      <SectionBanner
-        area="Catalogue"
-        title="Browse products"
-        description={
-          !loading &&
-          !error && (
-            <span aria-live="polite">
-              {matches.length} {matches.length === 1 ? "product" : "products"}
-            </span>
-          )
-        }
-      />
-      {products && <Lists products={products} />}
-      {products && (
-        <Suggestions
-          goods={products}
-          select={(s) => {
-            setSearch(s);
-            setCategory("");
-            setAvailable(false);
-          }}
-        />
-      )}
-      <Voice write={setSearch} />
-      {suggestion && (
-        <Button
-          variant="outline"
-          onClick={() => {
-            setSearch(suggestion);
-            setCategory("");
-            setAvailable(false);
-          }}
-        >
-          Did you mean {suggestion}?
-        </Button>
-      )}
+    <div className="space-y-3 clinic-browse">
+      <h1 className="sr-only">Browse products</h1>
       <div className="portal-filters">
         <div className="photo-input">
+          <Search aria-hidden size={19} />
           <Input
             type="search"
             aria-label="Search products"
-            placeholder="Find a product, brand or SKU"
+            placeholder="Product, brand or SKU"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -541,34 +519,120 @@ function Browse() {
             aria-label="Search by photo"
             title="Search by photo"
             aria-haspopup="dialog"
-          ></button>
-        </div>
-        <select
-          aria-label="Category"
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
-        >
-          <option value="">All categories</option>
-          {categories.map((c) => (
-            <option value={c} key={c}>
-              {c}
-            </option>
-          ))}
-        </select>
-        <select aria-label="Sort products" value={sort} onChange={(e) => setSort(e.target.value)}>
-          <option value="">Newest first</option>
-          <option value="asc">Price ↑</option>
-          <option value="desc">Price ↓</option>
-        </select>
-        <label>
-          <input
-            type="checkbox"
-            checked={available}
-            onChange={(e) => setAvailable(e.target.checked)}
           />
-          In stock
-        </label>
+        </div>
+        <div className="browse-actions">
+          {[
+            { id: "filters", icon: SlidersHorizontal, label: "Filters" },
+            { id: "voice", icon: Mic, label: "Voice" },
+            { id: "lists", icon: ListChecks, label: "Lists & recent" },
+          ].map(({ id, icon: Icon, label }) => (
+            <button
+              type="button"
+              key={id}
+              aria-expanded={panel === id}
+              aria-controls={"browse-" + id}
+              onClick={() => setPanel(panel === id ? "" : id)}
+            >
+              <Icon size={16} aria-hidden />
+              {label}
+              {id === "filters" && filterCount > 0 && " (" + filterCount + ")"}
+            </button>
+          ))}
+        </div>
+        <div id="browse-filters" hidden={panel !== "filters"}>
+          <div className="browse-options">
+            <select
+              aria-label="Category"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+            >
+              <option value="">All categories</option>
+              {categories.map((c) => (
+                <option value={c} key={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Sort products"
+              value={sort}
+              onChange={(e) => setSort(e.target.value)}
+            >
+              <option value="">Newest first</option>
+              <option value="asc">Price ↑</option>
+              <option value="desc">Price ↓</option>
+            </select>
+            <label>
+              <input
+                type="checkbox"
+                checked={available}
+                onChange={(e) => setAvailable(e.target.checked)}
+              />
+              In stock
+            </label>
+            <button
+              type="button"
+              className="text-sm font-semibold"
+              onClick={() => {
+                setCategory("");
+                setSort("");
+                setAvailable(false);
+              }}
+            >
+              Reset filters
+            </button>
+            <button
+              type="button"
+              className="rounded-full bg-primary text-primary-foreground font-semibold text-sm"
+              onClick={() => setPanel("")}
+            >
+              Show results
+            </button>
+          </div>
+        </div>
+        <div id="browse-voice" hidden={panel !== "voice"}>
+          <Voice
+            write={(term) => {
+              setSearch(term);
+              setPanel("");
+            }}
+          />
+        </div>
+        <div id="browse-lists" className="space-y-2" hidden={panel !== "lists"}>
+          {products && (
+            <>
+              <Lists products={products} />
+              <Suggestions goods={products} select={pick} />
+            </>
+          )}
+        </div>
       </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 aria-live="polite" className="font-heading font-semibold text-lg">
+          {loading || error
+            ? "Products"
+            : matches.length.toLocaleString("en-IN") +
+              (matches.length === 1 ? " product" : " products")}
+        </h2>
+        {(search || filterCount > 0) && (
+          <button
+            type="button"
+            className="ml-auto text-sm font-medium underline underline-offset-4"
+            onClick={() => {
+              pick("");
+              setSort("");
+            }}
+          >
+            Clear all
+          </button>
+        )}
+      </div>
+      {suggestion && (
+        <Button variant="outline" onClick={() => pick(suggestion)}>
+          Did you mean {suggestion}?
+        </Button>
+      )}
       {loading ? (
         <LoadingSpinner label="Loading products..." />
       ) : error ? (
@@ -576,7 +640,7 @@ function Browse() {
       ) : !page.rows.length ? (
         <EmptyBanner label="No products found" />
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="browse-results grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {page.rows.map((p) => (
             <BrowseCard key={p._id} p={p} />
           ))}

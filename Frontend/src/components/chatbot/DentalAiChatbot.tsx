@@ -37,7 +37,8 @@ function Mark() {
   );
 }
 export function DentalAiChatbot() {
-  const { user } = useAuth();
+  const { user, isLoading } = useAuth();
+  if (isLoading) return null;
   return <Guide key={(user?._id || "visitor") + user?.role} role={user?.role || "visitor"} />;
 }
 function Guide({ role }: { role: Role }) {

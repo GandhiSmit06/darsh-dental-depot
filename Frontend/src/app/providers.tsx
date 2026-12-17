@@ -5,8 +5,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "@/components/theme-provider";
 import { AuthProvider } from "@/lib/auth-context";
-import { DentalAiChatbot } from "@/components/chatbot/DentalAiChatbot";
+import dynamic from "next/dynamic";
 import { InternetReconnectModal } from "@/components/ui/InternetReconnectModal";
+
+// Never render a server-side chat launcher before its click handler is ready.
+const DentalAiChatbot = dynamic(
+  () => import("@/components/chatbot/DentalAiChatbot").then((m) => m.DentalAiChatbot),
+  { ssr: false },
+);
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(() => new QueryClient());

@@ -40,7 +40,7 @@ export function sitePageHandler(page: SitePage) {
     return new Response(
       body.replace(
         "<head>",
-        `<head>${preload}<script>${bootScript}</script><link rel="stylesheet" href="/site/assets/css/pointer.css"><script defer src="/site/assets/js/pointer.js"></script>`,
+        `<head>${preload}<script>${bootScript}</script><link rel="stylesheet" href="/site/assets/css/pointer.css?v=prism1"><script defer src="/site/assets/js/pointer.js?v=prism1"></script>`,
       ),
       {
         headers: {

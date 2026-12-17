@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <defs>
+    <linearGradient id="glass" x1="0" y1="1" x2=".8" y2=".2">
+      <stop stop-color="#06665e"/><stop offset=".58" stop-color="#4cdfbf"/><stop offset="1" stop-color="#dbfff6"/>
+    </linearGradient>
+    <path id="tip" d="M3 3 25 14Q27 15 24 16L15 17Q14 17 13 19L9 26Q8 28 7 25Z"/>
+  </defs>
+  <use href="#tip" stroke="#092f32" stroke-width="3.6" stroke-linejoin="round"/>
+  <use href="#tip" fill="url(#glass)" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+  <path fill="#12534e" d="M5 6 14 16 8.5 24Z"/>
+  <path fill="#fff" opacity=".85" d="M5 5 23 15 14 15Z"/>
+  <path fill="#219e8a" d="M5 5 14 15 22 15Z"/>
+</svg>

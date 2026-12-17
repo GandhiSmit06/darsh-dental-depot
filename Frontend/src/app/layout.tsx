@@ -44,7 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <Script src="/photo/search.js" strategy="afterInteractive" />
-        <Script src="/site/assets/js/pointer.js" strategy="afterInteractive" />
+        <Script src="/site/assets/js/pointer.js?v=prism1" strategy="afterInteractive" />
         <Providers>{children}</Providers>
       </body>
     </html>

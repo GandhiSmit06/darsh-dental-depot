@@ -1,6 +1,20 @@
+/* Native image cursors keep the precise tip in sync even between animation frames. */
+[data-depot-cursor="arrow"] {
+  cursor:
+    url("/site/assets/img/darsh-tip.svg") 3 3,
+    auto !important;
+}
+[data-depot-cursor="link"] {
+  cursor:
+    url("/site/assets/img/darsh-tip.svg") 3 3,
+    pointer !important;
+}
 #depot-pointer {
-  --rim: rgb(17 99 92 / 68%);
-  --wash: rgb(58 194 168 / 13%);
+  --jade: #098579;
+  --ice: #84ffe2;
+  --gold: #e7a54c;
+  --edge: #12665f;
+  --glow: rgb(13 155 138 / 26%);
   position: fixed;
   inset: 0 auto auto 0;
   width: 0;
@@ -8,47 +22,173 @@
   pointer-events: none;
   z-index: 2147483646;
   opacity: 0;
-  transition: opacity 110ms ease-out;
+  transition: opacity 100ms;
 }
 .dark #depot-pointer {
-  --rim: rgb(156 243 213 / 80%);
-  --wash: rgb(117 244 205 / 14%);
+  --jade: #52d6bf;
+  --ice: #cdfff2;
+  --gold: #ffd18a;
+  --edge: #8af8d5;
+  --glow: rgb(76 255 210 / 29%);
 }
-#depot-pointer.visible-halo {
+#depot-pointer.dp-on {
   opacity: 1;
 }
-#depot-pointer::before,
-#depot-pointer::after {
+#depot-pointer div {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  box-sizing: border-box;
+}
+#depot-pointer .dp-drop {
+  margin: -5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: linear-gradient(0deg, var(--jade), var(--ice) 65%, white);
+  box-shadow: 0 0 6px var(--glow);
+  opacity: 0.62;
+}
+#depot-pointer .dp-drop:nth-child(n + 7) {
+  opacity: 0.36;
+}
+#depot-pointer .dp-lens {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  transition:
+    width 270ms cubic-bezier(0.18, 0.95, 0.3, 1.12),
+    height 270ms ease,
+    border-radius 240ms;
+}
+#depot-pointer .dp-orbit {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  transition:
+    scale 260ms cubic-bezier(0.2, 1.8, 0.4, 1),
+    box-shadow 200ms;
+}
+#depot-pointer .dp-orbit::before {
   content: "";
   position: absolute;
-  inset: -16px;
-  border-radius: 50%;
-  border: 1px solid var(--rim);
-  pointer-events: none;
+  inset: -2px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from 30deg,
+    transparent 5%,
+    var(--ice) 17%,
+    var(--edge) 30%,
+    transparent 40% 53%,
+    var(--jade) 63%,
+    var(--ice) 77%,
+    var(--edge) 88%,
+    transparent 97%
+  );
+  padding: 1.6px;
+  mask:
+    linear-gradient(white 0 0) content-box,
+    linear-gradient(white 0 0);
+  mask-composite: exclude;
 }
-#depot-pointer::before {
-  box-shadow:
-    0 0 0 1px rgb(255 255 255 / 38%),
-    0 2px 6px rgb(6 43 39 / 14%);
-  opacity: 0.75;
-  transform: scale(0.78);
+#depot-pointer .dp-glint {
+  margin: -6px;
+  width: 12px;
+  height: 12px;
+  background: radial-gradient(white 5%, var(--gold) 45%, var(--gold));
+  clip-path: polygon(
+    50% 0,
+    60% 29%,
+    70% 40%,
+    100% 50%,
+    70% 60%,
+    60% 70%,
+    50% 100%,
+    40% 70%,
+    30% 60%,
+    0 50%,
+    30% 40%,
+    40% 30%
+  );
+}
+#depot-pointer .dp-orbit .dp-glint {
+  left: 85%;
+  top: 14%;
+}
+#depot-pointer.dp-lock .dp-lens {
   transition:
-    transform 220ms cubic-bezier(0.2, 1.55, 0.35, 1),
-    opacity 160ms,
-    background-color 180ms;
+    transform 210ms cubic-bezier(0.18, 0.95, 0.3, 1),
+    width 240ms cubic-bezier(0.18, 0.95, 0.3, 1.06),
+    height 220ms,
+    border-radius 200ms;
 }
-#depot-pointer.over::before {
-  background:
-    radial-gradient(ellipse 30% 12% at 35% 9%, rgb(255 255 255 / 85%), transparent), var(--wash);
-  opacity: 1;
-  transform: scale(1.23);
+#depot-pointer.dp-lock .dp-orbit {
+  box-shadow:
+    0 0 0 1px var(--ice),
+    0 0 14px var(--glow),
+    inset 0 0 10px var(--glow);
 }
-#depot-pointer.over.pressed::before {
-  transform: scale(0.86);
+#depot-pointer.dp-lock .dp-orbit::before {
+  background: linear-gradient(
+    115deg,
+    var(--edge),
+    var(--ice) 26%,
+    white 40%,
+    var(--gold) 55%,
+    var(--ice) 74%,
+    var(--jade)
+  );
+  background-size: 240% 100%;
+  animation: depot-sheen 720ms ease-out both;
+}
+#depot-pointer.dp-lock .dp-orbit .dp-glint {
+  left: 76%;
+  top: -1px;
+  animation: depot-twinkle 650ms ease-out both;
+}
+#depot-pointer.dp-down .dp-orbit {
+  scale: 0.94;
   transition-duration: 80ms;
 }
-#depot-pointer::after {
+#depot-pointer .dp-burst::before {
+  content: "";
+  position: absolute;
+  inset: -15px;
+  border-radius: 50%;
+  border: 1px solid var(--jade);
   opacity: 0;
+}
+#depot-pointer .dp-burst .dp-glint {
+  opacity: 0;
+}
+#depot-pointer .dp-burst .dp-glint:nth-child(even) {
+  background: var(--jade);
+}
+@keyframes depot-sheen {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+@keyframes depot-twinkle {
+  from {
+    transform: rotate(-100deg) scale(0.4);
+  }
+  50% {
+    transform: rotate(20deg) scale(1.45);
+  }
+  to {
+    transform: rotate(0) scale(0.85);
+  }
+}
+@supports not (mask-composite: exclude) {
+  #depot-pointer .dp-orbit::before {
+    background: none;
+    border: 1px solid var(--jade);
+  }
 }
 @media print {
   #depot-pointer {

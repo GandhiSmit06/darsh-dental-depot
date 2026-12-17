@@ -1,4 +1,5 @@
 "use client";
+import { invoiceReady } from "@/lib/invoice-release";
 import { PayeeSetup } from "@/components/dashboard/Settlement";
 import { deliveryLabel } from "@/lib/delivery-payment";
 import { QuietBell } from "@/components/dashboard/QuietBell";
@@ -1611,16 +1612,18 @@ export function OrdersSection({ search: external }: { search?: string }) {
                   </Select>
                 )}
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-8 text-xs px-2.5 rounded-xl gap-1 border-primary/30 text-primary hover:bg-primary/10"
-                    onClick={() => setSelectedInvoiceOrder(o)}
-                    title={o.invoiceNumber ? "Open GST invoice" : "View order summary"}
-                  >
-                    <FileText className="h-3.5 w-3.5" />
-                    {o.invoiceNumber ? "GST Bill" : "Summary"}
-                  </Button>
+                  {invoiceReady(o) && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-8 text-xs px-2.5 rounded-xl gap-1 border-primary/30 text-primary hover:bg-primary/10"
+                      onClick={() => setSelectedInvoiceOrder(o)}
+                      title="Open GST invoice"
+                    >
+                      <FileText className="h-3.5 w-3.5" />
+                      GST Bill
+                    </Button>
+                  )}
 
                   <Button
                     size="sm"

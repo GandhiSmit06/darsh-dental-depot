@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Package, Clock, CheckCircle2, Truck, FileText, MessageSquare } from "lucide-react";
+import { Package, Clock, CheckCircle2, Truck, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { openDoctorSupportWhatsApp } from "@/lib/whatsapp";
 import { useAuth } from "@/lib/auth-context";
@@ -15,7 +15,6 @@ interface ChatOrderCardProps {
     date: string;
     items?: Array<{ name: string; quantity: number; price: number }>;
   };
-  onOpenInvoice?: (order: any) => void;
 }
 
 const STAGES = [
@@ -25,7 +24,7 @@ const STAGES = [
   { key: "delivered", label: "Delivered", icon: CheckCircle2 },
 ];
 
-export function ChatOrderCard({ order, onOpenInvoice }: ChatOrderCardProps) {
+export function ChatOrderCard({ order }: ChatOrderCardProps) {
   const { user } = useAuth();
   const currentStatus = (order.status || "pending").toLowerCase();
 
@@ -108,17 +107,7 @@ export function ChatOrderCard({ order, onOpenInvoice }: ChatOrderCardProps) {
       </div>
 
       {/* Action Buttons */}
-      <div className="grid grid-cols-2 gap-2 pt-1 border-t border-border/60 dark:border-white/10">
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => onOpenInvoice && onOpenInvoice(order)}
-          className="h-8 text-xs font-bold border-primary/30 dark:border-primary/40 text-primary dark:text-primary hover:bg-primary/10 dark:hover:bg-primary/15 gap-1 rounded-xl"
-        >
-          <FileText className="h-3.5 w-3.5" />
-          Tally GST Bill
-        </Button>
-
+      <div className="grid gap-2 pt-1 border-t border-border/60 dark:border-white/10">
         <Button
           size="sm"
           variant="outline"

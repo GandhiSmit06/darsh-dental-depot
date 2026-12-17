@@ -1,6 +1,7 @@
 // ─── Centralized Supabase API Client ──────────────────────────────────────────
 // Direct client-side connection to Supabase for Auth, Database (PostgreSQL), and Storage.
 
+import { invoiceReady } from "@/lib/invoice-release";
 import { supabase, type Profile, type Product as SupabaseProduct } from "./supabase";
 
 export class ApiError extends Error {
@@ -299,6 +300,7 @@ export interface CustomerTransactionItem {
 }
 
 export interface CustomerOrderTransaction {
+  invoiceNumber?: string;
   id: string;
   orderId: string;
   date: string;
@@ -532,6 +534,15 @@ const orderDate = new Intl.DateTimeFormat("en-IN", {
   timeStyle: "short",
   timeZone: "Asia/Kolkata",
 });
+function clinicOrder(o: any) {
+  const item = orderSummary(o);
+  if (!invoiceReady(item)) {
+    item.invoiceNumber = undefined;
+    item.invoiceDate = undefined;
+  }
+  return item;
+}
+
 function orderSummary(o: any) {
   const items: ShopOrderItem[] = (o.order_items || [])
     .sort((a: any, b: any) => a.line_number - b.line_number)
@@ -1218,7 +1229,7 @@ export const doctorApi = {
       .limit(1)
       .maybeSingle();
     if (error) throw new ApiError(503, error.message);
-    return { success: true as const, message: "OK", data: data ? orderSummary(data) : null };
+    return { success: true as const, message: "OK", data: data ? clinicOrder(data) : null };
   },
   getOrderHistory: async () => {
     const rows = await readPages((from, to) =>
@@ -1229,7 +1240,7 @@ export const doctorApi = {
         .order("id")
         .range(from, to),
     );
-    return { success: true as const, message: "OK", data: rows.map(orderSummary) };
+    return { success: true as const, message: "OK", data: rows.map(clinicOrder) };
   },
   placeOrder: async (payload: PlaceOrderPayload) => {
     const { data: userData } = await supabase.auth.getUser();
@@ -1775,8 +1786,9 @@ export const shopApi = {
         totalPrice: Number(o.total_price || 0),
         subtotal: Number(o.subtotal || o.total_price || 0),
         taxAmount: Number(o.tax_amount || 0),
+        invoiceNumber: o.invoice_number,
         orderStatus: o.order_status || "pending",
-        paymentStatus: o.payment_status || (o.payment_method === "cod" ? "pending" : "paid"),
+        paymentStatus: o.payment_status || "pending",
         paymentMethod: o.payment_method || "cod",
         paymentId: o.payment_id || undefined,
         shippingAddress: o.shipping_address,

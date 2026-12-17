@@ -1,5 +1,8 @@
 "use client";
 
+import { invoiceReady } from "@/lib/invoice-release";
+import { InvoiceModal } from "@/components/invoice/InvoiceModal";
+import type { ShopOrder } from "@/lib/api";
 import { deliveryLabel } from "@/lib/delivery-payment";
 import { useState, useEffect, useMemo } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -82,6 +85,7 @@ export function CustomerHistoryModal({
   onClose,
   initialTab = "ledger",
 }: CustomerHistoryModalProps) {
+  const [bill, setBill] = useState<ShopOrder | null>(null);
   const [data, setData] = useState<CustomerHistoryData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -98,6 +102,7 @@ export function CustomerHistoryModal({
 
   useEffect(() => {
     if (!customerId || !isOpen) {
+      setBill(null);
       setData(null);
       return;
     }
@@ -188,128 +193,19 @@ export function CustomerHistoryModal({
     return phone.replace(/[^0-9]/g, "");
   };
 
-  const handlePrintOrder = (order: CustomerOrderTransaction) => {
-    const printWindow = window.open("", "_blank");
-    if (!printWindow) {
-      toast.error("Please allow popups to print invoices");
-      return;
+  const handlePrintOrder = async (order: CustomerOrderTransaction) => {
+    if (!invoiceReady(order)) return;
+    try {
+      const current = await shopApi.getBookOrder(order.id);
+      if (!invoiceReady(current)) return toast.error("Invoice no longer available");
+      setBill(current);
+    } catch {
+      toast.error("Could not load the invoice. Try again.");
     }
-
-    const itemsHtml = order.items
-      .map(
-        (i) => `
-      <tr>
-        <td style="padding: 10px; border-bottom: 1px solid #e2e8f0; font-weight: 600;">${i.name}</td>
-        <td style="padding: 10px; border-bottom: 1px solid #e2e8f0; text-align: center;">${i.quantity}</td>
-        <td style="padding: 10px; border-bottom: 1px solid #e2e8f0; text-align: right;">₹${i.price.toFixed(2)}</td>
-        <td style="padding: 10px; border-bottom: 1px solid #e2e8f0; text-align: right; font-weight: bold;">₹${i.total.toFixed(2)}</td>
-      </tr>`,
-      )
-      .join("");
-
-    const html = `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <title>Invoice - ${order.orderId}</title>
-        <style>
-          body { font-family: 'Segoe UI', Roboto, Helvetica, sans-serif; color: #0f172a; margin: 30px; font-size: 13px; }
-          .header { display: flex; justify-content: space-between; border-bottom: 2px solid #0284c7; padding-bottom: 15px; margin-bottom: 20px; }
-          .logo-title { font-size: 20px; font-weight: 800; color: #0284c7; }
-          .depot-sub { font-size: 10px; font-weight: bold; color: #64748b; letter-spacing: 1px; }
-          .invoice-tag { font-size: 22px; font-weight: 800; color: #0f172a; text-align: right; }
-          .section-grid { display: flex; justify-content: space-between; margin-bottom: 20px; }
-          .box { width: 48%; }
-          .box-title { font-weight: 700; font-size: 11px; text-transform: uppercase; color: #64748b; margin-bottom: 5px; }
-          table { width: 100%; border-collapse: collapse; margin-top: 15px; }
-          th { background: #f8fafc; padding: 10px; text-align: left; font-size: 11px; text-transform: uppercase; color: #475569; border-bottom: 2px solid #cbd5e1; }
-          .totals { margin-top: 20px; width: 280px; margin-left: auto; }
-          .total-row { display: flex; justify-content: space-between; padding: 5px 0; }
-          .grand-total { font-size: 16px; font-weight: 800; color: #0284c7; border-top: 2px solid #0284c7; padding-top: 8px; margin-top: 5px; }
-          .badge { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: bold; background: #e0f2fe; color: #0369a1; }
-          @media print { button { display: none; } body { margin: 0; } }
-        </style>
-      </head>
-      <body>
-        <div class="header">
-          <div>
-            <div class="logo-title">DARSH DENTAL DEPOT</div>
-            <div class="depot-sub">AUTHORIZED DENTAL IMPORTERS & SUPPLIERS • VADODARA</div>
-            <div style="margin-top: 5px; font-size: 11px; color: #475569;">
-              FF-10/11, Vraj Vihar Complex, Shiyabaug, Vadodara, Gujarat 390001<br/>
-              Phone: +91 97270 76119 | Email: info@darshdental.com
-            </div>
-          </div>
-          <div>
-            <div class="invoice-tag">TAX INVOICE</div>
-            <div style="font-family: monospace; font-weight: bold; color: #0284c7; text-align: right;">${order.orderId}</div>
-            <div style="font-size: 11px; color: #64748b; text-align: right; margin-top: 3px;">Date: ${order.date}</div>
-            <div style="text-align: right; margin-top: 5px;"><span class="badge">${order.paymentStatus.toUpperCase()} • ${order.paymentMethod === "cod" ? deliveryLabel(order) : order.paymentMethod.toUpperCase()}</span></div>
-          </div>
-        </div>
-
-        <div class="section-grid">
-          <div class="box">
-            <div class="box-title">Billed To (Doctor / Clinic):</div>
-            <div style="font-weight: bold; font-size: 14px;">${data?.profile.name || "Doctor"}</div>
-            <div style="font-weight: 600; color: #0284c7;">${data?.profile.clinicName || ""}</div>
-            <div style="margin-top: 3px; color: #475569;">${data?.profile.address || order.shippingAddress?.street || "Vadodara, Gujarat"}</div>
-            <div style="margin-top: 3px; color: #475569;">Phone: ${data?.profile.phone || order.shippingAddress?.contactPhone || "—"}</div>
-            <div style="color: #475569;">Email: ${data?.profile.email || "—"}</div>
-          </div>
-          <div class="box" style="text-align: right;">
-            <div class="box-title">Payment & Dispatch Info:</div>
-            <div>Payment Gateway: <strong>${order.paymentMethod === "razorpay" ? "Razorpay Online" : deliveryLabel(order)}</strong></div>
-            ${order.paymentId ? `<div>Transaction ID: <span style="font-family: monospace;">${order.paymentId}</span></div>` : ""}
-            <div>Dispatch Status: <strong>${order.orderStatus.toUpperCase()}</strong></div>
-          </div>
-        </div>
-
-        <table>
-          <thead>
-            <tr>
-              <th>Item Description</th>
-              <th style="text-align: center;">Qty</th>
-              <th style="text-align: right;">Unit Price</th>
-              <th style="text-align: right;">Amount</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${itemsHtml}
-          </tbody>
-        </table>
-
-        <div class="totals">
-          <div class="total-row">
-            <span>Subtotal:</span>
-            <span>₹${order.subtotal.toFixed(2)}</span>
-          </div>
-          <div class="total-row">
-            <span>GST (Included 18%):</span>
-            <span>₹${order.taxAmount.toFixed(2)}</span>
-          </div>
-          <div class="total-row grand-total">
-            <span>Grand Total:</span>
-            <span>₹${order.totalPrice.toFixed(2)}</span>
-          </div>
-        </div>
-
-        <div style="margin-top: 40px; border-top: 1px dashed #cbd5e1; padding-top: 15px; font-size: 11px; color: #64748b; text-align: center;">
-          Thank you for choosing Darsh Dental Depot Vadodara for your dental clinic supplies.
-        </div>
-
-        <script>
-          window.onload = function() { window.print(); }
-        </script>
-      </body>
-      </html>
-    `;
-
-    printWindow.document.write(html);
-    printWindow.document.close();
   };
 
   const handleShareWhatsApp = (order: CustomerOrderTransaction) => {
+    if (!invoiceReady(order)) return;
     if (!data?.profile.phone) {
       toast.error("Doctor's phone number is missing");
       return;
@@ -732,23 +628,25 @@ export function CustomerHistoryModal({
                                 </div>
 
                                 {/* Order Action Buttons */}
-                                <div className="flex items-center justify-end gap-2 pt-1">
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={() => handleShareWhatsApp(order)}
-                                    className="rounded-xl text-xs h-8 gap-1 text-emerald-600 hover:bg-emerald-500/10 border-emerald-500/30"
-                                  >
-                                    <Share2 className="h-3.5 w-3.5" /> WhatsApp Receipt
-                                  </Button>
-                                  <Button
-                                    size="sm"
-                                    onClick={() => handlePrintOrder(order)}
-                                    className="rounded-xl text-xs h-8 gap-1 bg-primary text-white hover:bg-primary/90"
-                                  >
-                                    <Printer className="h-3.5 w-3.5" /> Print Tax Invoice
-                                  </Button>
-                                </div>
+                                {invoiceReady(order) && (
+                                  <div className="flex items-center justify-end gap-2 pt-1">
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => handleShareWhatsApp(order)}
+                                      className="rounded-xl text-xs h-8 gap-1 text-emerald-600 hover:bg-emerald-500/10 border-emerald-500/30"
+                                    >
+                                      <Share2 className="h-3.5 w-3.5" /> WhatsApp Receipt
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      onClick={() => handlePrintOrder(order)}
+                                      className="rounded-xl text-xs h-8 gap-1 bg-primary text-white hover:bg-primary/90"
+                                    >
+                                      <Printer className="h-3.5 w-3.5" /> Print Tax Invoice
+                                    </Button>
+                                  </div>
+                                )}
                               </div>
                             )}
                           </Card>
@@ -1014,6 +912,7 @@ export function CustomerHistoryModal({
             </>
           )}
         </div>
+        <InvoiceModal isOpen={!!bill} onClose={() => setBill(null)} orderData={bill} />
       </DialogContent>
     </Dialog>
   );

@@ -27,10 +27,7 @@ import { type ChatSessionContext } from "@/lib/chatbot/chat-privacy-guard";
 import { ChatProductCard } from "./ChatProductCard";
 import { ChatOrderCard } from "./ChatOrderCard";
 import { ChatQuickChips } from "./ChatQuickChips";
-import { InvoiceModal } from "@/components/invoice/InvoiceModal";
-import type { InvoiceOrderData } from "@/components/invoice/TallyGstInvoice";
 import { openDoctorSupportWhatsApp } from "@/lib/whatsapp";
-import { toast } from "sonner";
 
 export function DentalAiChatbot() {
   const { user } = useAuth();
@@ -41,7 +38,6 @@ export function DentalAiChatbot() {
   const [catalogProducts, setCatalogProducts] = useState<any[]>([]);
   const [lowStockCount, setLowStockCount] = useState<number>(0);
   const [pendingOrdersCount, setPendingOrdersCount] = useState<number>(0);
-  const [selectedInvoiceOrder, setSelectedInvoiceOrder] = useState<InvoiceOrderData | null>(null);
 
   // User role
   const role: "doctor" | "shop_owner" | "admin" | "visitor" =
@@ -185,16 +181,6 @@ export function DentalAiChatbot() {
     }
   };
 
-  const handleOpenTallyInvoice = (orderObj?: any) => {
-    const orderToUse = orderObj || activeOrderData;
-    if (!orderToUse) {
-      toast.error("No active order available to generate invoice");
-      return;
-    }
-
-    setSelectedInvoiceOrder(orderToUse);
-  };
-
   const handleResetChat = () => {
     setMessages([
       {
@@ -325,22 +311,20 @@ export function DentalAiChatbot() {
 
                       {m.cardType === "order_status" && m.cardData && (
                         <div className="pt-1 w-full">
-                          <ChatOrderCard
-                            order={m.cardData}
-                            onOpenInvoice={handleOpenTallyInvoice}
-                          />
+                          <ChatOrderCard order={m.cardData} />
                         </div>
                       )}
 
-                      {m.cardType === "invoice_prompt" && (
+                      {role === "doctor" && m.cardType === "invoice_prompt" && (
                         <div className="pt-1">
                           <Button
                             size="sm"
-                            onClick={() => handleOpenTallyInvoice()}
+                            asChild
                             className="text-xs h-8 font-bold bg-primary hover:bg-primary/90 dark:bg-primary dark:hover:bg-primary text-white dark:text-primary-foreground rounded-xl gap-1.5 shadow-xs"
                           >
-                            <FileText className="h-3.5 w-3.5" />
-                            Open Tally GST Bill (PDF)
+                            <a href="/doctor?tab=invoices">
+                              <FileText className="h-3.5 w-3.5" /> View released invoices
+                            </a>
                           </Button>
                         </div>
                       )}
@@ -431,13 +415,6 @@ export function DentalAiChatbot() {
           </div>
         )}
       </div>
-
-      {/* Tally ERP GST Tax Invoice Viewer Dialog */}
-      <InvoiceModal
-        isOpen={!!selectedInvoiceOrder}
-        onClose={() => setSelectedInvoiceOrder(null)}
-        orderData={selectedInvoiceOrder}
-      />
     </>
   );
 }

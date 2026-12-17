@@ -1,4 +1,5 @@
 "use client";
+import { invoiceReady } from "@/lib/invoice-release";
 import { useEffect, useState, useMemo, useCallback } from "react";
 import {
   BookOpen,
@@ -210,7 +211,10 @@ export default function Books({ navigate }: { navigate: (p: string) => void }) {
     if (["web", "online"].includes(b.kind)) {
       setBusy(true);
       try {
-        setWebInvoice(await shopApi.getBookOrder(b.parent || b.id));
+        const order = await shopApi.getBookOrder(b.parent || b.id);
+        if (!invoiceReady(order))
+          return warn("GST bills are available after delivery and payment confirmation.");
+        setWebInvoice(order);
       } catch {
         warn("Unable to open this invoice. Try Orders.");
       } finally {
@@ -354,6 +358,7 @@ export default function Books({ navigate }: { navigate: (p: string) => void }) {
           {printing && (
             <InvoiceModal
               isOpen
+              manualEntry
               onClose={() => print(false)}
               orderData={{
                 orderId: current.number,

@@ -30,8 +30,7 @@ export const DEPOT_KNOWLEDGE = {
       "Pay on Delivery (Cash / Clinic Cheque on delivery)",
       "Razorpay Online (UPI, Google Pay, PhonePe, Paytm, Visa, Mastercard, Net Banking)",
     ],
-    invoicing:
-      "Official Tally ERP GST Tax Invoices (with HSN codes 90184900, 30064000, 27111300 and 5%/12%/18% tax breakdown) downloadable with 1 click from doctor and shop portals.",
+    invoicing: "GST invoices can be downloaded after delivery and full payment confirmation.",
     orderTracking:
       "Real-time 4-stage tracking: 1. Pending (Received) -> 2. Processing (Packing in Depot) -> 3. Shipped (Out for Delivery) -> 4. Delivered.",
     whatsappAlerts:
@@ -136,7 +135,7 @@ export const DEPOT_KNOWLEDGE = {
     },
     {
       q: "Do you provide GST Tax Invoices?",
-      a: "Yes! Every single order generated on Darsh Dental Depot creates a Tally ERP compliant GST Tax Invoice with our IDBI Bank credentials, DL numbers, and HSN breakdowns.",
+      a: "Yes. After delivery and payment confirmation, open Invoices & GST in your doctor dashboard to download your bill.",
     },
     {
       q: "Can I pay by Cash or UPI on delivery?",

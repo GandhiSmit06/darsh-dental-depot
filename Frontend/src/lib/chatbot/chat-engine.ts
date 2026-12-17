@@ -199,7 +199,7 @@ function generateSmartRuleReply(
 
   // Invoice Query
   if (richCard?.cardType === "invoice_prompt") {
-    return `📄 **Tally ERP GST Invoice**: You can download or print your official computer-generated GST tax invoice with full HSN breakdown (5%/12%/18%) directly using the button below.`;
+    return "GST bills are available in Invoices & GST after delivery and payment confirmation. A submitted UPI reference still needs verification.";
   }
 
   // WhatsApp Query
@@ -236,7 +236,7 @@ function generateSmartRuleReply(
     query.includes("razorpay") ||
     query.includes("pay")
   ) {
-    return `💳 **Accepted Payment Methods**:\n1. **Pay on Delivery (COD)**: Cash or clinic cheque upon delivery.\n2. **Razorpay Online**: Instant UPI (Google Pay, PhonePe, Paytm), Credit/Debit Cards, and Net Banking.\nEvery order includes a verified GST Tax Invoice.`;
+    return "Choose cash or UPI on delivery, request Pay Later, or select an available online option at checkout. Your GST bill appears after delivery and full payment confirmation.";
   }
 
   // Default helpful response based on user role

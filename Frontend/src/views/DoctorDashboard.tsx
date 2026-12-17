@@ -1,4 +1,5 @@
 "use client";
+import { invoiceReady } from "@/lib/invoice-release";
 import { QuietBell } from "@/components/dashboard/QuietBell";
 import { DispatchCard } from "@/components/dashboard/DispatchCards";
 import { visiblePoll } from "@/lib/visiblePoll";
@@ -167,7 +168,8 @@ function useApiData<T>(fetcher: () => Promise<{ data: T } | { products: T }>) {
 export default function DoctorDashboard() {
   const [active, setActive] = useState("dashboard");
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("tab") === "cart") setActive("cart");
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    if (tab === "cart" || tab === "invoices") setActive(tab);
   }, []);
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
 
@@ -210,7 +212,7 @@ export default function DoctorDashboard() {
       {active === "cart" && <CartSection onNavigateToOrders={() => setActive("orders")} />}
       {active === "wishlist" && <Wishlist />}
       {(active === "orders" || active === "invoices") && (
-        <OrdersSection invoicesOnly={active === "invoices"} />
+        <OrdersSection key={active} invoicesOnly={active === "invoices"} />
       )}
       {active === "notifications" && <NotificationsSection onNavigate={setActive} />}
       {active === "settings" && <ProfileSettings />}
@@ -1173,6 +1175,7 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
   const records = history.data
     ?.filter(
       (o) =>
+        (!invoicesOnly || invoiceReady(o)) &&
         (group === "All" ||
           (group === "Unpaid" && o.status !== "cancelled" && o.paymentStatus === "pending") ||
           groupFor(o.status) === group) &&
@@ -1345,20 +1348,21 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
         </Button>
       </SectionBanner>
 
-      {history.data?.some(
-        (o) => o.settlement && o.paymentStatus === "pending" && o.status !== "cancelled",
-      ) && (
-        <button
-          className="bill-review text-left w-full"
-          onClick={() => {
-            setQuery("");
-            setGroup("Unpaid");
-            document.getElementById("clinicBills")?.scrollIntoView({ block: "center" });
-          }}
-        >
-          <b>View unpaid orders →</b> · Check payment details or submit your UPI reference below.
-        </button>
-      )}
+      {!invoicesOnly &&
+        history.data?.some(
+          (o) => o.settlement && o.paymentStatus === "pending" && o.status !== "cancelled",
+        ) && (
+          <button
+            className="bill-review text-left w-full"
+            onClick={() => {
+              setQuery("");
+              setGroup("Unpaid");
+              document.getElementById("clinicBills")?.scrollIntoView({ block: "center" });
+            }}
+          >
+            <b>View unpaid orders →</b> · Check payment details or submit your UPI reference below.
+          </button>
+        )}
       {/* Current order and cancellation controls */}
       {!invoicesOnly &&
         (activeOrder.loading && !activeOrder.data ? (
@@ -1416,16 +1420,6 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
                         ₹{activeOrder.data.total.toFixed(2)}
                       </div>
                     </div>
-
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setSelectedInvoiceOrder(activeOrder.data)}
-                      className="text-xs h-9 font-bold border-primary/30 dark:border-primary/30 text-primary dark:text-primary hover:bg-primary/10 dark:hover:bg-primary/15 gap-1.5 shadow-xs"
-                    >
-                      <FileText className="h-3.5 w-3.5" />
-                      {activeOrder.data.invoiceNumber ? "GST Invoice" : "Order summary"}
-                    </Button>
 
                     <Button
                       variant="outline"
@@ -1606,32 +1600,42 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <div className="stock-groups">
-          {groups.map((g) => (
-            <button key={g} aria-pressed={group === g} onClick={() => setGroup(g)}>
-              {g}{" "}
-              <b>
-                {
-                  (history.data || []).filter(
-                    (o) =>
-                      g === "All" ||
-                      (g === "Unpaid" &&
-                        o.status !== "cancelled" &&
-                        o.paymentStatus === "pending") ||
-                      groupFor(o.status) === g,
-                  ).length
-                }
-              </b>
-            </button>
-          ))}
-        </div>
+        {!invoicesOnly && (
+          <div className="stock-groups">
+            {groups.map((g) => (
+              <button key={g} aria-pressed={group === g} onClick={() => setGroup(g)}>
+                {g}{" "}
+                <b>
+                  {
+                    (history.data || []).filter(
+                      (o) =>
+                        g === "All" ||
+                        (g === "Unpaid" &&
+                          o.status !== "cancelled" &&
+                          o.paymentStatus === "pending") ||
+                        groupFor(o.status) === g,
+                    ).length
+                  }
+                </b>
+              </button>
+            ))}
+          </div>
+        )}
         {history.loading ? (
           <LoadingSpinner label="Loading records..." />
         ) : history.error ? (
           <ErrorBanner onRetry={history.retry} />
         ) : !records?.length ? (
           <EmptyBanner
-            label={query || group !== "All" ? "No matching orders" : "No past orders recorded"}
+            label={
+              invoicesOnly
+                ? query
+                  ? "No matching invoices"
+                  : "GST bills appear after delivery and payment confirmation."
+                : query || group !== "All"
+                  ? "No matching orders"
+                  : "No past orders recorded"
+            }
           />
         ) : (
           <>
@@ -1667,16 +1671,18 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
                           Pay now
                         </Button>
                       )}
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setSelectedInvoiceOrder(o)}
-                      className="text-xs h-8 font-semibold border-primary/30 dark:border-primary/30 text-primary dark:text-primary hover:bg-primary/10 dark:hover:bg-primary/15 gap-1 px-2.5"
-                      title="View & Download Tally GST Invoice"
-                    >
-                      <FileText className="h-3.5 w-3.5" />
-                      {o.invoiceNumber ? "GST Bill" : "Summary"}
-                    </Button>
+                    {invoiceReady(o) && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setSelectedInvoiceOrder(o)}
+                        className="text-xs h-8 font-semibold border-primary/30 dark:border-primary/30 text-primary dark:text-primary hover:bg-primary/10 dark:hover:bg-primary/15 gap-1 px-2.5"
+                        title="View & Download Tally GST Invoice"
+                      >
+                        <FileText className="h-3.5 w-3.5" />
+                        GST Bill
+                      </Button>
+                    )}
                     <Button
                       variant="ghost"
                       size="icon"
@@ -1699,7 +1705,7 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
       <InvoiceModal
         isOpen={!!selectedInvoiceOrder}
         onClose={() => setSelectedInvoiceOrder(null)}
-        orderData={selectedInvoiceOrder}
+        orderData={history.data?.find((o) => o.orderId === selectedInvoiceOrder?.orderId) ?? null}
       />
     </div>
   );

@@ -1,5 +1,9 @@
 "use client";
 
+import { invoiceReady } from "@/lib/invoice-release";
+import { useEffect, useEffectEvent, useState } from "react";
+import { supabase } from "@/lib/supabase";
+import { toast } from "sonner";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -7,13 +11,51 @@ import { TallyGstInvoice, type InvoiceOrderData } from "./TallyGstInvoice";
 import { FileText, Printer } from "lucide-react";
 
 interface InvoiceModalProps {
+  manualEntry?: boolean;
   isOpen: boolean;
   onClose: () => void;
   orderData: InvoiceOrderData | null;
 }
 
-export function InvoiceModal({ isOpen, onClose, orderData }: InvoiceModalProps) {
-  if (!orderData || !isOpen || typeof document === "undefined") return null;
+export function InvoiceModal({ manualEntry, isOpen, onClose, orderData }: InvoiceModalProps) {
+  const closeUnavailable = useEffectEvent(onClose);
+  const [verified, setVerified] = useState<string | null>(null);
+  const id = orderData && ("_id" in orderData ? orderData._id : orderData.id);
+  const number = orderData?.invoiceNumber;
+  const eligible = !!orderData && invoiceReady(orderData);
+  // Re-check against current, RLS-scoped order state before mounting any printable content.
+  useEffect(() => {
+    if (!isOpen || manualEntry || !eligible || !id || !number) return;
+    let live = true;
+    void supabase
+      .from("orders")
+      .select("id")
+      .eq("id", id)
+      .eq("invoice_number", number)
+      .eq("payment_status", "paid")
+      .eq("order_status", "delivered")
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!live) return;
+        if (!data || error) {
+          toast.error("Unable to confirm this invoice. Refresh orders and try again.");
+          closeUnavailable();
+          return;
+        }
+        setVerified(id);
+      });
+    return () => {
+      live = false;
+      setVerified(null);
+    };
+  }, [id, number, isOpen, manualEntry, eligible]);
+  if (
+    !orderData ||
+    (!manualEntry && (!eligible || !id || verified !== id)) ||
+    !isOpen ||
+    typeof document === "undefined"
+  )
+    return null;
 
   function printBill() {
     const title = document.title;

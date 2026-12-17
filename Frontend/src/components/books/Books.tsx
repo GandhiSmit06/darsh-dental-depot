@@ -1,6 +1,6 @@
 "use client";
 import { invoiceReady } from "@/lib/invoice-release";
-import { useEffect, useState, useMemo, useCallback } from "react";
+import { useRef, useEffect, useState, useMemo, useCallback } from "react";
 import {
   BookOpen,
   ChartColumn,
@@ -37,6 +37,7 @@ import {
   type Bill,
   type Move,
 } from "@/lib/books";
+import { Ledger } from "../counter/Ledger";
 import Entry, { type Draft } from "./Entry";
 import Reports from "./Reports";
 
@@ -137,10 +138,16 @@ function Stock({ range, query }: { range: string[]; query: string }) {
     </div>
   );
 }
-export default function Books({ navigate }: { navigate: (p: string) => void }) {
+export default function Books({
+  navigate,
+  shortcut,
+}: {
+  shortcut?: string;
+  navigate: (p: string) => void;
+}) {
   const [webInvoice, setWebInvoice] = useState<ShopOrder | null>(null);
   const today = ist(),
-    [period, setPeriod] = useState("year"),
+    [period, setPeriod] = useState(shortcut === "today" ? "day" : "year"),
     [date, setDate] = useState(today);
   const year = yearOf(date),
     month = date.slice(0, 7);
@@ -156,7 +163,9 @@ export default function Books({ navigate }: { navigate: (p: string) => void }) {
           : [year + "-04-01", year + 1 + "-04-01"],
     [period, month, date, year],
   );
-  const [tab, selectTab] = useState<string>("Day book"),
+  const [tab, selectTab] = useState<string>(
+      shortcut === "dues" ? "Dues" : shortcut === "reports" ? "Reports" : "Day book",
+    ),
     [query, search] = useState(""),
     [filter, filterBy] = useState("all");
   const [data, setData] = useState<Awaited<ReturnType<typeof getBooks>>>(),
@@ -165,11 +174,17 @@ export default function Books({ navigate }: { navigate: (p: string) => void }) {
   const [draft, compose] = useState<Draft>(),
     [current, show] = useState<Bill>(),
     [printing, print] = useState(false);
+  const launch = useRef(shortcut);
   const load = useCallback(async () => {
     setBusy(true);
     warn("");
     try {
-      setData(await getBooks());
+      const result = await getBooks();
+      setData(result);
+      if (result.ready && (launch.current === "sale" || launch.current === "purchase")) {
+        compose({ kind: launch.current });
+        launch.current = undefined;
+      }
     } catch {
       warn("Could not refresh the books. Check your connection and retry.");
     } finally {
@@ -409,6 +424,7 @@ export default function Books({ navigate }: { navigate: (p: string) => void }) {
           )}
           {data && (
             <>
+              <Ledger rows={rows} view={view} expanded={shortcut === "ledger"} />
               {ready && (
                 <div className="book-cards">
                   {quick.map(([key, Icon, hint]) => (

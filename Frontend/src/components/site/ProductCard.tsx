@@ -1,7 +1,15 @@
 "use client";
+import { Reviews } from "../counter/Reviews";
 import Link from "next/link";
 import { useState } from "react";
-import { Heart, Plus } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Heart, Plus, Expand } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth-context";
 import { doctorApi } from "@/lib/api";
@@ -21,6 +29,7 @@ export interface ProductCardProps {
     imageUrl?: string;
     image?: string;
     images?: string[];
+    description?: string;
     rating: number;
     reviewCount: number;
   };
@@ -29,6 +38,7 @@ export interface ProductCardProps {
 }
 export function ProductCard({ product: p, onAdd, onWishlist }: ProductCardProps) {
   const { user } = useAuth();
+  const [zoom, toggle] = useState(false);
   const [busy, setBusy] = useState(false);
   const id = (p._id || p.id)!;
   const sample = id.startsWith("trial-");
@@ -54,6 +64,63 @@ export function ProductCard({ product: p, onAdd, onWishlist }: ProductCardProps)
   }
   return (
     <article className="clinic-product group relative flex min-w-0 flex-col rounded-2xl border border-border bg-card p-3 transition-colors hover:border-primary">
+      <Dialog
+        onOpenChange={(open) => {
+          toggle(false);
+          if (open && user) {
+            try {
+              const key = "recent." + user._id;
+              const old: string[] = JSON.parse(localStorage.getItem(key) || "[]");
+              localStorage.setItem(
+                key,
+                JSON.stringify([id, ...old.filter((i) => i !== id)].slice(0, 8)),
+              );
+            } catch {
+              /* Storage is optional. */
+            }
+          }
+        }}
+      >
+        <DialogTrigger
+          aria-label={"Preview " + p.name}
+          className="absolute left-5 top-5 z-10 rounded-full border bg-card p-2"
+        >
+          <Expand size={17} />
+        </DialogTrigger>
+        <DialogContent className="max-h-[88dvh] w-[94vw] overflow-auto rounded-3xl">
+          <DialogTitle className="pr-7">{p.name}</DialogTitle>
+          <DialogDescription>
+            {p.brand} · {p.sku} · {sample ? "Training" : "Shop"} · ₹{price.toFixed(2)}
+          </DialogDescription>
+          <div className="overflow-auto max-h-[45dvh] rounded-2xl bg-white">
+            <button
+              type="button"
+              aria-label="Zoom product image"
+              aria-pressed={zoom}
+              className={zoom ? "w-[180%] cursor-zoom-out" : "w-full cursor-zoom-in"}
+              onClick={() => toggle(!zoom)}
+            >
+              <img
+                alt={p.name}
+                className="w-full object-contain"
+                src={
+                  p.imageUrl ||
+                  p.image ||
+                  p.images?.[0] ||
+                  "/site/assets/img/brand/logo-mark-512.png"
+                }
+              />
+            </button>
+          </div>
+          {p.description && <p className="text-sm">{p.description}</p>}
+          {!sample && canShop && (
+            <Button disabled={!p.stock || busy} onClick={add}>
+              {p.stock ? "Add to cart" : "Out of stock"}
+            </Button>
+          )}
+          {!sample && user?.role === "doctor" && <Reviews product={id} uid={user._id} />}
+        </DialogContent>
+      </Dialog>
       {!sample && onWishlist && (
         <Button
           variant="outline"

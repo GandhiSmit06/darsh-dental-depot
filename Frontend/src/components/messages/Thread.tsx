@@ -2,15 +2,16 @@
 import { useEffect, useState, useRef, useLayoutEffect } from "react";
 import { CheckCheck, Check, Mic, Send, ImagePlus, Square, X, LoaderCircle } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
+import { Shared, Share } from "./Share";
 import { EmojiPicker } from "./EmojiPicker";
 import { supabase } from "@/lib/supabase";
-type Media = { kind: "audio" | "image"; blob: Blob };
+type Media = { kind: "audio" | "image" | "pdf"; blob: Blob };
 type Msg = {
   id: string;
   sender_id: string;
   created_at: string;
   read_at: string | null;
-  kind: "text" | "audio" | "image";
+  kind: "text" | "audio" | "image" | "pdf";
   body: string;
 };
 const bucket = supabase.storage.from("depot-chat");
@@ -41,6 +42,12 @@ function Attachment({ path, media }: { path?: string; media?: Media }) {
   if (!url) return <LoaderCircle className="animate-spin" />;
   if (url === "error")
     return <button onClick={() => setRetry((n) => n + 1)}>Retry download</button>;
+  if (media?.kind === "pdf" || path?.endsWith("/pdf"))
+    return (
+      <a className="underline" href={url} download="depot-document.pdf">
+        Download PDF
+      </a>
+    );
   if (media?.kind === "audio" || path?.endsWith("/audio"))
     return <audio controls preload="metadata" src={url} />;
   return (
@@ -62,6 +69,7 @@ function Attachment({ path, media }: { path?: string; media?: Media }) {
   );
 }
 export function Thread({
+  draft,
   uid,
   id,
   revision,
@@ -69,6 +77,7 @@ export function Thread({
   recording,
   interrupt,
 }: {
+  draft: string;
   uid: string;
   id: string;
   revision: number;
@@ -81,7 +90,8 @@ export function Thread({
     [limit, more] = useState(40),
     [older, setOlder] = useState(false),
     [loaded, ready] = useState(false);
-  const [text, setText] = useState(""),
+  const [query, find] = useState("");
+  const [text, setText] = useState(draft),
     [media, attach] = useState<Media>(),
     [sending, send] = useState(false),
     [error, warn] = useState("");
@@ -214,6 +224,15 @@ export function Thread({
       warn("Allow microphone access in a browser that supports recording.");
     }
   }
+  function write(value: string) {
+    if (text && !confirm("Replace your current draft?")) return;
+    pending.current = "";
+    setText(value);
+    find("");
+    const tools = list.current?.parentElement?.querySelector<HTMLDetailsElement>(".dm-extras");
+    if (tools) tools.open = false;
+    field.current?.focus();
+  }
   async function submit() {
     if (sending || (!media && !text.trim())) return;
     send(true);
@@ -245,6 +264,9 @@ export function Thread({
   }
   return (
     <>
+      {!media && elapsed < 0 && !sending && (
+        <Share query={query} find={find} doctor={uid === id} write={write} />
+      )}
       <div
         ref={list}
         className="dm-stream"
@@ -272,16 +294,36 @@ export function Thread({
             <strong>Start a conversation</strong>Ask about stock, an order or a delivery.
           </div>
         )}
-        {rows.map((m) => (
-          <article key={m.id} className={m.sender_id === uid ? "dm-mine" : ""}>
-            {m.kind === "text" ? m.body : <Attachment path={m.body} />}
-            <small>
-              {date.format(new Date(m.created_at))}
-              {m.sender_id === uid &&
-                (m.read_at ? <CheckCheck aria-label="Read" /> : <Check aria-label="Sent" />)}
-            </small>
-          </article>
-        ))}
+        {rows
+          .filter((m) => !query || m.body.toLowerCase().includes(query.toLowerCase()))
+          .map((m) => (
+            <article key={m.id} className={m.sender_id === uid ? "dm-mine" : ""}>
+              {m.kind === "text" ? (
+                <Shared body={m.body} doctor={uid === id} />
+              ) : (
+                <Attachment path={m.body} />
+              )}
+              <small>
+                {!media && !sending && elapsed < 0 && (
+                  <button
+                    className="dm-reply"
+                    onClick={() =>
+                      write(
+                        "↪ " +
+                          (m.kind === "text" ? m.body.split("\n").at(-1)?.slice(0, 80) : m.kind) +
+                          "\n",
+                      )
+                    }
+                  >
+                    Reply
+                  </button>
+                )}
+                {date.format(new Date(m.created_at))}
+                {m.sender_id === uid &&
+                  (m.read_at ? <CheckCheck aria-label="Read" /> : <Check aria-label="Sent" />)}
+              </small>
+            </article>
+          ))}
       </div>
       {error && <p role="alert">{error}</p>}
       <footer>
@@ -317,26 +359,29 @@ export function Thread({
                   hidden
                   type="file"
                   ref={picker}
-                  accept="image/png,image/jpeg,image/webp"
+                  accept="image/png,image/jpeg,image/webp,application/pdf"
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     e.target.value = "";
                     if (!file) return;
                     if (
-                      !["image/png", "image/jpeg", "image/webp"].includes(file.type) ||
+                      !["image/png", "image/jpeg", "image/webp", "application/pdf"].includes(
+                        file.type,
+                      ) ||
                       file.size > 6291456
                     ) {
-                      warn("Choose a JPG, PNG or WebP up to 6 MB.");
+                      warn("Choose a JPG, PNG, WebP or PDF up to 6 MB.");
                       return;
                     }
                     warn("");
-                    attach({ kind: "image", blob: file });
+                    attach({ kind: file.type === "application/pdf" ? "pdf" : "image", blob: file });
                     pending.current = "";
                   }}
                 />
                 <button
                   disabled={sending}
-                  aria-label="Attach photo"
+                  aria-label="Attach photo or PDF"
+                  title="Photo or PDF · up to 6 MB"
                   onClick={() => picker.current?.click()}
                 >
                   <ImagePlus />

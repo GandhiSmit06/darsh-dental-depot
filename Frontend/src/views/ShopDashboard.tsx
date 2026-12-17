@@ -1,4 +1,8 @@
 "use client";
+import { StockPlan } from "@/components/counter/StockPlan";
+import { Counter } from "@/components/counter/Counter";
+import { Runs } from "@/components/counter/Runs";
+import { Terms } from "@/components/counter/Terms";
 import { invoiceReady } from "@/lib/invoice-release";
 import { PayeeSetup } from "@/components/dashboard/Settlement";
 import { deliveryLabel } from "@/lib/delivery-payment";
@@ -249,6 +253,13 @@ function useApiData<T>(fetcher: () => Promise<{ data: T }>) {
 
 export default function ShopDashboard() {
   const [active, setActive] = useState("dashboard");
+  const [shortcut, openShortcut] = useState("");
+  function navigate(tab: string) {
+    const book = ["sale", "purchase", "ledger", "dues", "today", "reports"].includes(tab);
+    openShortcut(book ? tab : "");
+    setActive(book ? "books" : tab);
+    window.scrollTo(0, 0);
+  }
 
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
 
@@ -278,14 +289,19 @@ export default function ShopDashboard() {
       role="Shop Owner"
       items={items}
       active={active}
-      onChange={(tab) => {
-        setActive(tab);
-      }}
+      onChange={navigate}
     >
-      {active === "dashboard" && <DashboardSection onNavigate={setActive} />}
+      {active === "dashboard" &&
+        (user.role === "shop_owner" ? (
+          <Counter uid={user._id} go={navigate}>
+            <DashboardSection onNavigate={navigate} />
+          </Counter>
+        ) : (
+          <DashboardSection onNavigate={navigate} />
+        ))}
       {active === "products" && <ProductsSection />}
       {active === "inventory" && <InventorySection />}
-      {active === "books" && <Books navigate={setActive} />}
+      {active === "books" && <Books key={shortcut} shortcut={shortcut} navigate={navigate} />}
       {active === "orders" && <OrdersSection />}
       {active === "customers" && <CustomersSection />}
       {active === "analytics" && <AnalyticsSection />}
@@ -1220,6 +1236,7 @@ function InventorySection() {
             " products"
         }
       />{" "}
+      {allInventory && <StockPlan items={allInventory} />}
       {allInventory?.some((p) => p.status === "Training") && (
         <label className="flex gap-2 text-sm">
           <input
@@ -1505,6 +1522,7 @@ export function OrdersSection({ search: external }: { search?: string }) {
         </Card>
       </div>
 
+      <Runs orders={allOrders} />
       {/* Filter Tabs */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
         {[
@@ -2038,6 +2056,7 @@ function CustomersSection() {
                         >
                           View profile
                         </Button>
+                        <Terms id={c._id} name={c.clinicName || c.name} />
                         <Button
                           size="sm"
                           variant="outline"

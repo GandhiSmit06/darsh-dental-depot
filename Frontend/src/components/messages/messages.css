@@ -480,3 +480,41 @@
     animation: dm-in 0.16s ease-out;
   }
 }
+
+.dm-extras {
+  font-size: 12px;
+  padding: 6px 14px;
+  background: var(--card);
+  overflow: auto;
+  max-height: 32%;
+  flex: none;
+}
+.dm-extras summary {
+  cursor: pointer;
+  color: var(--primary);
+  font-weight: 650;
+}
+.dm-extras input {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 8px;
+  margin: 6px 0;
+}
+.dm-extras button {
+  display: inline-flex;
+  padding: 7px;
+  margin: 3px;
+}
+.dm button.dm-reply {
+  font-size: 11px;
+  padding: 3px 6px;
+  background: transparent;
+  text-decoration: underline;
+}
+.dm article div button {
+  background: var(--card);
+  color: var(--foreground);
+  padding: 6px 10px;
+  margin-top: 8px;
+}

@@ -224,6 +224,7 @@ export interface PlaceOrderResponse {
 
 export type ShopProduct = ProductResponse;
 export interface ShopInventoryItem {
+  batch?:string;
   image?: string;
   category?: string;
   brand?: string;
@@ -253,6 +254,7 @@ export interface ShopOrderItem {
 }
 
 export interface ShopOrder {
+  notes?: string;
   collectedAt?: string;
   settlement?: import("./delivery-payment").PaymentReview;
   dispatchVersion?: string;
@@ -564,9 +566,11 @@ function orderSummary(o: any) {
     id: o.id,
     _id: o.id,
     orderId: o.order_number,
+    notes: o.notes,
     settlement: o.pay_plan
       ? {
           plan: o.pay_plan,
+          days:o.credit_days??4,
           creditAt: o.credit_at,
           dueAt: o.due_at,
           overdue: Date.parse(o.due_at) < Date.now(),
@@ -1586,7 +1590,7 @@ export const shopApi = {
       supabase
         .from("products")
         .select(
-          "id,sku,name,stock,status,images,category,brand,low_stock_threshold,expiry_date,unit",
+          "id,sku,name,stock,status,images,category,brand,low_stock_threshold,expiry_date,batch_number,unit",
           { count: "exact" },
         )
         .order("name")
@@ -1601,6 +1605,7 @@ export const shopApi = {
       category: p.category,
       brand: p.brand,
       threshold: 4,
+      batch:p.batch_number,
       expiry: p.expiry_date,
       unit: p.unit,
       stock: p.stock,

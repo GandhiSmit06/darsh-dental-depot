@@ -220,6 +220,46 @@ async function pages<T>(
   }
   return all;
 }
+export async function demandHistory() {
+  const now = Date.parse(ist()),
+    from = new Date(now - 29 * 86400000).toISOString().slice(0, 10),
+    until = new Date(now + 86400000).toISOString().slice(0, 10);
+  const [manual, online] = await Promise.all([
+    pages<Pick<Bill, "kind" | "lines" | "party" | "day">>(
+      "book_vouchers",
+      "id,kind,lines,party,day",
+      "id",
+      "day",
+      [from, until],
+    ),
+    pages<{ order_status: string; order_items: { product_id: string; quantity: number }[] }>(
+      "orders",
+      "id,order_status,order_items(product_id,quantity)",
+      "id",
+      "created_at",
+      [from, until].map((d) => d + "T00:00:00+05:30"),
+    ),
+  ]);
+  const demand = new Map<string, number>(),
+    suppliers = new Map<string, string[]>();
+  function add(id: string, n: number) {
+    demand.set(id, (demand.get(id) || 0) + n);
+  }
+  for (const o of online)
+    if (o.order_status === "delivered")
+      for (const line of o.order_items) add(line.product_id, line.quantity);
+  for (const b of manual.sort((a, b) => b.day.localeCompare(a.day)))
+    for (const l of b.lines || []) {
+      if (b.kind === "sale" || b.kind === "sale_return")
+        add(l.productId, l.quantity * (b.kind === "sale" ? 1 : -1));
+      if (b.kind === "purchase")
+        suppliers.set(l.productId, [
+          ...(suppliers.get(l.productId) || []),
+          b.party + " · " + money(l.rate) + " · " + b.day,
+        ]);
+    }
+  return { demand, suppliers };
+}
 export const getStock = (range: string[]) =>
   pages<Move>(
     "book_stock",

@@ -1,3 +1,4 @@
+import { Handoff } from "../counter/Terms";
 import { Settlement } from "./Settlement";
 import { deliveryLabel } from "@/lib/delivery-payment";
 import type { ReactNode } from "react";
@@ -111,6 +112,9 @@ export function DispatchCard({
             )}
           </details>
         )}
+        {staff && o.notes && (
+          <p className="rounded-xl bg-muted p-3 text-sm break-words">{o.notes}</p>
+        )}
         <div className="dispatch-pay">
           <strong>{currency.format(o.total)}</strong>
           <span>
@@ -132,6 +136,9 @@ export function DispatchCard({
         {o.settlement && id && o.status !== "cancelled" && (
           <Settlement order={o} id={id} staff={staff} refresh={refresh} />
         )}
+        {id && (o.status === "shipped" || o.status === "delivered") && (
+          <Handoff id={id} staff={!!staff} delivered={o.status === "delivered"} />
+        )}
         {o.paymentId && <small>Payment ID · {o.paymentId}</small>}
         {o.status === "shipped" && id && o.dispatchVersion && (
           <Tracking
@@ -143,7 +150,22 @@ export function DispatchCard({
           />
         )}
       </section>
-      <footer>{children}</footer>
+      <footer>
+        {!manage && (
+          <button
+            type="button"
+            className="rounded-full px-3 py-2 text-sm font-bold"
+            onClick={() =>
+              window.dispatchEvent(
+                new CustomEvent("depot-compose", { detail: "About order " + o.orderId + " — " }),
+              )
+            }
+          >
+            Chat about order
+          </button>
+        )}
+        {children}
+      </footer>
     </article>
   );
 }

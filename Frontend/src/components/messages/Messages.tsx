@@ -33,6 +33,19 @@ export function Messages({ uid, owner }: { uid: string; owner: boolean }) {
   const [show, setShow] = useState(false),
     [search, setSearch] = useState(""),
     [selected, select] = useState("");
+  const [draft, compose] = useState("");
+  useEffect(() => {
+    if (owner) return;
+    const open = (event: Event) => {
+      const text = (event as CustomEvent).detail;
+      if (typeof text === "string") {
+        compose(text);
+        setShow(true);
+      }
+    };
+    window.addEventListener("depot-compose", open);
+    return () => window.removeEventListener("depot-compose", open);
+  }, [owner]);
   const [session, setSession] = useState<Signal>();
   const busy = useRef(false),
     again = useRef(false),
@@ -143,6 +156,7 @@ export function Messages({ uid, owner }: { uid: string; owner: boolean }) {
         open={show}
         onOpenChange={(v) => {
           setShow(v);
+          if (!v) compose("");
           if (!v) {
             setRecording(false);
             setSearch("");
@@ -195,7 +209,11 @@ export function Messages({ uid, owner }: { uid: string; owner: boolean }) {
                         <i>{t.name?.[0]}</i>
                         <span>
                           <strong>{t.name}</strong>
-                          <small>{t.preview || t.doctor}</small>
+                          <small>
+                            {t.preview && /^[0-9a-f-]{36}\/[0-9a-f-]{36}\//.test(t.preview)
+                              ? "PDF document"
+                              : t.preview || t.doctor}
+                          </small>
                         </span>
                         {t.unread > 0 && <b>{t.unread}</b>}
                       </button>
@@ -264,6 +282,7 @@ export function Messages({ uid, owner }: { uid: string; owner: boolean }) {
                     am – 8:30 pm IST
                   </div>
                   <Thread
+                    draft={draft}
                     key={current.id}
                     uid={uid}
                     id={current.id}

@@ -158,7 +158,7 @@ export function Settlement({
     if (busy) return;
     const prompt =
       action === "approve"
-        ? "Approve four days of credit from delivery for " + amount + "?"
+        ? "Approve " + (s.days ?? 4) + " days of credit from delivery for " + amount + "?"
         : action === "verify"
           ? "Confirm the exact credit of " +
             amount +
@@ -199,7 +199,7 @@ export function Settlement({
       {later && !s.creditAt ? (
         <>
           <strong>Awaiting Pay Later approval</strong>
-          <p>Payment is due four days after delivery.</p>
+          <p>Payment is due {s.days ?? 4} days after delivery.</p>
           {staff && (
             <Button disabled={busy} onClick={() => act("approve")}>
               Approve {amount} credit
@@ -207,7 +207,7 @@ export function Settlement({
           )}
         </>
       ) : later && !due ? (
-        <strong>Approved · 4 days to pay after delivery</strong>
+        <strong>Approved · {s.days ?? 4} days to pay after delivery</strong>
       ) : (
         <>
           <strong>

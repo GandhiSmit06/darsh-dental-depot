@@ -1,0 +1,35 @@
+{
+  "name": "Darsh Dental Depot",
+  "short_name": "Darsh",
+  "display": "standalone",
+  "start_url": "/",
+  "scope": "/",
+  "theme_color": "#204544",
+  "background_color": "#f7f5f0",
+  "icons": [
+    {
+      "src": "/site/assets/img/brand/logo-mark-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/site/assets/img/brand/logo-mark-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Clinic",
+      "url": "/doctor"
+    },
+    {
+      "name": "Shop",
+      "url": "/shop"
+    },
+    {
+      "name": "Products",
+      "url": "/products"
+    }
+  ]
+}

@@ -8,6 +8,7 @@ export const choiceLabels = {
 };
 
 export interface PaymentReview {
+  days?: number;
   plan?: "later" | "direct";
   creditAt?: string;
   dueAt?: string;

@@ -14,6 +14,7 @@ import "./glass.css";
 import "../../public/site/assets/css/pointer.css";
 
 export const metadata: Metadata = {
+  manifest: "/clinic.webmanifest",
   title: "Darsh Dental Depot — Premium Dental Materials Supplier",
   description:
     "Trusted supplier of premium dental materials, instruments and supplies for clinics and professionals across India.",

@@ -1,5 +1,7 @@
 import { useEffect, useState, useRef, type FormEvent } from "react";
 import { ArrowLeft, Check, Plus, Trash2, Search } from "lucide-react";
+import { ReadList } from "../counter/ReadList";
+import { Scanner } from "../counter/Scanner";
 import { Button } from "@/components/ui/button";
 import {
   getGoods,
@@ -58,6 +60,28 @@ export default function Entry({
   const picks = goods
     ?.filter((p) => [p.name, p.sku].join(" ").toLowerCase().includes(q.trim().toLowerCase()))
     .slice(0, 7);
+  function scan(code: string) {
+    const found = goods?.filter((p) => code && p.sku?.toLowerCase() === code.toLowerCase());
+    if (found?.length !== 1) {
+      search(code);
+      warn("No unique SKU match. Choose a product manually.");
+      return;
+    }
+    const p = found[0],
+      line = lines.find((l) => l.p.id === p.id);
+    if (!line) {
+      add(p);
+      return;
+    }
+    const qty = Number(line.qty) + 1;
+    if (!Number.isSafeInteger(qty) || (!purchase && qty > p.stock)) {
+      warn("Check the quantity and available stock.");
+      return;
+    }
+    setLines(lines.map((l) => (l === line ? { ...l, qty: String(qty) } : l)));
+    search("");
+    warn("");
+  }
   function add(p: Product) {
     if (
       !purchase &&
@@ -288,6 +312,33 @@ export default function Entry({
         <>
           {!review && (
             <div className="book-picker">
+              {purchase && goods && !lines.length && (
+                <ReadList
+                  purchase
+                  goods={goods}
+                  apply={(doc) => {
+                    const unique = new Set(doc.items.map((i) => i.id));
+                    if (unique.size !== doc.items.length) {
+                      warn("Repeated SKU. Review these lines manually.");
+                      return;
+                    }
+                    if (!party) setParty(doc.supplier);
+                    if (!reference) ref(doc.reference);
+                    if (/^\d{4}-\d{2}-\d{2}$/.test(doc.date) && doc.date <= ist()) date(doc.date);
+                    setLines(
+                      doc.items.map((i) => ({
+                        p: goods.find((p) => p.id === i.id)!,
+                        qty: /^[1-9]\d*$/.test(i.qty) ? i.qty : "",
+                        rate: /^\d+(\.\d{1,2})?$/.test(i.rate) ? i.rate : "",
+                      })),
+                    );
+                    warn(
+                      "Verify all amounts, quantities, configured batches, dates and taxes before posting.",
+                    );
+                  }}
+                />
+              )}
+              {goods && <Scanner scan={scan} />}
               <label>
                 <Search size={16} /> Add products
                 <input
@@ -297,7 +348,9 @@ export default function Entry({
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
                       e.preventDefault();
-                      if (picks?.length === 1) add(picks[0]);
+                      if (goods?.some((p) => p.sku?.toLowerCase() === q.trim().toLowerCase()))
+                        scan(q.trim());
+                      else if (q.trim() && picks?.length === 1) add(picks[0]);
                     }
                   }}
                   onChange={(e) => search(e.target.value)}

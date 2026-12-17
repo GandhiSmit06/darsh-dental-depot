@@ -1,4 +1,8 @@
 "use client";
+import { Voice, Addresses } from "@/components/counter/Convenience";
+import { Lists } from "@/components/counter/Lists";
+import { Suggestions, similar } from "@/components/counter/Suggestions";
+import { MyKhata } from "@/components/counter/Ledger";
 import { invoiceReady } from "@/lib/invoice-release";
 import { QuietBell } from "@/components/dashboard/QuietBell";
 import { DispatchCard } from "@/components/dashboard/DispatchCards";
@@ -234,7 +238,7 @@ function mapToProductCardProps(p: ProductResponse | DoctorWishlistItem) {
     stock: p.stock,
     rating: p.rating,
     reviewCount: p.reviewCount,
-    description: "",
+    description: "description" in p ? p.description : "",
     image: "images" in p ? (Array.isArray(p.images) ? p.images[0] || "" : "") : p.imageUrl || "",
   };
 }
@@ -479,6 +483,10 @@ function Browse() {
       );
     return rows;
   }, [products, index, deferredSearch, available, category, sort]);
+  const suggestion = useMemo(
+    () => (matches.length ? "" : similar(deferredSearch, index)),
+    [matches.length, deferredSearch, index],
+  );
   const page = usePages(matches, JSON.stringify([deferredSearch, category, available, sort]));
   return (
     <div className="space-y-5">
@@ -494,6 +502,30 @@ function Browse() {
           )
         }
       />
+      {products && <Lists products={products} />}
+      {products && (
+        <Suggestions
+          goods={products}
+          select={(s) => {
+            setSearch(s);
+            setCategory("");
+            setAvailable(false);
+          }}
+        />
+      )}
+      <Voice write={setSearch} />
+      {suggestion && (
+        <Button
+          variant="outline"
+          onClick={() => {
+            setSearch(suggestion);
+            setCategory("");
+            setAvailable(false);
+          }}
+        >
+          Did you mean {suggestion}?
+        </Button>
+      )}
       <div className="portal-filters">
         <div className="photo-input">
           <Input
@@ -659,6 +691,8 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
   const [choice, setChoice] = useState<CheckoutChoice>("cash");
   const payee = usePayee();
   const { paymentMethod, collection, plan } = checkoutTerms(choice);
+  const [slot, chooseSlot] = useState(""),
+    [defaultClinic, makeDefault] = useState(false);
   const [deliveryNotes, setDeliveryNotes] = useState("");
 
   useEffect(() => {
@@ -715,17 +749,21 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
         },
         paymentMethod,
         reviewedItems: cart || [],
-        notes: deliveryNotes.trim() || undefined,
+        notes:
+          [slot && "Requested delivery · " + slot, deliveryNotes.trim()]
+            .filter(Boolean)
+            .join(" · ") || undefined,
       });
 
-      // Save updated address to doctor profile for convenience
-      doctorApi
-        .updateProfile({
-          clinicName: clinicName.trim() || undefined,
-          address: streetAddress.trim(),
-          phone: contactPhone.trim(),
-        })
-        .catch(() => {});
+      // Only change the default clinic when explicitly selected.
+      if (defaultClinic)
+        doctorApi
+          .updateProfile({
+            clinicName: clinicName.trim() || undefined,
+            address: streetAddress.trim(),
+            phone: contactPhone.trim(),
+          })
+          .catch(() => {});
 
       // 2. If Cash on Delivery
       if (paymentMethod === "cod") {
@@ -951,6 +989,18 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
                   <MapPin size={18} />
                   Delivery details
                 </h3>
+                <Addresses
+                  apply={(a) => {
+                    setClinicName(a.clinicName || "");
+                    setStreetAddress(a.street || "");
+                    setPincode(a.pincode || "");
+                    setLandmark(a.landmark || "");
+                    setGstin(a.gstin || "");
+                    setContactPhone(a.contactPhone || "");
+                    setContactName(a.contactName || "");
+                    makeDefault(false);
+                  }}
+                />
                 <div className="checkout-fields">
                   <label>
                     Doctor or billing contact
@@ -1022,6 +1072,30 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
                     />
                   </label>
                   <label className="col-span-full">
+                    Delivery preference
+                    <select
+                      value={slot}
+                      onChange={(e) => chooseSlot(e.target.value)}
+                      className="w-full rounded-xl bg-card p-3"
+                    >
+                      <option value="">As soon as available</option>
+                      {["10 am – 1 pm", "1 pm – 5 pm", "5 pm – 8 pm", "Urgent · Please call"].map(
+                        (t) => (
+                          <option key={t}>{t}</option>
+                        ),
+                      )}
+                    </select>
+                    <small>Subject to shop confirmation</small>
+                  </label>
+                  <label className="col-span-full">
+                    <input
+                      type="checkbox"
+                      checked={defaultClinic}
+                      onChange={(e) => makeDefault(e.target.checked)}
+                    />{" "}
+                    Update my profile’s clinic, street and phone
+                  </label>
+                  <label className="col-span-full">
                     Delivery instructions (optional)
                     <Input
                       value={deliveryNotes}
@@ -1032,6 +1106,7 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
                 </div>
               </section>
               <PaymentPicker
+                total={total}
                 direct={!!payee}
                 choice={choice}
                 online={online}
@@ -1348,6 +1423,7 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
         </Button>
       </SectionBanner>
 
+      {!invoicesOnly && history.data && <MyKhata orders={history.data} />}
       {!invoicesOnly &&
         history.data?.some(
           (o) => o.settlement && o.paymentStatus === "pending" && o.status !== "cancelled",

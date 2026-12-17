@@ -1,3 +1,29 @@
+/* Keep the native tip stable across descendants without rewriting inherited
+   cursor styles on large dashboard containers during every hover. */
+@media (any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  body {
+    cursor:
+      url("/site/assets/img/darsh-tip.svg") 3 3,
+      auto;
+  }
+  :where(
+    a[href],
+    button,
+    summary,
+    select,
+    label[for],
+    [role="button"],
+    [role="link"],
+    [role="tab"],
+    [role="menuitem"],
+    [role="option"],
+    .cursor-pointer
+  ):not(:disabled, [aria-disabled="true"], [aria-busy="true"]) {
+    cursor:
+      url("/site/assets/img/darsh-tip.svg") 3 3,
+      pointer;
+  }
+}
 /* Native image cursors keep the precise tip in sync even between animation frames. */
 [data-depot-cursor="arrow"] {
   cursor:
@@ -41,19 +67,19 @@
   pointer-events: none;
   box-sizing: border-box;
 }
-#depot-pointer .dp-drop {
-  margin: -5px;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: linear-gradient(0deg, var(--jade), var(--ice) 65%, white);
-  box-shadow: 0 0 6px var(--glow);
-  opacity: 0.62;
-}
-#depot-pointer .dp-drop:nth-child(n + 7) {
-  opacity: 0.36;
+#depot-pointer .dp-tail {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 256px;
+  height: 256px;
+  max-width: none;
+  pointer-events: none;
+  will-change: transform;
 }
 #depot-pointer .dp-lens {
+  contain: layout style;
+  will-change: transform;
   width: 36px;
   height: 36px;
   border-radius: 50%;

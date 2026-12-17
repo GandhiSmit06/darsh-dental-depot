@@ -255,7 +255,9 @@ export default function ShopDashboard() {
   const [active, setActive] = useState("dashboard");
   const [shortcut, openShortcut] = useState("");
   function navigate(tab: string) {
-    const book = ["sale", "purchase", "ledger", "dues", "today", "reports"].includes(tab);
+    const book =
+      /^closing-\d{4}-\d{2}-\d{2}$/.test(tab) ||
+      ["sale", "purchase", "ledger", "dues", "today", "reports"].includes(tab);
     openShortcut(book ? tab : "");
     setActive(book ? "books" : tab);
     window.scrollTo(0, 0);
@@ -305,7 +307,7 @@ export default function ShopDashboard() {
       {active === "orders" && <OrdersSection />}
       {active === "customers" && <CustomersSection />}
       {active === "analytics" && <AnalyticsSection />}
-      {active === "notifications" && <NotificationsSection onNavigate={setActive} />}
+      {active === "notifications" && <NotificationsSection onNavigate={navigate} />}
       {active === "website" && <WebsiteContentEditor />}
       {active === "settings" && <ProfileSettings openWebsite={() => setActive("website")} />}
     </DashboardLayout>

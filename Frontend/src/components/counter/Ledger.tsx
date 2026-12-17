@@ -1,3 +1,5 @@
+import { Statement } from "./Statement";
+import { AskBooks } from "./AskBooks";
 import { useState } from "react";
 import {
   money,
@@ -12,10 +14,12 @@ import {
 import type { DoctorActiveOrder } from "@/lib/api";
 import "./counter.css";
 export function Ledger({
+  closing,
   rows,
   view,
   expanded,
 }: {
+  closing?: string;
   rows: Bill[];
   view: (b: Bill) => void;
   expanded: boolean;
@@ -23,7 +27,7 @@ export function Ledger({
   const [filter, set] = useState(""),
     [party, choose] = useState(""),
     [supplier, toggle] = useState(false);
-  const [day, date] = useState(ist()),
+  const [day, date] = useState(closing || ist()),
     [amount, count] = useState(""),
     [opening, start] = useState("");
   const daily = rows.filter((b) => b.day === day),
@@ -44,7 +48,7 @@ export function Ledger({
   const entries = rows.filter((b) => ids.has(b.id) || (b.parent && ids.has(b.parent)));
   const balances = balanceMap(rows);
   const due = (b: Bill) => Math.max(0, balances.get(b.id) || 0) / 100;
-  const [question, ask] = useState("");
+
   const rank = new Map<string, number>();
   for (const b of bills) rank.set(b.party, (rank.get(b.party) || 0) + due(b));
   const top = Array.from(rank).sort((a, b) => b[1] - a[1])[0];
@@ -108,6 +112,27 @@ export function Ledger({
           >
             Export statement
           </button>
+          <Statement
+            title={
+              (supplier ? "Supplier" : "Clinic") +
+              " · " +
+              (party || "All accounts") +
+              " · Filter " +
+              (filter || "all")
+            }
+            head={["Date", "Party", "Voucher", "Type", "Amount", "Mode", "Due"]}
+            rows={() =>
+              entries.map((b) => [
+                b.day,
+                b.party,
+                b.number,
+                names[b.kind],
+                money(b.total),
+                methods[b.method],
+                money(due(b)),
+              ])
+            }
+          />
         </div>
         {top && top[1] > 0 && (
           <p>
@@ -130,7 +155,7 @@ export function Ledger({
           ))}
         </div>
       </details>
-      <details className="desk-box mt-3">
+      <details className="desk-box mt-3" open={!!closing}>
         <summary>Daily summary & cash check</summary>
         <div className="line">
           <input
@@ -175,25 +200,7 @@ export function Ledger({
           <strong>Difference · {money(Number(amount) - Number(opening) - report.cash)}</strong>
         )}
         <p>For checking only. No adjustment will be posted.</p>
-        <input
-          className="w-full"
-          placeholder="Ask about sales, purchases, profit or cash on this date"
-          value={question}
-          onChange={(e) => ask(e.target.value)}
-        />
-        {question && (
-          <p role="status">
-            {/profit|loss|નફો|मुनाफा/i.test(question)
-              ? stats[3].join(" · ")
-              : /cash|રોકડ|नकद/i.test(question)
-                ? stats[1].join(" · ")
-                : /purchas|ખરીદી|खरीद/i.test(question)
-                  ? "Purchases before tax · " + money(report.purchases)
-                  : /sales?|sold|વેચાણ|बिक्री/i.test(question)
-                    ? stats[0].join(" · ")
-                    : "Choose sales, purchases, profit or cash."}
-          </p>
-        )}
+        <AskBooks rows={rows} day={day} />
       </details>
     </div>
   );
@@ -218,6 +225,13 @@ export function MyKhata({ orders }: { orders: DoctorActiveOrder[] }) {
         >
           Download statement
         </button>
+        <Statement
+          title={"Website orders · Pending " + sum(pending)}
+          head={["Order", "Date", "Total", "Payment", "Delivery"]}
+          rows={() =>
+            rows.map((o) => [o.orderId, o.date, money(o.total), o.paymentStatus, o.status])
+          }
+        />
       </div>
       <div className="scroll">
         {rows.map((o) => (
@@ -226,6 +240,9 @@ export function MyKhata({ orders }: { orders: DoctorActiveOrder[] }) {
               {o.orderId}
               <small>
                 {o.date} · {o.status}
+                {o.paymentStatus === "pending" &&
+                  o.settlement?.dueAt &&
+                  " · Due " + ist(new Date(o.settlement.dueAt))}
               </small>
             </span>
             <strong>

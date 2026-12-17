@@ -41,6 +41,29 @@ export function Counter({
     const timer = setTimeout(() => set(localStorage.getItem(key) || "advanced"), 0);
     return () => clearTimeout(timer);
   }, [key]);
+  useEffect(() => {
+    function shortcut(e: KeyboardEvent) {
+      if (
+        mode === "advanced" ||
+        e.repeat ||
+        e.metaKey ||
+        e.altKey ||
+        e.ctrlKey ||
+        e.shiftKey ||
+        document.querySelector('[role="dialog"]') ||
+        (e.target instanceof HTMLElement &&
+          e.target.closest("input,textarea,select,[contenteditable=true]"))
+      )
+        return;
+      const target = ({ F6: "dues", F8: "sale", F9: "purchase" } as Record<string, string>)[e.key];
+      if (target) {
+        e.preventDefault();
+        go(target);
+      }
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [mode, go]);
   const lang = mode === "gu" ? 2 : mode === "hi" ? 3 : 1;
   return (
     <>
@@ -80,7 +103,18 @@ export function Counter({
                 }
               >
                 <Icon />
-                <strong>{action[lang]}</strong>
+                <strong>
+                  {action[lang]}
+                  <small className="hidden md:block">
+                    {target === "sale"
+                      ? "F8"
+                      : target === "purchase"
+                        ? "F9"
+                        : target === "dues"
+                          ? "F6"
+                          : ""}
+                  </small>
+                </strong>
                 <ArrowUpRight size={16} />
               </button>
             );

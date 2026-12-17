@@ -518,3 +518,26 @@
   padding: 6px 10px;
   margin-top: 8px;
 }
+
+.dm .dm-symbols {
+  font-size: 17px;
+}
+.dm .dm-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.dm article .dm-pick button {
+  font-size: 18px;
+  padding: 6px;
+  min-width: 32px;
+}
+.dm .dm-pick button[aria-pressed="true"] {
+  outline: 2px solid currentColor;
+}
+.dm article small {
+  flex-wrap: wrap;
+}
+.dm article button[aria-label="React to message"] {
+  font-size: 17px;
+}

@@ -1,3 +1,4 @@
+import { counterNotice, clinicNotices } from "./closing";
 import { supabase } from "./supabase";
 import { type AuthUser } from "./api";
 
@@ -405,6 +406,22 @@ export const notificationService = {
             actionTab: "orders",
           });
         }
+      }
+      try {
+        const additions =
+          user.role === "shop_owner"
+            ? [await counterNotice(userId)]
+            : user.role === "doctor"
+              ? clinicNotices(userId)
+              : [];
+        for (const n of additions)
+          notifications.push({
+            ...n,
+            time: formatRelativeTime(n.timestamp),
+            isRead: readIds.has(n.id),
+          });
+      } catch {
+        /* Keep other notifications available when the books or local storage are offline. */
       }
       // Sort all notifications chronologically (newest first)
       notifications.sort((a, b) => b.timestamp - a.timestamp);

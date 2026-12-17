@@ -7,6 +7,7 @@ import { EmojiPicker } from "./EmojiPicker";
 import { supabase } from "@/lib/supabase";
 type Media = { kind: "audio" | "image" | "pdf"; blob: Blob };
 type Msg = {
+  depot_reactions?: { actor: string; symbol: string }[];
   id: string;
   sender_id: string;
   created_at: string;
@@ -99,6 +100,51 @@ export function Thread({
   const list = useRef<HTMLDivElement>(null),
     picker = useRef<HTMLInputElement>(null),
     record = useRef<MediaRecorder | null>(null);
+  const [reacting, react] = useState(""),
+    [typing, indicate] = useState(false),
+    [activity, reload] = useState(0);
+  const ticked = useRef(0);
+  function hint() {
+    if (Date.now() - ticked.current < 3000) return;
+    ticked.current = Date.now();
+    void supabase
+      .from("depot_typing")
+      .upsert({ doctor_id: id, actor: uid })
+      .then(() => {});
+  }
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const channel = supabase
+      .channel("thread-" + uid + "-" + id)
+      .on(
+        "postgres_changes",
+        { schema: "public", table: "depot_typing", event: "*", filter: "doctor_id=eq." + id },
+        (p) => {
+          if ("actor" in p.new && p.new.actor !== uid) {
+            indicate(true);
+            clearTimeout(timer);
+            timer = setTimeout(() => indicate(false), 4300);
+          }
+        },
+      )
+      .on("postgres_changes", { schema: "public", table: "depot_reactions", event: "*" }, () =>
+        reload((n) => n + 1),
+      )
+      .subscribe();
+    return () => {
+      clearTimeout(timer);
+      void supabase.removeChannel(channel);
+    };
+  }, [uid, id]);
+  async function reaction(m: Msg, symbol: string) {
+    react("");
+    const selected = m.depot_reactions?.some((r) => r.actor === uid && r.symbol === symbol);
+    const { error } = await supabase
+      .from("depot_reactions")
+      .upsert({ message_id: m.id, actor: uid, symbol: selected ? "" : symbol });
+    if (error) warn("Reaction could not be saved.");
+    else reload((n) => n + 1);
+  }
   const bottom = useRef(true),
     anchor = useRef(0),
     pending = useRef<string>(""),
@@ -108,7 +154,7 @@ export function Thread({
     async function read() {
       const { data, error } = await supabase
         .from("depot_messages")
-        .select("*")
+        .select("*,depot_reactions(actor,symbol)")
         .eq("doctor_id", id)
         .order("created_at", { ascending: false })
         .order("id", { ascending: false })
@@ -123,7 +169,12 @@ export function Thread({
       setOlder(data.length > limit);
       setRows((prev) =>
         prev.length === page.length &&
-        prev.every((m, i) => m.id === page[i].id && m.read_at === page[i].read_at)
+        prev.every(
+          (m, i) =>
+            m.id === page[i].id &&
+            m.read_at === page[i].read_at &&
+            JSON.stringify(m.depot_reactions) === JSON.stringify(page[i].depot_reactions),
+        )
           ? prev
           : page,
       );
@@ -145,7 +196,7 @@ export function Thread({
     return () => {
       active = false;
     };
-  }, [revision, id, uid, limit, refresh, interrupt]);
+  }, [revision, id, uid, limit, refresh, interrupt, activity]);
   useLayoutEffect(() => {
     const el = list.current;
     if (!el) return;
@@ -303,7 +354,35 @@ export function Thread({
               ) : (
                 <Attachment path={m.body} />
               )}
+              {m.depot_reactions?.some((r) => r.symbol) && (
+                <div className="dm-symbols">{m.depot_reactions.map((r) => r.symbol).join(" ")}</div>
+              )}
+              {reacting === m.id && (
+                <div className="dm-pick">
+                  {["👍", "🙏", "❤️", "✅", "😊", "👀"].map((symbol) => (
+                    <button
+                      key={symbol}
+                      type="button"
+                      aria-pressed={m.depot_reactions?.some(
+                        (r) => r.actor === uid && r.symbol === symbol,
+                      )}
+                      onClick={() => reaction(m, symbol)}
+                    >
+                      {symbol}
+                    </button>
+                  ))}
+                </div>
+              )}
               <small>
+                <button
+                  type="button"
+                  className="dm-reply"
+                  aria-label="React to message"
+                  aria-expanded={reacting === m.id}
+                  onClick={() => react(reacting === m.id ? "" : m.id)}
+                >
+                  ♡
+                </button>
                 {!media && !sending && elapsed < 0 && (
                   <button
                     className="dm-reply"
@@ -325,6 +404,11 @@ export function Thread({
             </article>
           ))}
       </div>
+      {typing && (
+        <div className="dm-hours" role="status">
+          Typing…
+        </div>
+      )}
       {error && <p role="alert">{error}</p>}
       <footer>
         {elapsed >= 0 ? (
@@ -403,6 +487,7 @@ export function Thread({
                   value={text}
                   disabled={sending}
                   onChange={(e) => {
+                    if (e.target.value.trim()) hint();
                     setText(e.target.value);
                     pending.current = "";
                   }}

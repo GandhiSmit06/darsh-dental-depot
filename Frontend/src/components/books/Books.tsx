@@ -146,9 +146,10 @@ export default function Books({
   navigate: (p: string) => void;
 }) {
   const [webInvoice, setWebInvoice] = useState<ShopOrder | null>(null);
+  const closing = shortcut?.startsWith("closing-") ? shortcut.slice(8) : undefined;
   const today = ist(),
-    [period, setPeriod] = useState(shortcut === "today" ? "day" : "year"),
-    [date, setDate] = useState(today);
+    [period, setPeriod] = useState(closing || shortcut === "today" ? "day" : "year"),
+    [date, setDate] = useState(closing || today);
   const year = yearOf(date),
     month = date.slice(0, 7);
   const range = useMemo(
@@ -424,7 +425,7 @@ export default function Books({
           )}
           {data && (
             <>
-              <Ledger rows={rows} view={view} expanded={shortcut === "ledger"} />
+              <Ledger closing={closing} rows={rows} view={view} expanded={shortcut === "ledger"} />
               {ready && (
                 <div className="book-cards">
                   {quick.map(([key, Icon, hint]) => (

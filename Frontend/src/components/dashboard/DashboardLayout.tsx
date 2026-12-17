@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-html-link-for-pages -- The storefront is a standalone HTML endpoint. */
 "use client";
+import { Messages } from "@/components/messages/Messages";
 import { QuietBell } from "@/components/dashboard/QuietBell";
 import { visiblePoll } from "@/lib/visiblePoll";
 import { doctorApi } from "@/lib/api";
@@ -169,6 +170,9 @@ export function DashboardLayout({
               <Moon className="dark:hidden" size={17} />
             </button>
 
+            {user && (user.role === 'doctor' || user.role === 'shop_owner') && (
+              <Messages key={user._id} uid={user._id} owner={user.role === 'shop_owner'} />
+            )}
             <NotificationsDropdown
               role={role}
               notifications={notifications}

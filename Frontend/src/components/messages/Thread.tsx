@@ -1,0 +1,382 @@
+/* eslint-disable @next/next/no-img-element */
+import { useEffect, useState, useRef, useLayoutEffect } from "react";
+import { CheckCheck, Check, Mic, Send, ImagePlus, Square, X, LoaderCircle } from "lucide-react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { supabase } from "@/lib/supabase";
+type Media = { kind: "audio" | "image"; blob: Blob };
+type Msg = {
+  id: string;
+  sender_id: string;
+  created_at: string;
+  read_at: string | null;
+  kind: "text" | "audio" | "image";
+  body: string;
+};
+const bucket = supabase.storage.from("depot-chat");
+const date = new Intl.DateTimeFormat("en-IN", {
+  month: "short",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+});
+function Attachment({ path, media }: { path?: string; media?: Media }) {
+  const [url, setUrl] = useState(""),
+    [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let alive = true,
+      src = "";
+    async function load() {
+      const file = media?.blob ?? (await bucket.download(path!)).data;
+      if (!alive) return;
+      if (file) src = URL.createObjectURL(file);
+      setUrl(src || "error");
+    }
+    void load();
+    return () => {
+      alive = false;
+      if (src) URL.revokeObjectURL(src);
+    };
+  }, [path, media, retry]);
+  if (!url) return <LoaderCircle className="animate-spin" />;
+  if (url === "error")
+    return <button onClick={() => setRetry((n) => n + 1)}>Retry download</button>;
+  if (media?.kind === "audio" || path?.endsWith("/audio"))
+    return <audio controls preload="metadata" src={url} />;
+  return (
+    <Dialog.Root>
+      <Dialog.Trigger aria-label="Expand photo">
+        <img alt="Shared photo" src={url} />
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="dm-shade dm-top" />
+        <Dialog.Content aria-describedby={undefined} className="dm dm-photo">
+          <Dialog.Title className="sr-only">Shared photo</Dialog.Title>
+          <Dialog.Close aria-label="Close photo">
+            <X />
+          </Dialog.Close>
+          <img src={url} alt="Shared photo" />
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+export function Thread({
+  uid,
+  id,
+  revision,
+  refresh,
+  recording,
+  interrupt,
+}: {
+  uid: string;
+  id: string;
+  revision: number;
+  refresh: () => void;
+  recording: (v: boolean) => void;
+  interrupt: boolean;
+}) {
+  const [rows, setRows] = useState<Msg[]>([]),
+    [limit, more] = useState(40),
+    [older, setOlder] = useState(false),
+    [loaded, ready] = useState(false);
+  const [text, setText] = useState(""),
+    [media, attach] = useState<Media>(),
+    [sending, send] = useState(false),
+    [error, warn] = useState("");
+  const [elapsed, tick] = useState(-1);
+  const list = useRef<HTMLDivElement>(null),
+    picker = useRef<HTMLInputElement>(null),
+    record = useRef<MediaRecorder | null>(null);
+  const bottom = useRef(true),
+    anchor = useRef(0),
+    pending = useRef<string>(""),
+    generation = useRef(0);
+  useEffect(() => {
+    let active = true;
+    async function read() {
+      const { data, error } = await supabase
+        .from("depot_messages")
+        .select("*")
+        .eq("doctor_id", id)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(limit + 1);
+      if (!active) return;
+      if (error) {
+        warn("Can’t load messages. Retrying…");
+        return;
+      }
+      warn((s) => (s.startsWith("Can’t load") ? "" : s));
+      const page = (data as Msg[]).slice(0, limit).reverse();
+      setOlder(data.length > limit);
+      setRows((prev) =>
+        prev.length === page.length &&
+        prev.every((m, i) => m.id === page[i].id && m.read_at === page[i].read_at)
+          ? prev
+          : page,
+      );
+      ready(true);
+      const unread = page.filter((m) => !m.read_at && m.sender_id !== uid);
+      if (unread.length && !document.hidden && !interrupt) {
+        const result = await supabase
+          .from("depot_messages")
+          .update({ read_at: new Date().toISOString() })
+          .in(
+            "id",
+            unread.map((m) => m.id),
+          )
+          .is("read_at", null);
+        if (!result.error) refresh();
+      }
+    }
+    void read();
+    return () => {
+      active = false;
+    };
+  }, [revision, id, uid, limit, refresh, interrupt]);
+  useLayoutEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    if (anchor.current) {
+      el.scrollTop = el.scrollHeight - anchor.current;
+      anchor.current = 0;
+    } else if (bottom.current) el.scrollTop = el.scrollHeight;
+  }, [rows]);
+  function stop(discard = false) {
+    generation.current++;
+    const r = record.current;
+    if (r) {
+      if (discard) r.onstop = null;
+      if (r.state !== "inactive") r.stop();
+      r.stream.getTracks().forEach((t) => t.stop());
+      record.current = null;
+    }
+    tick(-1);
+    recording(false);
+  }
+  useEffect(() => {
+    const timer = interrupt ? setTimeout(() => stop(true), 0) : undefined;
+    return () => {
+      clearTimeout(timer);
+      // Invalidate pending microphone permission requests.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      generation.current++;
+      const r = record.current;
+      if (r) {
+        r.onstop = null;
+        r.stream.getTracks().forEach((t) => t.stop());
+        record.current = null;
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [interrupt]);
+  useEffect(() => {
+    if (elapsed < 0) return;
+    const t = setTimeout(() => {
+      if (elapsed >= 89) stop();
+      else tick((n) => n + 1);
+    }, 1000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [elapsed]);
+  async function start() {
+    warn("");
+    const key = ++generation.current;
+    let stream: MediaStream | undefined;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (key !== generation.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      const r = new MediaRecorder(stream, { audioBitsPerSecond: 64000 });
+      const chunks: Blob[] = [];
+      r.ondataavailable = (e) => {
+        if (e.data.size) chunks.push(e.data);
+      };
+      r.onstop = () => {
+        const blob = new Blob(chunks, { type: r.mimeType.split(";")[0] });
+        if (!blob.size || blob.size > 6291456) {
+          warn("Recording empty or too large. Try again.");
+          return;
+        }
+        pending.current = "";
+        attach({ blob, kind: "audio" });
+      };
+      r.start();
+      record.current = r;
+      tick(0);
+      recording(true);
+    } catch {
+      stream?.getTracks().forEach((t) => t.stop());
+      warn("Allow microphone access in a browser that supports recording.");
+    }
+  }
+  async function submit() {
+    if (sending || (!media && !text.trim())) return;
+    send(true);
+    warn("");
+    const key = pending.current || crypto.randomUUID();
+    pending.current = key;
+    try {
+      let body = text.trim();
+      if (media) {
+        body = [id, uid, key, media.kind].join("/");
+        const { error } = await bucket.upload(body, media.blob, { contentType: media.blob.type });
+        if (error && !/duplicate|already exists/i.test(error.message)) throw error;
+      }
+      const { error } = await supabase
+        .from("depot_messages")
+        .insert({ id: key, doctor_id: id, kind: media?.kind || "text", body });
+      if (error && error.code !== "23505") throw error;
+      if (!media) setText("");
+      attach(undefined);
+      pending.current = "";
+      bottom.current = true;
+      refresh();
+      more((n) => n + 1);
+    } catch {
+      warn("Message not sent. Check your connection and tap send to retry.");
+    } finally {
+      send(false);
+    }
+  }
+  return (
+    <>
+      <div
+        ref={list}
+        className="dm-stream"
+        role="log"
+        aria-label="Messages"
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          bottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 65;
+        }}
+      >
+        {older && (
+          <button
+            onClick={() => {
+              const el = list.current!;
+              anchor.current = el.scrollHeight - el.scrollTop;
+              more((n) => n + 40);
+            }}
+          >
+            Earlier messages
+          </button>
+        )}
+        {loaded && !rows.length && (
+          <div className="dm-empty">
+            <Send />
+            <strong>Start a conversation</strong>Ask about stock, an order or a delivery.
+          </div>
+        )}
+        {rows.map((m) => (
+          <article key={m.id} className={m.sender_id === uid ? "dm-mine" : ""}>
+            {m.kind === "text" ? m.body : <Attachment path={m.body} />}
+            <small>
+              {date.format(new Date(m.created_at))}
+              {m.sender_id === uid &&
+                (m.read_at ? <CheckCheck aria-label="Read" /> : <Check aria-label="Sent" />)}
+            </small>
+          </article>
+        ))}
+      </div>
+      {error && <p role="alert">{error}</p>}
+      <footer>
+        {elapsed >= 0 ? (
+          <>
+            <button aria-label="Discard recording" onClick={() => stop(true)}>
+              <X />
+            </button>
+            <strong>Recording · {elapsed}s / 90s</strong>
+            <button className="dm-no" aria-label="Stop recording" onClick={() => stop()}>
+              <Square />
+            </button>
+          </>
+        ) : (
+          <>
+            {media ? (
+              <>
+                <button
+                  disabled={sending}
+                  aria-label="Remove attachment"
+                  onClick={() => {
+                    attach(undefined);
+                    pending.current = "";
+                  }}
+                >
+                  <X />
+                </button>
+                <Attachment media={media} />
+              </>
+            ) : (
+              <>
+                <input
+                  hidden
+                  type="file"
+                  ref={picker}
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!file) return;
+                    if (
+                      !["image/png", "image/jpeg", "image/webp"].includes(file.type) ||
+                      file.size > 6291456
+                    ) {
+                      warn("Choose a JPG, PNG or WebP up to 6 MB.");
+                      return;
+                    }
+                    warn("");
+                    attach({ kind: "image", blob: file });
+                    pending.current = "";
+                  }}
+                />
+                <button
+                  disabled={sending}
+                  aria-label="Attach photo"
+                  onClick={() => picker.current?.click()}
+                >
+                  <ImagePlus />
+                </button>
+                <textarea
+                  rows={1}
+                  maxLength={2000}
+                  placeholder="Message…"
+                  aria-label="Message"
+                  value={text}
+                  disabled={sending}
+                  onChange={(e) => {
+                    setText(e.target.value);
+                    pending.current = "";
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                      e.preventDefault();
+                      void submit();
+                    }
+                  }}
+                />
+                <button
+                  aria-label="Record voice note"
+                  disabled={sending || interrupt}
+                  onClick={start}
+                >
+                  <Mic />
+                </button>
+              </>
+            )}
+            <button
+              className="dm-yes"
+              aria-label="Send message"
+              disabled={sending || (!media && !text.trim())}
+              onClick={submit}
+            >
+              {sending ? <LoaderCircle className="animate-spin" /> : <Send />}
+            </button>
+          </>
+        )}
+      </footer>
+    </>
+  );
+}

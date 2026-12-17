@@ -169,7 +169,7 @@ export default function DoctorDashboard() {
   const [active, setActive] = useState("dashboard");
   useEffect(() => {
     const tab = new URLSearchParams(window.location.search).get("tab");
-    if (tab === "cart" || tab === "invoices") setActive(tab);
+    if (tab === "cart" || tab === "invoices" || tab === "orders") setActive(tab);
   }, []);
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
 

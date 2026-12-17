@@ -9,7 +9,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
-    "test": "node --test src/payments/razorpay.test.mjs src/catalog.test.mjs"
+    "test": "node --test src/payments/razorpay.test.mjs src/catalog.test.mjs src/chat/depot.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.112.3",

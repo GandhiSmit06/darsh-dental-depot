@@ -1,252 +1,127 @@
-// Darsh Dental Depot — Dual AI Chatbot Engine (Gemini 2.5 Flash + Local Smart Engine)
-import { DEPOT_KNOWLEDGE } from "./chat-knowledge";
-import { buildSystemPrompt, type ChatSessionContext } from "./chat-privacy-guard";
-import { openDoctorSupportWhatsApp } from "@/lib/whatsapp";
+import type { DepotAnswer } from "@darsh/backend/chat/depot";
+import { doctorApi, type AuthUser } from "../api";
+import { supabase } from "../supabase";
 
-export interface ChatMessage {
-  id: string;
-  sender: "user" | "bot";
-  text: string;
-  timestamp: string;
-  cardType?:
-    "product_list" | "order_status" | "invoice_prompt" | "whatsapp_prompt" | "low_stock_list";
-  cardData?: any;
-}
+export type Role = AuthUser["role"] | "visitor";
+export type Reply = DepotAnswer & {
+  order?: NonNullable<Awaited<ReturnType<typeof doctorApi.getActiveOrder>>["data"]>;
+  assisted?: boolean;
+};
+export type Message = { question: string; replies: Reply[]; time: string };
 
-/**
- * Executes an AI request via the /api/chat Gemini proxy with fallback to Local Smart Matcher
- */
-export async function sendChatMessage(
-  history: ChatMessage[],
-  userPrompt: string,
-  context: ChatSessionContext,
-  allProducts: any[] = [],
-): Promise<ChatMessage> {
-  const prompt = userPrompt.trim();
-  const lower = prompt.toLowerCase();
-
-  // First check if user prompt matches specific interactive intents (for immediate rich card rendering)
-  const richCard = evaluateInteractiveCard(lower, context, allProducts);
-
-  let replyText = "";
-
-  // Query the server-side Gemini proxy (keeps the API key secret, rate limited)
-  try {
-    const systemInstruction = buildSystemPrompt(context);
-
-    // Build conversation contents in standard format
-    const contents = history.slice(-6).map((m) => ({
-      role: m.sender === "user" ? "user" : "model",
-      parts: [{ text: m.text }],
-    }));
-
-    const response = await fetch("/api/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        prompt,
-        history: contents,
-        systemInstruction,
-      }),
-    });
-
-    if (response.ok) {
-      const data = await response.json();
-      if (data.success && data.text) {
-        replyText = data.text;
-      }
-    }
-  } catch {
-    // Graceful fallback to smart local rules
-    replyText = "";
+async function resolvePrivate(a: DepotAnswer, role: Role, question: string): Promise<Reply> {
+  const staff = role === "shop_owner" || role === "admin";
+  if (a.topic === "tracking") {
+    if (role !== "doctor")
+      return {
+        ...a,
+        text: staff
+          ? "Use Orders to check a clinic’s delivery status."
+          : "Sign in as a doctor to check your own delivery.",
+        link: staff ? undefined : "/login",
+        label: "Sign in",
+      };
+    const order = (await doctorApi.getActiveOrder()).data;
+    const wanted = question.match(/\bORD-[\w-]+/i)?.[0];
+    const link = "/doctor?tab=orders",
+      label = "View all orders";
+    if (!order || (wanted && wanted.toLowerCase() !== order.orderId.toLowerCase()))
+      return {
+        ...a,
+        link,
+        label,
+        source: "Your orders",
+        text: wanted
+          ? "I couldn’t match that number to your latest active order. Check your order history."
+          : "You have no active orders. You can still view past orders.",
+      };
+    const status =
+      order.status === "shipped"
+        ? "On the way"
+        : order.status === "processing"
+          ? "Packing"
+          : "Order received";
+    return {
+      ...a,
+      order,
+      link,
+      label,
+      source: "Your orders",
+      text:
+        status +
+        ". " +
+        (order.status === "shipped"
+          ? "Open Orders for the delivery map once the driver shares GPS."
+          : "The delivery map becomes available after dispatch and GPS sharing."),
+    };
   }
-
-  // Fallback to Intelligent Rule Engine if Gemini returned empty
-  if (!replyText) {
-    replyText = generateSmartRuleReply(lower, context, richCard);
+  if (a.topic === "invoice" && role === "doctor")
+    return { ...a, link: "/doctor?tab=invoices", label: "View released bills" };
+  if (a.topic === "account" && role !== "visitor") return { ...a, link: undefined };
+  if (a.topic !== "dispatch" && a.topic !== "inventory") return a;
+  if (!staff)
+    return {
+      ...a,
+      text: "Only depot staff can view inventory alerts and dispatch totals. Ask for a product by name to check availability.",
+    };
+  if (a.topic === "dispatch") {
+    const { error, count } = await supabase
+      .from("orders")
+      .select("id", { count: "exact", head: true })
+      .in("order_status", ["pending", "processing"]);
+    if (error || count == null) throw Error();
+    return {
+      ...a,
+      source: "Shop orders",
+      text: count + " orders pending or being packed. Open Orders to manage dispatch.",
+    };
   }
-
+  const { data, error, count } = await supabase
+    .from("products")
+    .select("name,stock", { count: "exact" })
+    .neq("status", "inactive")
+    .lt("stock", 5)
+    .order("stock")
+    .order("name")
+    .limit(6);
+  if (error || count == null || !data) throw Error();
   return {
-    id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-    sender: "bot",
-    text: replyText,
-    timestamp: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
-    cardType: richCard?.cardType,
-    cardData: richCard?.cardData,
+    ...a,
+    source: "Shop inventory",
+    text:
+      count === 0
+        ? "No active shop items are below five units."
+        : count +
+          " shop items below five units" +
+          (count > 6 ? " · first six shown" : "") +
+          "\n" +
+          data.map((p) => p.name + " · " + p.stock + " left").join("\n"),
   };
 }
 
-/**
- * Detects if a prompt should generate interactive in-chat cards (Products, Orders, GST Invoice, WhatsApp)
- */
-function evaluateInteractiveCard(
-  query: string,
-  ctx: ChatSessionContext,
-  allProducts: any[],
-): { cardType: ChatMessage["cardType"]; cardData: any } | null {
-  // 1. Order Tracking Query
-  if (
-    query.includes("track") ||
-    query.includes("where is my order") ||
-    query.includes("status of order") ||
-    query.includes("order status") ||
-    query.includes("delivery")
-  ) {
-    if (ctx.role === "doctor" && ctx.doctorData?.activeOrder) {
-      return {
-        cardType: "order_status",
-        cardData: ctx.doctorData.activeOrder,
-      };
-    }
-  }
-
-  // 2. Tally GST Invoice Query
-  if (
-    query.includes("invoice") ||
-    query.includes("gst bill") ||
-    query.includes("tax bill") ||
-    query.includes("download bill") ||
-    query.includes("tally")
-  ) {
-    return {
-      cardType: "invoice_prompt",
-      cardData: {
-        orderId: ctx.doctorData?.activeOrder?.orderId || "Latest Order",
-      },
-    };
-  }
-
-  // 3. WhatsApp Helpline Query
-  if (
-    query.includes("whatsapp") ||
-    query.includes("contact uncle") ||
-    query.includes("call depot") ||
-    query.includes("phone number") ||
-    query.includes("helpline")
-  ) {
-    return {
-      cardType: "whatsapp_prompt",
-      cardData: {
-        phone: DEPOT_KNOWLEDGE.business.phoneNumbers[0],
-        name: DEPOT_KNOWLEDGE.business.proprietors,
-      },
-    };
-  }
-
-  // 4. Low Stock Query (Shop Owner)
-  if (
-    (ctx.role === "shop_owner" || ctx.role === "admin") &&
-    (query.includes("low stock") ||
-      query.includes("out of stock") ||
-      query.includes("inventory alert"))
-  ) {
-    const lowStockItems = allProducts.filter((p) => (p.stock || 0) < 5).slice(0, 4);
-    return {
-      cardType: "low_stock_list",
-      cardData: lowStockItems,
-    };
-  }
-
-  // 5. Product Search Matcher
-  const productsToSearch = allProducts.length > 0 ? allProducts : DEPOT_KNOWLEDGE.featuredProducts;
-  const matched = productsToSearch.filter((p) => {
-    const name = (p.name || "").toLowerCase();
-    const brand = (p.brand || "").toLowerCase();
-    const cat = (p.category || "").toLowerCase();
-
-    const terms = query.split(" ").filter((w) => w.length > 2);
-    return terms.some((t) => name.includes(t) || brand.includes(t) || cat.includes(t));
+export async function ask(
+  question: string,
+  role: Role,
+  prior: string,
+  signal: AbortSignal,
+): Promise<Reply[]> {
+  const res = await fetch("/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt: question, prior }),
+    signal,
   });
-
-  if (
-    matched.length > 0 &&
-    (query.includes("price") ||
-      query.includes("find") ||
-      query.includes("buy") ||
-      query.includes("show") ||
-      query.includes("burs") ||
-      query.includes("composite") ||
-      query.includes("gold label") ||
-      query.includes("cement") ||
-      query.includes("mani") ||
-      query.includes("fuji") ||
-      query.includes("progel") ||
-      query.includes("tetric") ||
-      query.includes("gdc"))
-  ) {
-    return {
-      cardType: "product_list",
-      cardData: matched.slice(0, 3),
-    };
-  }
-
-  return null;
-}
-
-/**
- * Intelligent Rule-Based Fallback Generator
- */
-function generateSmartRuleReply(
-  query: string,
-  ctx: ChatSessionContext,
-  richCard: { cardType: ChatMessage["cardType"]; cardData: any } | null,
-): string {
-  // Order Tracking
-  if (richCard?.cardType === "order_status") {
-    const ao = ctx.doctorData?.activeOrder;
-    return `📦 **Order Status Update**: Your order **#${ao?.orderId}** is currently **${ao?.status.toUpperCase()}** (${ao?.itemCount} items, Total: ₹${ao?.total.toFixed(2)}). See the live progress tracker below!`;
-  }
-
-  // Invoice Query
-  if (richCard?.cardType === "invoice_prompt") {
-    return "GST bills are available in Invoices & GST after delivery and payment confirmation. A submitted UPI reference still needs verification.";
-  }
-
-  // WhatsApp Query
-  if (richCard?.cardType === "whatsapp_prompt") {
-    return `💬 **Direct Depot Helpline**: You can chat directly with **Hetal Uncle / Smit Gandhi** on WhatsApp at **+91 97270 76119** for urgent clinic orders or price inquiries.`;
-  }
-
-  // Product List Match
-  if (richCard?.cardType === "product_list") {
-    return `🦷 Here are the top dental materials matching your search from our Vadodara depot catalog. You can add them directly to your cart below:`;
-  }
-
-  // Low stock (Shop Owner)
-  if (richCard?.cardType === "low_stock_list") {
-    return `⚠️ **Depot Inventory Alert**: Here are the products running low in stock at the depot that need to be reordered:`;
-  }
-
-  // Depot timings & Location
-  if (
-    query.includes("where") ||
-    query.includes("location") ||
-    query.includes("address") ||
-    query.includes("timing") ||
-    query.includes("time")
-  ) {
-    return `📍 **Darsh Dental Depot Location & Timings**:\n• **Address**: ${DEPOT_KNOWLEDGE.business.address} (Near Khanderao Market / Vraj Vihar Complex, Siyabaug, Vadodara).\n• **Working Hours**: ${DEPOT_KNOWLEDGE.business.workingHours}.\n• **Express Delivery**: Same-day dispatch across all Vadodara dental clinics!`;
-  }
-
-  // Payment Options
-  if (
-    query.includes("payment") ||
-    query.includes("cod") ||
-    query.includes("upi") ||
-    query.includes("razorpay") ||
-    query.includes("pay")
-  ) {
-    return "Choose cash or UPI on delivery, request Pay Later, or select an available online option at checkout. Your GST bill appears after delivery and full payment confirmation.";
-  }
-
-  // Default helpful response based on user role
-  if (ctx.role === "doctor") {
-    return `Hello Dr. ${ctx.doctorData?.fullName || "Doctor"}! 👋 I am your Darsh Dental Depot assistant. How can I assist your clinic today? You can search dental materials, check your active order status, download GST bills, or inquire on WhatsApp.`;
-  }
-
-  if (ctx.role === "shop_owner" || ctx.role === "admin") {
-    return `Namaste Hetal Uncle / Smit! 🏪 I am ready to help manage depot operations. You can check low stock alerts, view pending dispatches, or generate WhatsApp alerts for doctors.`;
-  }
-
-  return `Welcome to **Darsh Dental Depot**! 🦷 We supply authentic dental materials (Mani Burs, GC Gold Label, Ivoclar Composites, Endo files) with same-day express clinic delivery across Vadodara. How can I help you today?`;
+  if (res.status === 429)
+    return [
+      {
+        topic: "unknown",
+        source: "Depot Guide",
+        text: "Too many questions in a short time. Please try again later.",
+      },
+    ];
+  if (!res.ok) throw Error();
+  const { answers, assisted } = (await res.json()) as { answers: DepotAnswer[]; assisted: boolean };
+  return Promise.all(
+    answers.map(async (a) => ({ ...(await resolvePrivate(a, role, question)), assisted })),
+  );
 }

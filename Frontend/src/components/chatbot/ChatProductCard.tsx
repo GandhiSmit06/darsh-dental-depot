@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { ShoppingCart, Check, Loader2, Package } from "lucide-react";
+import { ShoppingCart, Check, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
@@ -10,12 +10,13 @@ import { doctorApi } from "@/lib/api";
 
 interface ChatProductCardProps {
   product: {
-    id?: string;
+    id: string;
     _id?: string;
     name: string;
     brand?: string;
+    sku?: string;
     price: number;
-    sellingPrice?: number;
+
     stock?: number;
     image?: string;
     imageUrl?: string;
@@ -28,13 +29,13 @@ export function ChatProductCard({ product }: ChatProductCardProps) {
   const [isAdding, setIsAdding] = useState(false);
   const [added, setAdded] = useState(false);
 
-  const price = product.sellingPrice || product.price || 0;
-  const productId = product._id || product.id || "prod-sample";
-  const inStock = (product.stock ?? 1) > 0;
+  const price = product.price;
+  const productId = product._id || product.id;
+  const inStock = (product.stock ?? 0) > 0;
   const imageUrl = product.imageUrl || product.image || "/site/assets/img/brand/logo-mark-512.png";
 
   const handleAddToCart = async () => {
-    if (!user) {
+    if (!user || !productId) {
       toast.error("Please log in with your doctor account to add items to your clinic cart");
       return;
     }
@@ -50,8 +51,8 @@ export function ChatProductCard({ product }: ChatProductCardProps) {
       setAdded(true);
       toast.success(`Added ${product.name} to clinic cart!`);
       setTimeout(() => setAdded(false), 2500);
-    } catch (err: any) {
-      toast.error(err.message || "Failed to add item to cart");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to add item to cart");
     } finally {
       setIsAdding(false);
     }
@@ -60,22 +61,27 @@ export function ChatProductCard({ product }: ChatProductCardProps) {
   return (
     <div className="flex items-center gap-3 p-2.5 rounded-xl bg-background/95 dark:bg-gradient-to-br dark:from-card dark:to-background border border-border/80 dark:border-white/10 shadow-xs hover:border-primary/40 dark:hover:border-primary/50 transition-all text-xs">
       <img
+        decoding="async"
         src={imageUrl}
         alt={product.name}
-        className="h-14 w-14 rounded-lg object-cover border border-border/60 dark:border-white/10 shrink-0 bg-muted dark:bg-background"
+        className="h-12 w-12 rounded-lg object-contain border border-border/60 dark:border-white/10 shrink-0 bg-muted dark:bg-background"
         onError={(e) => {
-          (e.target as HTMLElement).style.display = "none";
+          if (!e.currentTarget.src.endsWith("/brand/logo-mark-512.png"))
+            e.currentTarget.src = "/site/assets/img/brand/logo-mark-512.png";
         }}
       />
 
       <div className="flex-1 min-w-0">
-        <div className="font-bold text-foreground dark:text-foreground truncate leading-tight">
+        <a
+          href={"/products/" + encodeURIComponent(product.id)}
+          className="block font-bold text-foreground hover:underline leading-tight"
+        >
           {product.name}
-        </div>
+        </a>
         <div className="text-[11px] text-muted-foreground dark:text-muted-foreground mt-0.5 truncate">
-          {product.brand || "Darsh Dental Depot"}
+          {product.sku || product.brand || "Darsh Dental Depot"}
         </div>
-        <div className="flex items-center gap-2 mt-1">
+        <div className="flex flex-wrap items-center gap-1 mt-1">
           <span className="font-extrabold text-primary dark:text-primary text-sm">
             ₹{price.toFixed(2)}
           </span>
@@ -87,33 +93,35 @@ export function ChatProductCard({ product }: ChatProductCardProps) {
                 : "border-rose-500/30 text-rose-600 bg-rose-500/10 dark:border-rose-500/40 dark:text-rose-400 dark:bg-rose-500/15"
             }`}
           >
-            {inStock ? "In Stock" : "Out of Stock"}
+            {inStock ? product.stock + " available" : "Out of Stock"}
           </Badge>
         </div>
       </div>
 
-      <Button
-        size="sm"
-        disabled={isAdding || !inStock}
-        onClick={handleAddToCart}
-        className={`h-8 px-2.5 text-xs font-bold rounded-lg shrink-0 gap-1 transition-all ${
-          added
-            ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-            : "bg-primary hover:bg-primary/90 dark:bg-primary dark:hover:bg-primary text-white dark:text-primary-foreground shadow-xs"
-        }`}
-      >
-        {isAdding ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-        ) : added ? (
-          <>
-            <Check className="h-3.5 w-3.5" /> Added
-          </>
-        ) : (
-          <>
-            <ShoppingCart className="h-3.5 w-3.5" /> Add
-          </>
-        )}
-      </Button>
+      {user?.role === "doctor" && (
+        <Button
+          size="sm"
+          disabled={isAdding || !inStock}
+          onClick={handleAddToCart}
+          className={`h-8 px-2.5 text-xs font-bold rounded-lg shrink-0 gap-1 transition-all ${
+            added
+              ? "bg-emerald-600 hover:bg-emerald-700 text-white"
+              : "bg-primary hover:bg-primary/90 dark:bg-primary dark:hover:bg-primary text-white dark:text-primary-foreground shadow-xs"
+          }`}
+        >
+          {isAdding ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : added ? (
+            <>
+              <Check className="h-3.5 w-3.5" /> Added
+            </>
+          ) : (
+            <>
+              <ShoppingCart className="h-3.5 w-3.5" /> Add
+            </>
+          )}
+        </Button>
+      )}
     </div>
   );
 }

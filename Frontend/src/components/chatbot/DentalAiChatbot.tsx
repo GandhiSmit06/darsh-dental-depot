@@ -1,420 +1,283 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  MessageSquare,
-  X,
-  Send,
-  Sparkles,
-  Bot,
-  User as UserIcon,
-  RotateCcw,
-  Minimize2,
+  ArrowUp,
+  ArrowUpRight,
+  Boxes,
+  CheckCheck,
+  CreditCard,
   FileText,
-  Phone,
-  Package,
-  AlertTriangle,
-  ChevronDown,
-  Loader2,
+  MapPin,
+  Maximize2,
+  Minimize2,
+  RotateCcw,
+  Search,
+  Truck,
+  X,
+  type LucideIcon,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/lib/auth-context";
-import { doctorApi, shopApi, productsApi } from "@/lib/api";
-import { sendChatMessage, type ChatMessage } from "@/lib/chatbot/chat-engine";
-import { type ChatSessionContext } from "@/lib/chatbot/chat-privacy-guard";
-import { ChatProductCard } from "./ChatProductCard";
+import { ask, type Message, type Role } from "@/lib/chatbot/chat-engine";
 import { ChatOrderCard } from "./ChatOrderCard";
-import { ChatQuickChips } from "./ChatQuickChips";
-import { openDoctorSupportWhatsApp } from "@/lib/whatsapp";
+import { ChatProductCard } from "./ChatProductCard";
+import "./guide.css";
 
+function Mark() {
+  return (
+    <svg viewBox="0 0 44 44" width="34" height="34" fill="none" aria-hidden="true">
+      <g stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M7 15 21 8l5 2.5M7 15v15l14 7 14-7V19M7 15l14 7 8-4M21 22v15M14 12l9 4.5" />
+      </g>
+      <path
+        d="M34 2c1.2 6 2.6 7.3 8.5 8.5C36.6 11.7 35.2 13 34 19c-1.2-6-2.6-7.3-8.5-8.5C31.4 9.3 32.8 8 34 2Z"
+        fill="#efb76f"
+      />
+    </svg>
+  );
+}
 export function DentalAiChatbot() {
   const { user } = useAuth();
-  const [isOpen, setIsOpen] = useState(false);
+  return <Guide key={(user?._id || "visitor") + user?.role} role={user?.role || "visitor"} />;
+}
+function Guide({ role }: { role: Role }) {
+  const staff = role === "shop_owner" || role === "admin";
+  const doctor = role === "doctor";
+  const [open, toggle] = useState(false);
+  const [large, expand] = useState(false);
   const [input, setInput] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [activeOrderData, setActiveOrderData] = useState<any | null>(null);
-  const [catalogProducts, setCatalogProducts] = useState<any[]>([]);
-  const [lowStockCount, setLowStockCount] = useState<number>(0);
-  const [pendingOrdersCount, setPendingOrdersCount] = useState<number>(0);
-
-  // User role
-  const role: "doctor" | "shop_owner" | "admin" | "visitor" =
-    user?.role === "doctor"
-      ? "doctor"
-      : user?.role === "shop_owner"
-        ? "shop_owner"
-        : user?.role === "admin"
-          ? "admin"
-          : "visitor";
-
-  // Initial welcome greeting
-  const initialGreeting =
-    role === "doctor"
-      ? `Hello Dr. ${user?.fullName || "Doctor"}! 👋 I am your Darsh Dental Depot AI assistant. I can help you find dental materials, track your active orders, or download your Tally GST Tax Invoices.`
-      : role === "shop_owner" || role === "admin"
-        ? `Namaste Hetal Uncle / Smit! 🏪 I am ready to assist with depot operations, pending dispatches, and inventory alerts.`
-        : `Welcome to **Darsh Dental Depot**! 🦷 We supply authentic dental materials with same-day express clinic delivery across Vadodara. How can I help you today?`;
-
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: "msg-welcome",
-      sender: "bot",
-      text: initialGreeting,
-      timestamp: "Just now",
-    },
-  ]);
-
-  const messagesEndRef = useRef<HTMLDivElement | null>(null);
-
-  // Fetch contextual user data on mount / role change
+  const [turns, setTurns] = useState<Message[]>([]);
+  const [busy, setBusy] = useState(false);
+  const active = useRef<AbortController | null>(null);
+  const log = useRef<HTMLDivElement>(null);
+  const launch = useRef<HTMLButtonElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const tips: [LucideIcon, string, string][] = [
+    [Search, "Find products", "Show available products"],
+    staff
+      ? [Boxes, "Low stock", "Which products are running low?"]
+      : doctor
+        ? [Truck, "Track order", "Track my active order"]
+        : [MapPin, "Visit us", "Where is the depot?"],
+    staff
+      ? [Truck, "Dispatch queue", "How many pending orders?"]
+      : doctor
+        ? [FileText, "GST bills", "When can I download my GST invoice?"]
+        : [Truck, "Delivery", "How fast do you deliver?"],
+    [CreditCard, "Ways to pay", "What are the payment options?"],
+  ];
+  useEffect(() => () => active.current?.abort(), []);
   useEffect(() => {
-    if (!isOpen) return;
-    // 1. Fetch active products for catalog search
-    productsApi
-      .getProducts()
-      .then((res: any) => {
-        if (res.data) setCatalogProducts(res.data);
-      })
-      .catch(() => {});
-
-    // 2. If Doctor: Fetch active order
-    if (role === "doctor" && user) {
-      doctorApi
-        .getActiveOrder()
-        .then((res) => {
-          if (res.data) setActiveOrderData(res.data);
-        })
-        .catch(() => {});
+    if (open && log.current) {
+      const last = log.current.lastElementChild as HTMLElement | null;
+      log.current.scrollTop = last ? last.offsetTop - 12 : 0;
     }
-
-    // 3. If Shop Owner / Admin: Fetch pending orders and low stock
-    if ((role === "shop_owner" || role === "admin") && user) {
-      shopApi
-        .getOrders()
-        .then((res) => {
-          if (res.data) {
-            const pending = res.data.filter(
-              (o) =>
-                o.status?.toLowerCase() === "pending" || o.status?.toLowerCase() === "processing",
-            );
-            setPendingOrdersCount(pending.length);
-          }
-        })
-        .catch(() => {});
-    }
-  }, [role, user, isOpen]);
-
-  // Auto scroll to bottom
-  useEffect(() => {
-    if (isOpen) {
-      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-    }
-  }, [messages, isOpen]);
-
-  // Construct current session context for privacy guard
-  const getSessionContext = (): ChatSessionContext => {
-    return {
-      user,
-      role,
-      doctorData:
-        role === "doctor"
-          ? {
-              fullName: user?.fullName || "Doctor",
-              clinicName: user?.clinicName,
-              phone: user?.phone,
-              activeOrder: activeOrderData
-                ? {
-                    orderId: activeOrderData.orderId,
-                    itemCount: activeOrderData.itemCount || 1,
-                    total: activeOrderData.total || 0,
-                    status: activeOrderData.status || "pending",
-                    date: activeOrderData.date || "Today",
-                    items: activeOrderData.products,
-                  }
-                : null,
-            }
-          : undefined,
-      shopData:
-        role === "shop_owner" || role === "admin"
-          ? {
-              pendingOrderCount: pendingOrdersCount,
-              lowStockCount: lowStockCount,
-              totalProducts: catalogProducts.length,
-            }
-          : undefined,
-    };
-  };
-
-  const handleSendMessage = async (textToSend?: string) => {
-    const text = (textToSend || input).trim();
-    if (!text || loading) return;
-
-    const userMsg: ChatMessage = {
-      id: `user-${Date.now()}`,
-      sender: "user",
-      text,
-      timestamp: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
-    };
-
-    setMessages((prev) => [...prev, userMsg]);
-    if (!textToSend) setInput("");
-    setLoading(true);
-
+  }, [open, turns, busy]);
+  function close() {
+    toggle(false);
+    requestAnimationFrame(() => launch.current?.focus());
+  }
+  function reset() {
+    active.current?.abort();
+    active.current = null;
+    setBusy(false);
+    setTurns([]);
+    setInput("");
+    field.current?.focus();
+  }
+  async function send(value: string) {
+    const question = value.trim();
+    if (!question || active.current) return;
+    const req = new AbortController();
+    active.current = req;
+    const time = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+    const prior = turns.at(-1)?.replies.find((r) => r.products?.length)?.query || "";
+    const base = turns.slice(-24);
+    setInput("");
+    setBusy(true);
+    setTurns([...base, { question, replies: [], time }]);
+    const timeout = window.setTimeout(() => req.abort(), 15000);
     try {
-      const sessionCtx = getSessionContext();
-      const botReply = await sendChatMessage(messages, text, sessionCtx, catalogProducts);
-      setMessages((prev) => [...prev, botReply]);
+      const replies = await ask(question, role, prior, req.signal);
+      if (active.current === req) setTurns([...base, { question, time, replies }]);
     } catch {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `bot-err-${Date.now()}`,
-          sender: "bot",
-          text: "I am ready to assist. Please try asking again or contact our depot directly on WhatsApp at +91 97270 76119.",
-          timestamp: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
-        },
-      ]);
+      if (active.current === req)
+        setTurns([
+          ...base,
+          {
+            question,
+            time,
+            replies: [
+              {
+                source: "Depot Guide",
+                topic: "unknown",
+                text: "I couldn’t verify that just now. Please try again or contact the depot.",
+                link: "/contact",
+                label: "Contact the depot",
+              },
+            ],
+          },
+        ]);
     } finally {
-      setLoading(false);
+      clearTimeout(timeout);
+      if (active.current === req) {
+        active.current = null;
+        setBusy(false);
+      }
     }
-  };
-
-  const handleResetChat = () => {
-    setMessages([
-      {
-        id: `msg-welcome-${Date.now()}`,
-        sender: "bot",
-        text: initialGreeting,
-        timestamp: "Just now",
-      },
-    ]);
-  };
-
+  }
   return (
-    <>
-      {/* ── Floating Glowing Trigger Button ── */}
-      <div className="depot-chat fixed bottom-5 right-5 z-50 print:hidden flex flex-col items-end">
-        {!isOpen && (
-          <button
-            type="button"
-            data-magnetic
-            data-magnetic-shape="pill"
-            onClick={() => setIsOpen(true)}
-            className="assistant-launch"
-            title="Darsh AI Assistant"
-            aria-label="Open Darsh AI Assistant"
-          >
-            {" "}
-            <Bot size={24} aria-hidden="true" />
-          </button>
-        )}
-
-        {/* ── Chatbot Window Popup ── */}
-        {isOpen && (
-          <div className="max-w-[calc(100vw-2.5rem)] w-[360px] sm:w-[410px] h-[580px] max-h-[85vh] bg-background/98 dark:bg-background backdrop-blur-xl border border-border/80 dark:border-white/10 shadow-2xl rounded-3xl flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-5 duration-300">
-            {/* Header */}
-            <div className="p-3.5 bg-gradient-to-r from-primary via-sky-600 to-primary dark:bg-gradient-to-r dark:from-card dark:to-background dark:border-b dark:border-white/10 text-white flex items-center justify-between shadow-xs">
-              <div className="flex items-center gap-2.5">
-                <div className="h-9 w-9 rounded-2xl bg-white/15 dark:bg-primary/20 backdrop-blur-xs border border-white/20 dark:border-primary/40 grid place-items-center text-white dark:text-primary shrink-0">
-                  <Bot className="h-5 w-5" />
-                </div>
-                <div>
-                  <div className="text-sm font-extrabold flex items-center gap-1.5 leading-tight">
-                    Darsh Dental AI
-                    <Badge
-                      variant="secondary"
-                      className="bg-white/20 dark:bg-primary/25 text-white dark:text-primary text-[9px] px-1.5 py-0 h-4 border-0"
-                    >
-                      ⚡ Gemini 2.5
-                    </Badge>
-                  </div>
-                  <div className="text-[10.5px] text-white/80 font-medium">
-                    {role === "doctor"
-                      ? `Doctor Assistant • Dr. ${user?.fullName || "Clinic"}`
-                      : role === "shop_owner"
-                        ? "Depot Operations • Shop Owner"
-                        : role === "admin"
-                          ? "Administrator Console"
-                          : "Darsh Dental Depot • Vadodara"}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={handleResetChat}
-                  title="Reset conversation"
-                  className="h-7 w-7 rounded-lg hover:bg-white/20 text-white grid place-items-center transition-colors"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsOpen(false)}
-                  title="Minimize"
-                  className="h-7 w-7 rounded-lg hover:bg-white/20 text-white grid place-items-center transition-colors"
-                >
-                  <Minimize2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
+    <div className="depot-chat fixed bottom-5 right-5 z-50 print:hidden">
+      {!open ? (
+        <button
+          ref={launch}
+          type="button"
+          aria-label="Open Darsh Depot Guide"
+          title="Darsh Depot Guide"
+          className="assistant-launch"
+          onClick={() => toggle(true)}
+        >
+          <Mark />
+        </button>
+      ) : (
+        <section
+          role="dialog"
+          aria-label="Darsh Depot Guide"
+          className={"dd-guide" + (large ? " dd-wide" : "")}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") close();
+          }}
+        >
+          <header>
+            <span className="dd-mark">
+              <Mark />
+            </span>
+            <div>
+              <strong>Darsh Depot Guide</strong>
+              <small>
+                {staff ? "Shop workspace" : doctor ? "Doctor portal" : "Store assistance"}
+              </small>
             </div>
-
-            {/* Chat Message Stream */}
-            <div className="flex-1 overflow-y-auto p-3.5 space-y-3 text-xs">
-              {messages.map((m) => {
-                const isBot = m.sender === "bot";
-                return (
-                  <div
-                    key={m.id}
-                    className={`flex items-start gap-2 ${isBot ? "justify-start" : "justify-end"}`}
-                  >
-                    {isBot && (
-                      <div className="h-7 w-7 rounded-xl bg-primary/10 dark:bg-card text-primary dark:text-primary border border-primary/20 dark:border-white/10 grid place-items-center shrink-0 mt-0.5">
-                        <Bot className="h-3.5 w-3.5" />
+            <button title="New chat" aria-label="New chat" onClick={reset}>
+              <RotateCcw />
+            </button>
+            <button
+              className="dd-size"
+              aria-label={large ? "Restore chat" : "Expand chat"}
+              onClick={() => expand(!large)}
+            >
+              {large ? <Minimize2 /> : <Maximize2 />}
+            </button>
+            <button aria-label="Close chat" onClick={close}>
+              <X />
+            </button>
+          </header>
+          <div className="dd-log" role="log" aria-label="Conversation" ref={log}>
+            {!turns.length ? (
+              <div className="dd-intro">
+                <span className="dd-kicker">DARSH DENTAL DEPOT</span>
+                <h2>{staff ? "What needs attention?" : "How can I help?"}</h2>
+                <p>
+                  {staff
+                    ? "Check stock levels and see what’s waiting for dispatch."
+                    : "Ask about a product, its price or delivery to your clinic."}
+                </p>
+                <div className="dd-tips">
+                  {tips.map(([Icon, label, q]) => (
+                    <button key={label} onClick={() => send(q)}>
+                      <Icon />
+                      <ArrowUpRight />
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  className="dd-example"
+                  onClick={() =>
+                    send(staff ? "Show products under ₹1500" : "How does Pay Later work?")
+                  }
+                >
+                  {staff ? "Show products under ₹1,500" : "How does Pay Later work?"}
+                  <ArrowUpRight size={16} />
+                </button>
+              </div>
+            ) : (
+              turns.map(({ question, time, replies }, i) => (
+                <div className="dd-turn" key={i}>
+                  <div className="dd-ask">{question}</div>
+                  {replies.map((a, j) => (
+                    <div className="dd-answer" key={j}>
+                      <div className="dd-source">
+                        <CheckCheck size={15} />
+                        {a.source}
+                        <time>{time}</time>
                       </div>
-                    )}
-
-                    <div className={`max-w-[85%] space-y-2 ${isBot ? "items-start" : "items-end"}`}>
-                      {/* Message Bubble */}
-                      <div
-                        className={`p-3 rounded-2xl leading-relaxed ${
-                          isBot
-                            ? "bg-muted/70 dark:bg-gradient-to-br dark:from-card dark:to-background text-foreground dark:text-foreground border border-border/60 dark:border-white/10 rounded-tl-xs shadow-2xs"
-                            : "bg-primary dark:bg-primary text-primary-foreground dark:text-primary-foreground rounded-tr-xs shadow-xs font-semibold"
-                        }`}
-                      >
-                        <div className="whitespace-pre-line break-words text-[11.5px]">
-                          {m.text}
-                        </div>
-                        <div
-                          className={`text-[9px] mt-1 text-right ${
-                            isBot
-                              ? "text-muted-foreground dark:text-muted-foreground"
-                              : "text-primary-foreground/70 dark:text-primary-foreground/70"
-                          }`}
+                      <p>{a.text}</p>
+                      {a.products?.map((p) => (
+                        <ChatProductCard key={p.id} product={p} />
+                      ))}
+                      {a.order && <ChatOrderCard order={a.order} />}
+                      {a.link && (
+                        <a
+                          href={a.link}
+                          target={a.link.startsWith("https") ? "_blank" : undefined}
+                          rel="noopener noreferrer"
                         >
-                          {m.timestamp}
-                        </div>
-                      </div>
-
-                      {/* In-Chat Interactive Action Cards */}
-                      {m.cardType === "product_list" && m.cardData && (
-                        <div className="space-y-1.5 pt-1 w-full">
-                          {m.cardData.map((p: any, idx: number) => (
-                            <ChatProductCard key={idx} product={p} />
-                          ))}
-                        </div>
-                      )}
-
-                      {m.cardType === "order_status" && m.cardData && (
-                        <div className="pt-1 w-full">
-                          <ChatOrderCard order={m.cardData} />
-                        </div>
-                      )}
-
-                      {role === "doctor" && m.cardType === "invoice_prompt" && (
-                        <div className="pt-1">
-                          <Button
-                            size="sm"
-                            asChild
-                            className="text-xs h-8 font-bold bg-primary hover:bg-primary/90 dark:bg-primary dark:hover:bg-primary text-white dark:text-primary-foreground rounded-xl gap-1.5 shadow-xs"
-                          >
-                            <a href="/doctor?tab=invoices">
-                              <FileText className="h-3.5 w-3.5" /> View released invoices
-                            </a>
-                          </Button>
-                        </div>
-                      )}
-
-                      {m.cardType === "whatsapp_prompt" && (
-                        <div className="pt-1">
-                          <Button
-                            size="sm"
-                            onClick={() =>
-                              openDoctorSupportWhatsApp("Urgent Inquiry", user?.fullName)
-                            }
-                            className="text-xs h-8 font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl gap-1.5 shadow-xs"
-                          >
-                            <Phone className="h-3.5 w-3.5" />
-                            WhatsApp +91 97270 76119
-                          </Button>
-                        </div>
+                          {a.label}
+                          <ArrowUpRight size={15} />
+                        </a>
                       )}
                     </div>
-
-                    {!isBot && (
-                      <div className="h-7 w-7 rounded-xl bg-primary dark:bg-primary text-white dark:text-primary-foreground grid place-items-center shrink-0 mt-0.5 font-bold text-[10px]">
-                        {user?.fullName ? (
-                          user.fullName[0].toUpperCase()
-                        ) : (
-                          <UserIcon className="h-3.5 w-3.5" />
-                        )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-
-              {loading && (
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <div className="h-7 w-7 rounded-xl bg-primary/10 dark:bg-card text-primary dark:text-primary grid place-items-center shrink-0">
-                    <Bot className="h-3.5 w-3.5 animate-spin" />
-                  </div>
-                  <div className="p-2.5 rounded-2xl bg-muted/60 dark:bg-background dark:border dark:border-white/10 text-muted-foreground dark:text-muted-foreground italic flex items-center gap-1.5">
-                    <Loader2 className="h-3 w-3 animate-spin text-primary dark:text-primary" />
-                    Thinking with Gemini...
-                  </div>
+                  ))}
+                  {!replies.length && busy && (
+                    <div className="dd-thinking" role="status">
+                      Checking the depot <i />
+                      <i />
+                      <i />
+                    </div>
+                  )}
                 </div>
-              )}
-
-              <div ref={messagesEndRef} />
-            </div>
-
-            {/* Role-Aware Quick Suggestion Chips */}
-            <div className="border-t border-border/50 dark:border-white/10 bg-muted/20 dark:bg-background">
-              <ChatQuickChips role={role} onSelect={(prompt) => handleSendMessage(prompt)} />
-            </div>
-
-            {/* Input Bar */}
+              ))
+            )}
+          </div>
+          <footer>
+            {!!turns.length && (
+              <div className="dd-shortcuts">
+                {tips.map(([, label, q]) => (
+                  <button key={label} disabled={busy} onClick={() => send(q)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                handleSendMessage();
+                void send(input);
               }}
-              className="p-2.5 border-t border-border/80 dark:border-white/10 bg-background dark:bg-background flex items-center gap-2"
             >
-              <Input
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder={
-                  role === "doctor"
-                    ? "Ask about burs, composites, active order..."
-                    : role === "shop_owner"
-                      ? "Ask about low stock, dispatches..."
-                      : "Ask about dental materials, clinic registration..."
+              <input
+                ref={field}
+                autoFocus={
+                  typeof window !== "undefined" && window.matchMedia("(pointer:fine)").matches
                 }
-                className="h-10 text-xs rounded-xl bg-muted/50 dark:bg-background dark:border-white/10 dark:text-foreground dark:placeholder-muted-foreground/60 focus-visible:ring-1"
-                disabled={loading}
+                value={input}
+                maxLength={500}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="Ask the depot…"
+                aria-label="Ask the depot"
               />
-              <Button
-                type="submit"
-                size="sm"
-                disabled={!input.trim() || loading}
-                className="h-10 w-10 p-0 rounded-xl bg-primary hover:bg-primary/90 dark:bg-primary dark:hover:bg-primary text-white dark:text-primary-foreground shrink-0 shadow-xs"
-              >
-                {loading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Send className="h-4 w-4" />
-                )}
-              </Button>
+              <button disabled={busy || !input.trim()} aria-label="Send question">
+                <ArrowUp size={20} />
+              </button>
             </form>
-          </div>
-        )}
-      </div>
-    </>
+            <small>
+              {turns.at(-1)?.replies.some((a) => a.assisted) ? "Gemini · " : ""}Depot questions only
+              · Keep PINs and OTPs private
+            </small>
+          </footer>
+        </section>
+      )}
+    </div>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { deliveryLabel } from "@/lib/delivery-payment";
 import { useState, useEffect, useMemo } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -243,7 +244,7 @@ export function CustomerHistoryModal({
             <div class="invoice-tag">TAX INVOICE</div>
             <div style="font-family: monospace; font-weight: bold; color: #0284c7; text-align: right;">${order.orderId}</div>
             <div style="font-size: 11px; color: #64748b; text-align: right; margin-top: 3px;">Date: ${order.date}</div>
-            <div style="text-align: right; margin-top: 5px;"><span class="badge">${order.paymentStatus.toUpperCase()} • ${order.paymentMethod.toUpperCase()}</span></div>
+            <div style="text-align: right; margin-top: 5px;"><span class="badge">${order.paymentStatus.toUpperCase()} • ${order.paymentMethod === "cod" ? deliveryLabel(order) : order.paymentMethod.toUpperCase()}</span></div>
           </div>
         </div>
 
@@ -258,7 +259,7 @@ export function CustomerHistoryModal({
           </div>
           <div class="box" style="text-align: right;">
             <div class="box-title">Payment & Dispatch Info:</div>
-            <div>Payment Gateway: <strong>${order.paymentMethod === "razorpay" ? "Razorpay Online" : "Pay on Delivery (COD)"}</strong></div>
+            <div>Payment Gateway: <strong>${order.paymentMethod === "razorpay" ? "Razorpay Online" : deliveryLabel(order)}</strong></div>
             ${order.paymentId ? `<div>Transaction ID: <span style="font-family: monospace;">${order.paymentId}</span></div>` : ""}
             <div>Dispatch Status: <strong>${order.orderStatus.toUpperCase()}</strong></div>
           </div>
@@ -315,7 +316,7 @@ export function CustomerHistoryModal({
     }
     const phone = cleanPhone(data.profile.phone);
     const text = encodeURIComponent(
-      `Hello Dr. ${data.profile.name},\n\nHere is your receipt from *Darsh Dental Depot Vadodara* for Order *#${order.orderId}*:\n\n• Date: ${order.date}\n• Items: ${order.items.length} item(s)\n• Total Amount: ₹${order.totalPrice.toFixed(2)}\n• Payment: ${order.paymentMethod.toUpperCase()} (${order.paymentStatus.toUpperCase()})\n• Status: ${order.orderStatus.toUpperCase()}\n\nThank you for your trusted partnership! Call +91 97270 76119 for any inquiries.`,
+      `Hello Dr. ${data.profile.name},\n\nHere is your receipt from *Darsh Dental Depot Vadodara* for Order *#${order.orderId}*:\n\n• Date: ${order.date}\n• Items: ${order.items.length} item(s)\n• Total Amount: ₹${order.totalPrice.toFixed(2)}\n• Payment: ${order.paymentMethod === "cod" ? deliveryLabel(order) : order.paymentMethod.toUpperCase()} (${order.paymentStatus.toUpperCase()})\n• Status: ${order.orderStatus.toUpperCase()}\n\nThank you for your trusted partnership! Call +91 97270 76119 for any inquiries.`,
     );
     window.open(`https://wa.me/91${phone.replace(/^91/, "")}?text=${text}`, "_blank");
   };
@@ -598,7 +599,7 @@ export function CustomerHistoryModal({
                                       </span>
                                     ) : (
                                       <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium">
-                                        <Banknote className="h-3 w-3" /> Pay on Delivery (COD)
+                                        <Banknote className="h-3 w-3" /> {deliveryLabel(order)}
                                       </span>
                                     )}
                                     <span>•</span>

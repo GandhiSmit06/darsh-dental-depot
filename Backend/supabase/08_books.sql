@@ -64,7 +64,8 @@ select o.id,o.invoice_number as number,(o.invoice_date at time zone 'Asia/Kolkat
  coalesce(nullif(o.shipping_address->>'clinicName',''),o.shipping_address->>'contactName',o.order_number) as party,
  o.order_number as reference,o.total_price as total,o.tax_amount as tax,o.total_price-o.tax_amount as net,
  case when o.payment_status='paid' then (coalesce(o.cod_collected_at,o.invoice_date) at time zone 'Asia/Kolkata')::date end as paid_day,
- case when o.payment_method='cod' then 'cash' else 'bank' end as method,
+ case when o.payment_method='cod' and o.shipping_address->>'collection'='upi' then 'upi'
+      when o.payment_method='cod' then 'cash' else 'bank' end as method,
  case when count(c.cost)=count(i.id) then sum(c.cost*i.quantity) end as cost
 from public.orders o left join public.order_items i on i.order_id=o.id left join public.book_web_costs c on c.item_id=i.id
 where (select public.is_staff()) and o.invoice_number is not null and o.order_status<>'cancelled' and o.payment_status<>'refunded'

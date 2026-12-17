@@ -1,5 +1,6 @@
 "use client";
 
+import { deliveryLabel } from "@/lib/delivery-payment";
 import { numberToIndianWords } from "@/lib/number-to-words";
 import type { DoctorOrderHistoryItem, ShopOrder } from "@/lib/api";
 import "./invoice.css";
@@ -51,7 +52,7 @@ export function TallyGstInvoice({ order: o }: { order: InvoiceOrderData }) {
     [
       "Mode/Terms of Payment",
       o.paymentMethod === "cod"
-        ? "Cash on delivery"
+        ? deliveryLabel(o)
         : o.paymentMethod === "razorpay"
           ? "Razorpay"
           : o.paymentMethod,

@@ -1,3 +1,4 @@
+import { deliveryLabel } from "@/lib/delivery-payment";
 import type { ReactNode } from "react";
 import { Boxes, Package, Truck, CheckCircle2, Ban, Clock3, ChevronDown } from "lucide-react";
 import type { DoctorOrderHistoryItem, ShopOrder, ShopInventoryItem } from "@/lib/api";
@@ -111,7 +112,7 @@ export function DispatchCard({
           <strong>{currency.format(o.total)}</strong>
           <span>
             {o.paymentMethod === "cod"
-              ? "Cash on delivery"
+              ? deliveryLabel(o)
               : o.paymentMethod === "razorpay"
                 ? "Razorpay"
                 : o.paymentMethod}{" "}

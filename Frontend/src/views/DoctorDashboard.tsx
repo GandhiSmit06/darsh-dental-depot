@@ -29,8 +29,8 @@ import {
   Clock,
   Sparkles,
   RefreshCw,
-  CreditCard,
   Banknote,
+  CreditCard,
   ShieldCheck,
   Building,
   QrCode,
@@ -46,7 +46,8 @@ import { StatCard, StatusBadge } from "@/components/dashboard/widgets";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { PaymentPicker } from "@/components/dashboard/PaymentPicker";
+import { checkoutTerms, type CheckoutChoice } from "@/lib/delivery-payment";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 
@@ -55,7 +56,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import { ProductCard } from "@/components/site/ProductCard";
 import { toast } from "sonner";
@@ -652,7 +653,8 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
   const [pincode, setPincode] = useState("");
   const [gstin, setGstin] = useState("");
   const online = usePaymentAvailable();
-  const [paymentMethod, setPaymentMethod] = useState<"razorpay" | "cod">("cod");
+  const [choice, setChoice] = useState<CheckoutChoice>("cash");
+  const { paymentMethod, collection } = checkoutTerms(choice);
   const [deliveryNotes, setDeliveryNotes] = useState("");
 
   useEffect(() => {
@@ -696,6 +698,7 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
       const res = await doctorApi.placeOrder({
         address: {
           clinicName: clinicName.trim() || undefined,
+          collection,
           contactName: contactName.trim() || undefined,
           contactPhone: contactPhone.trim(),
           street: streetAddress.trim(),
@@ -721,7 +724,9 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
 
       // 2. If Cash on Delivery
       if (paymentMethod === "cod") {
-        toast.success(`🎉 Order ${res.data.orderId} confirmed with Pay on Delivery!`);
+        toast.success(
+          `🎉 Order ${res.data.orderId} confirmed. Pay by ${collection === "upi" ? "UPI" : "cash"} on delivery.`,
+        );
         mutate([]);
         setShowCheckoutModal(false);
         if (onNavigateToOrders) onNavigateToOrders();
@@ -908,212 +913,174 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
       )}
 
       {/* ── Checkout & Address Dialog ── */}
-      <Dialog open={showCheckoutModal} onOpenChange={setShowCheckoutModal}>
-        <DialogContent className="max-w-lg rounded-3xl border border-border/80 dark:border-white/10 dark:bg-background shadow-xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="text-xl font-bold font-heading flex items-center gap-2 text-foreground">
-              <Truck className="h-5 w-5 text-primary dark:text-primary" />
-              Clinic Delivery Details
+      <Dialog
+        open={showCheckoutModal}
+        onOpenChange={(open) => {
+          if (!isCheckingOut) setShowCheckoutModal(open);
+        }}
+      >
+        <DialogContent
+          className="depot-checkout w-[min(96vw,40rem)] max-w-none gap-0 p-0 overflow-hidden rounded-3xl sm:rounded-3xl"
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            e.currentTarget instanceof HTMLElement && e.currentTarget.focus();
+          }}
+        >
+          <DialogHeader className="checkout-head text-left">
+            <DialogTitle className="flex items-center gap-3 text-xl font-heading">
+              <span className="choice-icon">
+                <Truck size={22} />
+              </span>
+              Clinic checkout
             </DialogTitle>
+            <DialogDescription>Vadodara delivery · GST included</DialogDescription>
           </DialogHeader>
-
-          <div className="space-y-4 py-2">
-            {/* Step 1: Delivery Address */}
-            <div className="space-y-3 p-4 rounded-2xl bg-muted/40 dark:bg-muted border border-border/70 dark:border-white/10">
-              <div className="flex items-center gap-2">
-                <MapPin className="h-4 w-4 text-primary dark:text-primary" />
-                <span className="font-bold text-sm text-foreground">
-                  1. Delivery Address (Vadodara Clinic)
-                </span>
-              </div>
-
-              <label className="block text-sm">
-                Doctor or billing contact
-                <Input
-                  value={contactName}
-                  onChange={(e) => setContactName(e.target.value)}
-                  placeholder="Name for this order"
-                />
-              </label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground dark:text-muted-foreground">
-                    Clinic / Hospital Name
-                  </Label>
-                  <Input
-                    value={clinicName}
-                    onChange={(e) => setClinicName(e.target.value)}
-                    placeholder="e.g. Smile Dental Clinic"
-                    className="h-9 text-xs rounded-xl dark:bg-card dark:border-white/10 dark:text-foreground"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground dark:text-muted-foreground">
-                    Contact Mobile Number *
-                  </Label>
-                  <Input
-                    value={contactPhone}
-                    onChange={(e) => setContactPhone(e.target.value)}
-                    placeholder="+91 98765 43210"
-                    className="h-9 text-xs rounded-xl dark:bg-card dark:border-white/10 dark:text-foreground"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <Label className="text-xs text-muted-foreground dark:text-muted-foreground">
-                  Street / Complex / Shop Address *
-                </Label>
-                <Input
-                  value={streetAddress}
-                  onChange={(e) => setStreetAddress(e.target.value)}
-                  placeholder="e.g. 2nd Floor, Vraj Vihar Complex, Shiyabaug"
-                  className="h-9 text-xs rounded-xl dark:bg-card dark:border-white/10 dark:text-foreground"
-                />
-              </div>
-
-              <label className="block text-sm">
-                Clinic GSTIN (optional)
-                <Input
-                  maxLength={15}
-                  value={gstin}
-                  placeholder="15 characters"
-                  onChange={(e) => setGstin(e.target.value.trim().toUpperCase())}
-                />
-              </label>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="space-y-1 sm:col-span-2">
-                  <Label className="text-xs text-muted-foreground dark:text-muted-foreground">
-                    Landmark
-                  </Label>
-                  <Input
-                    value={landmark}
-                    onChange={(e) => setLandmark(e.target.value)}
-                    placeholder="e.g. Near Char Rasta"
-                    className="h-9 text-xs rounded-xl dark:bg-card dark:border-white/10 dark:text-foreground"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground dark:text-muted-foreground">
+          <div className="checkout-scroll">
+            <fieldset disabled={isCheckingOut} className="min-w-0 space-y-5">
+              <section>
+                <h3 className="mb-3 flex gap-2 items-center font-heading font-semibold">
+                  <MapPin size={18} />
+                  Delivery details
+                </h3>
+                <div className="checkout-fields">
+                  <label>
+                    Doctor or billing contact
+                    <Input
+                      autoComplete="name"
+                      value={contactName}
+                      onChange={(e) => setContactName(e.target.value)}
+                      placeholder="Full name"
+                    />
+                  </label>
+                  <label>
+                    Clinic or hospital
+                    <Input
+                      autoComplete="organization"
+                      value={clinicName}
+                      onChange={(e) => setClinicName(e.target.value)}
+                      placeholder="Clinic name"
+                    />
+                  </label>
+                  <label>
+                    Mobile number *
+                    <Input
+                      required
+                      type="tel"
+                      autoComplete="tel"
+                      value={contactPhone}
+                      onChange={(e) => setContactPhone(e.target.value)}
+                      placeholder="10-digit number"
+                    />
+                  </label>
+                  <label>
                     PIN code *
-                  </Label>
-                  <Input
-                    value={pincode}
-                    onChange={(e) => setPincode(e.target.value)}
-                    inputMode="numeric"
-                    maxLength={6}
-                    placeholder="6 digits"
-                    className="h-9 text-xs rounded-xl dark:bg-card dark:border-white/10 dark:text-foreground"
-                  />
+                    <Input
+                      required
+                      autoComplete="postal-code"
+                      value={pincode}
+                      onChange={(e) => setPincode(e.target.value)}
+                      inputMode="numeric"
+                      maxLength={6}
+                      placeholder="6 digits"
+                    />
+                  </label>
+                  <label className="col-span-full">
+                    Clinic address *
+                    <textarea
+                      required
+                      autoComplete="street-address"
+                      rows={2}
+                      value={streetAddress}
+                      onChange={(e) => setStreetAddress(e.target.value)}
+                      placeholder="Floor, building, street and area"
+                    />
+                  </label>
+                  <label>
+                    Landmark
+                    <Input
+                      value={landmark}
+                      onChange={(e) => setLandmark(e.target.value)}
+                      placeholder="Nearby landmark"
+                    />
+                  </label>
+                  <label>
+                    GSTIN (optional)
+                    <Input
+                      value={gstin}
+                      maxLength={15}
+                      onChange={(e) => setGstin(e.target.value.trim().toUpperCase())}
+                      placeholder="15 characters"
+                    />
+                  </label>
+                  <label className="col-span-full">
+                    Delivery instructions (optional)
+                    <Input
+                      value={deliveryNotes}
+                      onChange={(e) => setDeliveryNotes(e.target.value)}
+                      placeholder="e.g. Call when you arrive"
+                    />
+                  </label>
                 </div>
-              </div>
-
-              <div className="space-y-1">
-                <Label className="text-xs text-muted-foreground dark:text-muted-foreground">
-                  Special Instructions (Optional)
-                </Label>
-                <Input
-                  value={deliveryNotes}
-                  onChange={(e) => setDeliveryNotes(e.target.value)}
-                  placeholder="e.g. Deliver before lunch break / Call doctor upon arrival"
-                  className="h-9 text-xs rounded-xl dark:bg-card dark:border-white/10 dark:text-foreground"
-                />
-              </div>
-            </div>
-
-            {/* Step 2: Payment Method */}
-            <div className="space-y-3.5 p-4 rounded-2xl bg-muted/30 dark:bg-muted border border-border/70 dark:border-white/10">
-              <div className="flex items-center gap-2">
-                <CreditCard className="h-4 w-4 text-primary dark:text-primary" />
-                <span className="font-bold text-sm text-foreground">2. Select Payment Method</span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {online && (
-                  <button
-                    type="button"
-                    aria-pressed={paymentMethod === "razorpay"}
-                    onClick={() => setPaymentMethod("razorpay")}
-                    className={`p-3.5 rounded-2xl border-2 cursor-pointer transition-all ${
-                      paymentMethod === "razorpay"
-                        ? "border-primary dark:border-primary bg-primary/5 dark:bg-primary/10 shadow-xs"
-                        : "border-border/80 dark:border-white/10 bg-card dark:bg-card hover:border-primary/40 dark:hover:border-primary/40"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between mb-1.5">
-                      <div className="flex items-center gap-2">
-                        <CreditCard className="h-4 w-4 text-primary dark:text-primary" />
-                        <span className="font-bold text-xs text-foreground">Razorpay Online</span>
-                      </div>
-                      {paymentMethod === "razorpay" && (
-                        <span className="h-2 w-2 rounded-full bg-primary dark:bg-primary" />
-                      )}
-                    </div>
-                    <p className="text-[11px] text-muted-foreground dark:text-muted-foreground">
-                      UPI, Cards & NetBanking
-                    </p>
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  aria-pressed={paymentMethod === "cod"}
-                  onClick={() => setPaymentMethod("cod")}
-                  className={`p-3.5 rounded-2xl border-2 cursor-pointer transition-all ${
-                    paymentMethod === "cod"
-                      ? "border-primary dark:border-primary bg-primary/5 dark:bg-primary/10 shadow-xs"
-                      : "border-border/80 dark:border-white/10 bg-card dark:bg-card hover:border-primary/40 dark:hover:border-primary/40"
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-1.5">
-                    <div className="flex items-center gap-2">
-                      <Banknote className="h-4 w-4 text-emerald-800 dark:text-primary" />
-                      <span className="font-bold text-xs text-foreground">Pay on Delivery</span>
-                    </div>
-                    {paymentMethod === "cod" && (
-                      <span className="h-2 w-2 rounded-full bg-primary dark:bg-primary" />
-                    )}
-                  </div>
-                  <p className="text-[11px] text-muted-foreground dark:text-muted-foreground">
-                    Pay the depot when your order arrives
-                  </p>
-                </button>
-              </div>
-            </div>
+              </section>
+              <PaymentPicker choice={choice} online={online} onChange={setChoice} />
+            </fieldset>
           </div>
-
-          <DialogFooter className="gap-2 sm:gap-0">
-            <Button
-              variant="outline"
-              onClick={() => setShowCheckoutModal(false)}
-              disabled={isCheckingOut}
-              className="rounded-xl dark:border-white/10 dark:bg-muted dark:text-foreground"
-            >
-              Cancel
-            </Button>
+          <div className="checkout-actions">
+            <div aria-live="polite">
+              <button
+                type="button"
+                className="block cursor-pointer text-xs text-primary underline underline-offset-4 mb-1"
+                aria-label={`Change payment method, currently ${choice === "razorpay" ? "online" : choice === "upi" ? "UPI on delivery" : "cash on delivery"}`}
+                disabled={isCheckingOut}
+                onClick={(e) => {
+                  const input = e.currentTarget
+                    .closest("[role=dialog]")
+                    ?.querySelector<HTMLInputElement>("input[name=payment]:checked");
+                  input?.focus({ preventScroll: true });
+                  input
+                    ?.closest("fieldset")
+                    ?.scrollIntoView({
+                      block: "center",
+                      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+                        ? "instant"
+                        : "smooth",
+                    });
+                }}
+              >
+                {choice === "razorpay"
+                  ? "Pay online"
+                  : choice === "upi"
+                    ? "UPI on delivery"
+                    : "Cash on delivery"}
+              </button>
+              <strong className="text-xl tabular-nums">
+                ₹
+                {total.toLocaleString("en-IN", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+              </strong>
+            </div>
             <Button
               disabled={isCheckingOut}
               onClick={handleProcessOrder}
-              className="rounded-2xl font-bold gap-2 w-full h-12 text-sm bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-[#12A488]/20 flex items-center justify-center transition-colors"
+              className="rounded-full h-12 px-5 font-semibold"
             >
               {isCheckingOut ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Processing...
+                  <Loader2 className="animate-spin" />
+                  Processing…
                 </>
-              ) : paymentMethod === "razorpay" ? (
+              ) : choice === "razorpay" ? (
                 <>
-                  <CreditCard className="h-4 w-4" />
-                  Pay ₹{total.toFixed(2)} via Razorpay
+                  <CreditCard />
+                  Pay online
                 </>
               ) : (
-                <>
-                  <Banknote className="h-4 w-4" />
-                  Confirm Pay on Delivery Order
-                </>
+                <>{choice === "upi" ? <QrCode /> : <Banknote />}Place order</>
               )}
             </Button>
-          </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

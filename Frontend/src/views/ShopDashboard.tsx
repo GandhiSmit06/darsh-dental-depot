@@ -1,4 +1,5 @@
 "use client";
+import { deliveryLabel } from "@/lib/delivery-payment";
 import { QuietBell } from "@/components/dashboard/QuietBell";
 import dynamic from "next/dynamic";
 import { BookOpen } from "lucide-react";
@@ -1275,6 +1276,8 @@ export function OrdersSection({ search: external }: { search?: string }) {
       !confirm(
         "Confirm that the depot received ₹" +
           order.total.toFixed(2) +
+          " via " +
+          deliveryLabel(order) +
           " for " +
           order.orderId +
           "? This records payment in full.",
@@ -1343,6 +1346,7 @@ export function OrdersSection({ search: external }: { search?: string }) {
                   city: orderObj.shippingAddress?.city,
                   status: newStatus,
                   paymentMethod: orderObj.paymentMethod,
+                  collection: orderObj.shippingAddress?.collection,
                   paymentStatus: orderObj.paymentStatus,
                   totalAmount: orderObj.total,
                   items: orderObj.items,
@@ -1467,14 +1471,14 @@ export function OrdersSection({ search: external }: { search?: string }) {
 
         <Card className="p-4 rounded-2xl border border-emerald-500/20 bg-emerald-500/5 shadow-2xs space-y-1.5">
           <div className="flex items-center justify-between text-xs text-emerald-700 dark:text-emerald-400 font-semibold">
-            <span>Pay on Delivery (COD)</span>
+            <span>Pay on delivery</span>
             <Banknote className="h-4 w-4 text-emerald-600" />
           </div>
           <div className="text-2xl font-extrabold font-heading text-emerald-800 dark:text-emerald-300">
             ₹{codRevenue.toLocaleString("en-IN")}
           </div>
           <div className="text-[11px] text-emerald-700/80 dark:text-emerald-400">
-            <span className="font-bold">{codOrders.length}</span> COD clinic package
+            <span className="font-bold">{codOrders.length}</span> delivery order
             {codOrders.length !== 1 ? "s" : ""}
           </div>
         </Card>
@@ -1546,7 +1550,7 @@ export function OrdersSection({ search: external }: { search?: string }) {
                       disabled={updatingId === o._id}
                       onClick={() => void collect(o)}
                     >
-                      Record payment
+                      Record {o.shippingAddress?.collection === "upi" ? "UPI" : "cash"} payment
                     </Button>
                   )}
                 {!["delivered", "cancelled"].includes(o.status) && (
@@ -1598,6 +1602,7 @@ export function OrdersSection({ search: external }: { search?: string }) {
                         city: o.shippingAddress?.city,
                         status: o.status,
                         paymentMethod: o.paymentMethod,
+                        collection: o.shippingAddress?.collection,
                         paymentStatus: o.paymentStatus,
                         totalAmount: o.total,
                         items: o.items,

@@ -243,6 +243,23 @@ export async function getBooks() {
       "id,number,day,kind,party,reference,method,total,tax,net,cost,parent,address,gstin,note",
     );
     web = await pages<Bill>("book_web", "*");
+    // Older book_web views report all delivery payments as cash. Read only
+    // the IDs of UPI receipts, in batches, without fetching clinic addresses.
+    const receipts = web.filter((w) => w.method === "cash" && w.paid_day);
+    for (let i = 0; i < receipts.length; i += 80) {
+      const batch = receipts.slice(i, i + 80);
+      const { data, error } = await supabase
+        .from("orders")
+        .select("id")
+        .in(
+          "id",
+          batch.map((w) => w.id),
+        )
+        .eq("shipping_address->>collection", "upi");
+      if (error) throw error;
+      const ids = new Set(data.map((row) => row.id));
+      for (const w of batch) if (ids.has(w.id)) w.method = "upi";
+    }
   } catch (error) {
     if (!["PGRST205", "42P01"].includes((error as { code: string }).code)) throw error;
     ready = false;
@@ -266,7 +283,12 @@ export async function getBooks() {
         net: o.total - (o.taxAmount || 0),
         tax: o.taxAmount || 0,
         cost: null,
-        method: o.paymentMethod === "cod" ? "cash" : "bank",
+        method:
+          o.paymentMethod === "cod"
+            ? o.shippingAddress?.collection === "upi"
+              ? "upi"
+              : "cash"
+            : "bank",
         kind: "web",
         address: "",
         gstin: "",

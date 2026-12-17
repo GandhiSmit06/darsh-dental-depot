@@ -174,6 +174,7 @@ export interface DoctorOrderHistoryItem {
   invoiceNumber?: string;
   invoiceDate?: string;
   shippingAddress?: {
+    collection?: "upi" | "cash";
     gstin?: string;
     clinicName?: string;
     contactName?: string;
@@ -190,6 +191,7 @@ export interface DoctorOrderHistoryItem {
 export interface PlaceOrderPayload {
   reviewedItems: DoctorCartItem[];
   address: {
+    collection?: "upi" | "cash";
     gstin?: string;
     clinicName?: string;
     contactName?: string;
@@ -268,6 +270,7 @@ export interface ShopOrder {
   invoiceNumber?: string;
   invoiceDate?: string;
   shippingAddress?: {
+    collection?: "upi" | "cash";
     contactName?: string;
     clinicName?: string;
     landmark?: string;

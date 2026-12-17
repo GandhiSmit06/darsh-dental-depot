@@ -1,0 +1,26 @@
+begin;
+do $$declare d uuid; o uuid; alt uuid; mid uuid:=gen_random_uuid(); t timestamptz;
+begin
+select id into strict d from public.profiles where role='doctor' and is_active limit 1;
+select id into strict alt from public.profiles where role='doctor' and is_active and id<>d limit 1;
+select id into strict o from public.profiles where role='shop_owner' and is_active limit 1;
+perform set_config('request.jwt.claim.sub',d::text,true);
+set local role authenticated;
+insert into public.depot_messages(id,doctor_id,kind,body) values(mid,d,'text','test');
+insert into public.depot_stars(message_id) values(mid);
+if not public.depot_change(mid,'changed',null) or public.depot_change(mid,'stale',null) then raise exception 'edit';end if;
+select edited_at into strict t from public.depot_messages where id=mid;
+perform public.depot_received(array[mid],true);
+perform set_config('request.jwt.claim.sub',alt::text,true);
+if public.depot_change(mid,null,t) then raise exception 'access';end if;
+begin insert into public.depot_stars(message_id) values(mid);raise exception 'star access';exception when insufficient_privilege then null;end;
+perform set_config('request.jwt.claim.sub',o::text,true);
+if exists(select from public.depot_stars where message_id=mid) or public.depot_change(mid,'overwrite',t) or public.depot_change(mid,null,t) then raise exception 'privacy';end if;
+perform public.depot_received(array[mid],false);
+if not exists(select from public.depot_messages where id=mid and read_at is null and delivered_at is not null) then raise exception 'delivery';end if;
+perform public.depot_received(array[mid],true);
+perform set_config('request.jwt.claim.sub',d::text,true);
+if not exists(select from public.depot_messages where id=mid and read_at>=delivered_at) or not public.depot_change(mid,null,t) or public.depot_change(mid,'restore',t) then raise exception 'retraction';end if;
+if exists(select from public.depot_stars where message_id=mid) then raise exception 'star cleanup';end if;
+end $$;
+rollback;

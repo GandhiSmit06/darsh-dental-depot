@@ -1,4 +1,4 @@
-import { Search, Package, Zap, ChevronDown } from "lucide-react";
+import { Star, Search, Package, Zap, ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { productsApi, doctorApi, type ProductResponse } from "@/lib/api";
 import { money } from "@/lib/books";
@@ -60,11 +60,15 @@ export function Shared({ body, doctor }: { body: string; doctor: boolean }) {
   );
 }
 export function Share({
+  starred,
+  toggle,
   write,
   doctor,
   find,
   query,
 }: {
+  starred: boolean;
+  toggle: () => void;
   write: (s: string) => void;
   doctor: boolean;
   find: (v: string) => void;
@@ -82,6 +86,16 @@ export function Share({
       <summary>
         <Search /> Search <Package /> Products <Zap /> Quick replies <ChevronDown />
       </summary>
+      <button
+        aria-pressed={starred}
+        onClick={(e) => {
+          toggle();
+          e.currentTarget.closest("details")!.open = false;
+        }}
+      >
+        <Star />
+        {starred ? "Show all messages" : "Starred messages"}
+      </button>
       <input
         type="search"
         aria-label="Search loaded messages"

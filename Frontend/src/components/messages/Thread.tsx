@@ -4,7 +4,7 @@ import { VoiceNote } from "./VoiceNote";
 import {
   CornerUpLeft,
   SmilePlus,
-  Copy,
+  Star,
   ArrowDown,
   Clock3,
   CheckCheck,
@@ -21,7 +21,12 @@ import { Shared, Share } from "./Share";
 import { EmojiPicker } from "./EmojiPicker";
 import { supabase } from "@/lib/supabase";
 type Media = { kind: "audio" | "image" | "pdf"; blob: Blob };
-type Msg = {
+import { MessageActions } from "./MessageActions";
+export type Msg = {
+  depot_stars?: { actor: string }[];
+  delivered_at?: string | null;
+  edited_at?: string | null;
+  deleted_at?: string | null;
   depot_reactions?: { actor: string; symbol: string }[];
   id: string;
   sender_id: string;
@@ -119,6 +124,12 @@ export function Thread({
     [limit, more] = useState(40),
     [older, setOlder] = useState(false),
     [loaded, ready] = useState(false);
+  const [stars, filterStars] = useState(false);
+  const held = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  function cancelHold() {
+    clearTimeout(held.current);
+  }
+  useEffect(() => () => cancelHold(), []);
   const [query, find] = useState("");
   const [text, setText] = useState(draft),
     [media, attach] = useState<Media>(),
@@ -199,7 +210,11 @@ export function Thread({
     async function read() {
       const { data, error } = await supabase
         .from("depot_messages")
-        .select("*,depot_reactions(actor,symbol)")
+        .select(
+          stars
+            ? "*,depot_reactions(actor,symbol),depot_stars!inner(actor)"
+            : "*,depot_reactions(actor,symbol),depot_stars(actor)",
+        )
         .eq("doctor_id", id)
         .order("created_at", { ascending: false })
         .order("id", { ascending: false })
@@ -228,36 +243,50 @@ export function Thread({
           (m, i) =>
             m.id === page[i].id &&
             m.read_at === page[i].read_at &&
+            m.delivered_at === page[i].delivered_at &&
+            m.deleted_at === page[i].deleted_at &&
+            m.edited_at === page[i].edited_at &&
+            m.depot_stars?.length === page[i].depot_stars?.length &&
             JSON.stringify(m.depot_reactions) === JSON.stringify(page[i].depot_reactions),
         )
           ? prev
           : page,
       );
       ready(true);
-      const unread = page.filter((m) => !m.read_at && m.sender_id !== uid);
-      if (
-        unread.length &&
-        bottom.current &&
-        !document.hidden &&
-        !interrupt &&
-        !list.current?.parentElement?.querySelector(".dm-extras[open]")
-      ) {
-        const result = await supabase
-          .from("depot_messages")
-          .update({ read_at: new Date().toISOString() })
-          .in(
-            "id",
-            unread.map((m) => m.id),
-          )
-          .is("read_at", null);
-        if (!result.error) refresh();
-      }
+      const delivered = page.filter((m) => m.sender_id !== uid && !m.read_at && !m.delivered_at);
+      if (delivered.length)
+        await supabase.rpc("depot_received", { targets: delivered.map((m) => m.id), seen: false });
     }
     void read();
     return () => {
       active = false;
     };
-  }, [revision, id, uid, limit, refresh, interrupt, activity]);
+  }, [revision, id, uid, limit, refresh, interrupt, activity, stars]);
+  useEffect(() => {
+    const root = list.current;
+    if (!root || interrupt || reacting) return;
+    const unread = new Set(rows.filter((m) => m.sender_id !== uid && !m.read_at).map((m) => m.id));
+    if (!unread.size) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (document.hidden) return;
+        const targets = entries
+          .filter((e) => e.isIntersecting && e.intersectionRect.height >= 1)
+          .map((e) => (e.target as HTMLElement).dataset.mid!)
+          .filter((mid) => unread.delete(mid));
+        if (targets.length)
+          void supabase.rpc("depot_received", { targets, seen: true }).then(({ error }) => {
+            if (!error) refresh();
+          });
+      },
+      { root, threshold: [0, 0.01] },
+    );
+    root.querySelectorAll<HTMLElement>("article[data-mid]").forEach((node) => {
+      if (unread.has(node.dataset.mid!)) observer.observe(node);
+    });
+    return () => observer.disconnect();
+  }, [rows, uid, refresh, interrupt, reacting, query, revision]);
+
   const tail = useRef<string | null>(null);
   useLayoutEffect(() => {
     const input = field.current;
@@ -311,6 +340,19 @@ export function Thread({
     resize.observe(el);
     return () => resize.disconnect();
   }, []);
+  function switchView(next: boolean) {
+    filterStars(next);
+    setRows([]);
+    ready(false);
+    setOlder(false);
+    more(40);
+    find("");
+    notify(0);
+    last.current = null;
+    tail.current = null;
+    bottom.current = true;
+    anchor.current = 0;
+  }
   function stop(discard = false) {
     generation.current++;
     const r = record.current;
@@ -398,6 +440,7 @@ export function Thread({
   }
   async function submit() {
     if (sending || (!media && !text.trim())) return;
+    if (stars) switchView(false);
     send(true);
     react("");
     warn("");
@@ -455,12 +498,25 @@ export function Thread({
   const visible = (
     optimistic && !rows.some((m) => m.id === optimistic.id) ? [...rows, optimistic] : rows
   ).filter((m) => !query || m.body.toLowerCase().includes(query.toLowerCase()));
-  const selected = rows.find((m) => m.id === reacting);
+  const selected = rows.find((m) => m.id === reacting && !m.deleted_at);
   const canReply = !media && !sending && elapsed < 0;
   return (
     <>
       {!media && elapsed < 0 && (
-        <Share query={query} find={find} doctor={uid === id} write={write} />
+        <Share
+          starred={stars}
+          toggle={() => switchView(!stars)}
+          query={query}
+          find={find}
+          doctor={uid === id}
+          write={write}
+        />
+      )}
+      {stars && (
+        <button className="dm-starbar" onClick={() => switchView(false)}>
+          <Star fill="currentColor" />
+          Starred messages · Show all <X />
+        </button>
       )}
       <div
         ref={list}
@@ -490,7 +546,13 @@ export function Thread({
         {loaded && !rows.length && !optimistic && (
           <div className="dm-empty">
             <Send />
-            <strong>Start a conversation</strong>Ask about stock, an order or a delivery.
+            {stars ? (
+              "No starred messages in this chat. Hold a message to star it."
+            ) : (
+              <>
+                <strong>Start a conversation</strong>Ask about stock, an order or a delivery.
+              </>
+            )}
           </div>
         )}
         {query && !visible.length && <p className="dm-day">No matches in loaded messages</p>}
@@ -521,21 +583,36 @@ export function Thread({
               <article
                 className={(mine ? "dm-mine " : "") + (grouped ? "dm-grouped" : "")}
                 data-mid={m.id}
+                data-selected={reacting === m.id}
+                onContextMenu={(e) => {
+                  if (waiting || m.deleted_at || (e.target as Element).closest("input,audio"))
+                    return;
+                  e.preventDefault();
+                  cancelHold();
+                  gesture.current = null;
+                  react(m.id);
+                }}
                 onPointerDown={(e) => {
+                  cancelHold();
                   if (
-                    !canReply ||
                     waiting ||
-                    e.pointerType !== "touch" ||
+                    m.deleted_at ||
                     !e.isPrimary ||
-                    (e.target as Element).closest("button,input,a,audio")
+                    e.button !== 0 ||
+                    (e.target as Element).closest("input,audio")
                   )
                     return;
+                  held.current = setTimeout(() => {
+                    gesture.current = null;
+                    react(m.id);
+                  }, 480);
                   gesture.current = { x: e.clientX, y: e.clientY, el: e.currentTarget };
                 }}
                 onPointerMove={(e) => {
                   const g = gesture.current;
                   if (!g || g.el !== e.currentTarget) return;
                   const dx = e.clientX - g.x;
+                  if (Math.abs(dx) > 8 || Math.abs(e.clientY - g.y) > 8) cancelHold();
                   if (Math.abs(e.clientY - g.y) > 24) {
                     g.el.style.translate = "";
                     gesture.current = null;
@@ -543,11 +620,14 @@ export function Thread({
                   }
                   if (dx > 8) g.el.style.translate = Math.min(54, dx * 0.75) + "px";
                 }}
+                onPointerLeave={cancelHold}
                 onPointerCancel={(e) => {
+                  cancelHold();
                   gesture.current = null;
                   e.currentTarget.style.translate = "";
                 }}
                 onPointerUp={(e) => {
+                  cancelHold();
                   const g = gesture.current;
                   gesture.current = null;
                   e.currentTarget.style.translate = "";
@@ -555,7 +635,9 @@ export function Thread({
                 }}
               >
                 {quoted && <blockquote>{quoted.slice(2)}</blockquote>}
-                {m.kind === "text" ? (
+                {m.deleted_at ? (
+                  <em>Message deleted</em>
+                ) : m.kind === "text" ? (
                   <div
                     className={
                       /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\uFE0F|\u200D){1,6}$/u.test(
@@ -571,7 +653,7 @@ export function Thread({
                   <Attachment path={m.body} />
                 )}
                 <small>
-                  {!waiting && (
+                  {!waiting && !m.deleted_at && (
                     <button
                       className="dm-reply"
                       aria-label="React to message"
@@ -588,6 +670,8 @@ export function Thread({
                       )}
                     </button>
                   )}
+                  {!!m.depot_stars?.length && <Star aria-label="Starred" fill="currentColor" />}
+                  {m.edited_at && !m.deleted_at && "Edited"}
                   <time dateTime={m.created_at} title={day}>
                     {date.format(stamp)}
                   </time>
@@ -596,6 +680,8 @@ export function Thread({
                       <Clock3 aria-label="Sending" />
                     ) : m.read_at ? (
                       <CheckCheck aria-label="Read" />
+                    ) : m.delivered_at ? (
+                      <CheckCheck aria-label="Delivered" />
                     ) : (
                       <Check aria-label="Sent" />
                     ))}
@@ -606,56 +692,18 @@ export function Thread({
         })}
       </div>
       {selected && (
-        <Dialog.Root
-          open
-          onOpenChange={(open) => {
-            if (!open) react("");
+        <MessageActions
+          key={selected.id}
+          message={selected}
+          uid={uid}
+          close={() => react("")}
+          refresh={() => {
+            reload((n) => n + 1);
+            refresh();
           }}
-        >
-          <Dialog.Overlay className="dm-emoji-shade" />
-          <Dialog.Content className="dm-actions" aria-describedby={undefined}>
-            <Dialog.Title>{excerpt(selected)}</Dialog.Title>
-            <div className="dm-pick">
-              {["👍", "🙏", "❤️", "✅", "😊", "👀"].map((symbol) => (
-                <button
-                  key={symbol}
-                  aria-pressed={selected.depot_reactions?.some(
-                    (r) => r.actor === uid && r.symbol === symbol,
-                  )}
-                  onClick={() => reaction(selected, symbol)}
-                >
-                  {symbol}
-                </button>
-              ))}
-            </div>
-            <div>
-              {canReply && (
-                <button onClick={() => respond(selected)}>
-                  <CornerUpLeft />
-                  Reply
-                </button>
-              )}
-              {selected.kind === "text" && (
-                <button
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(selected.body);
-                    } catch {
-                      warn("Could not copy. Select the message text to copy it.");
-                    }
-                    react("");
-                  }}
-                >
-                  <Copy />
-                  Copy
-                </button>
-              )}
-              <Dialog.Close aria-label="Close actions">
-                <X />
-              </Dialog.Close>
-            </div>
-          </Dialog.Content>
-        </Dialog.Root>
+          reply={canReply ? () => respond(selected) : undefined}
+          reaction={(symbol) => reaction(selected, symbol)}
+        />
       )}
       {unseen > 0 && !query && (
         <button

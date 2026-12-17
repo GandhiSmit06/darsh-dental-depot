@@ -11,6 +11,7 @@ import "./dispatch.css";
 import "@/components/books/books.css";
 import "../../public/site/assets/css/glass.css";
 import "./glass.css";
+import "../../public/site/assets/css/pointer.css";
 
 export const metadata: Metadata = {
   title: "Darsh Dental Depot — Premium Dental Materials Supplier",
@@ -43,6 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <Script src="/photo/search.js" strategy="afterInteractive" />
+        <Script src="/site/assets/js/pointer.js" strategy="afterInteractive" />
         <Providers>{children}</Providers>
       </body>
     </html>

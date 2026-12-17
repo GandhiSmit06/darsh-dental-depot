@@ -37,14 +37,20 @@ export function sitePageHandler(page: SitePage) {
         () => "<script>" + script + "</script>",
       );
     }
-    return new Response(body.replace("<head>", `<head>${preload}<script>${bootScript}</script>`), {
-      headers: {
-        "content-type": "text/html; charset=utf-8",
-        ...(training
-          ? { "X-Robots-Tag": "noindex, nofollow", "Cache-Control": "private, no-store" }
-          : {}),
+    return new Response(
+      body.replace(
+        "<head>",
+        `<head>${preload}<script>${bootScript}</script><link rel="stylesheet" href="/site/assets/css/pointer.css"><script defer src="/site/assets/js/pointer.js"></script>`,
+      ),
+      {
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          ...(training
+            ? { "X-Robots-Tag": "noindex, nofollow", "Cache-Control": "private, no-store" }
+            : {}),
+        },
       },
-    });
+    );
   };
 }
 function previewEnabled(page: SitePage) {

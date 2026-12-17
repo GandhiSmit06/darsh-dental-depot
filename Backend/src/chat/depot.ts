@@ -116,6 +116,15 @@ export function selectPlan(prompt: string, faqs: Faq[], prior = ""): Plan {
     ceiling: limit ? Number(limit[1].replaceAll(",", "")) : undefined,
   };
 }
+// A stock question about a specific SKU is a public catalogue lookup, even
+// when the model mistakes it for the staff-only low-stock report.
+export function resolveStockRoute(plan: Plan, local: Plan, prior: string): Plan {
+  if (local.topic !== "catalogue" || !local.query) return plan;
+  if (plan.topic === "inventory") return { ...local, query: plan.query?.trim() || local.query };
+  if (plan.topic === "catalogue" && prior && local.query === prior)
+    return { ...plan, query: prior };
+  return plan;
+}
 export function lookup(plan: Plan, products: CatalogProduct[] | null, prompt: string): DepotAnswer {
   const query = plan.query?.trim() || "";
   const base = { topic: "catalogue" as const, source: "Shop catalogue", query };

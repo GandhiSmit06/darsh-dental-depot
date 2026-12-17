@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { lookup, info, selectPlan } from "./depot.ts";
+import { resolveStockRoute, lookup, info, selectPlan } from "./depot.ts";
 const items = [
   {
     name: "Alpha Composite XT",
@@ -81,4 +81,23 @@ test("broad store questions and brand listings use only saleable items", () => {
   assert.match(brands.text, /3M, Beta/);
   assert.doesNotMatch(brands.text, /Alpha/);
   assert.equal(find("What categories do you offer?").link, "/products");
+});
+
+test("Gemini inventory misclassification cannot divert customer stock questions to staff alerts", () => {
+  const prior = "DDD-B2";
+  for (const prompt of [
+    "How many are left?",
+    "Is it in stock?",
+    "How many units of Beta Alginate are left?",
+  ]) {
+    const local = selectPlan(prompt, faq, prior);
+    const routed = resolveStockRoute({ topic: "inventory" }, local, prior);
+    assert.equal(routed.topic, "catalogue");
+    assert.equal(lookup(routed, items, prompt).products[0].stock, 4);
+  }
+  assert.equal(
+    resolveStockRoute({ topic: "inventory" }, selectPlan("show low stock", faq, prior), prior)
+      .topic,
+    "inventory",
+  );
 });

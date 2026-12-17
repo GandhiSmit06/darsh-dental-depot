@@ -2,6 +2,7 @@
 import { useEffect, useState, useRef, useLayoutEffect } from "react";
 import { CheckCheck, Check, Mic, Send, ImagePlus, Square, X, LoaderCircle } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
+import { EmojiPicker } from "./EmojiPicker";
 import { supabase } from "@/lib/supabase";
 type Media = { kind: "audio" | "image"; blob: Blob };
 type Msg = {
@@ -75,6 +76,7 @@ export function Thread({
   recording: (v: boolean) => void;
   interrupt: boolean;
 }) {
+  const field = useRef<HTMLTextAreaElement>(null);
   const [rows, setRows] = useState<Msg[]>([]),
     [limit, more] = useState(40),
     [older, setOlder] = useState(false),
@@ -339,7 +341,16 @@ export function Thread({
                 >
                   <ImagePlus />
                 </button>
+                <EmojiPicker
+                  field={field}
+                  disabled={sending}
+                  change={(value) => {
+                    setText(value);
+                    pending.current = "";
+                  }}
+                />
                 <textarea
+                  ref={field}
                   rows={1}
                   maxLength={2000}
                   placeholder="Message…"

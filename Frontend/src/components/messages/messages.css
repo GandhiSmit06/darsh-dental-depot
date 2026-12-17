@@ -419,3 +419,64 @@
     }
   }
 }
+
+.dm-panel section {
+  position: relative;
+}
+.dm-emoji-shade {
+  position: absolute;
+  inset: 0;
+  background: #071b2026;
+  z-index: 2;
+}
+.dm-emoji {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  z-index: 3;
+  width: min(330px, calc(100% - 20px));
+  max-height: calc(100% - 20px);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  padding: 12px;
+  background: var(--card);
+  box-shadow: 0 12px 40px #071b2030;
+}
+.dm-emoji > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+}
+.dm-emoji h2 {
+  font-size: 17px;
+  font-weight: 750;
+  padding-left: 6px;
+}
+.dm-emoji button {
+  padding: 8px;
+  font-size: 12px;
+}
+.dm-emoji button[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.dm-emoji > div:nth-child(2) {
+  margin: 8px 0;
+}
+.dm-emoji .dm-emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.dm-emoji-grid button {
+  background: transparent;
+  font-size: 23px;
+  padding: 0;
+  min-height: 42px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dm-emoji {
+    animation: dm-in 0.16s ease-out;
+  }
+}

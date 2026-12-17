@@ -1,3 +1,4 @@
+import { Settlement } from "./Settlement";
 import { deliveryLabel } from "@/lib/delivery-payment";
 import type { ReactNode } from "react";
 import { Boxes, Package, Truck, CheckCircle2, Ban, Clock3, ChevronDown } from "lucide-react";
@@ -30,10 +31,12 @@ function Photo({ src }: { src?: string }) {
 }
 export function DispatchCard({
   order: o,
+  refresh,
   manage = false,
   autoOpen = false,
   children,
 }: {
+  refresh?: () => void;
   manage?: boolean;
   autoOpen?: boolean;
   order: DoctorOrderHistoryItem | ShopOrder;
@@ -126,6 +129,9 @@ export function DispatchCard({
             </b>
           </span>
         </div>
+        {o.settlement && id && o.status !== "cancelled" && (
+          <Settlement order={o} id={id} staff={staff} refresh={refresh} />
+        )}
         {o.paymentId && <small>Payment ID · {o.paymentId}</small>}
         {o.status === "shipped" && id && o.dispatchVersion && (
           <Tracking

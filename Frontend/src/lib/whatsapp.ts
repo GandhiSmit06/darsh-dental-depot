@@ -10,6 +10,7 @@ export interface WhatsAppOrderData {
   status: string;
   paymentMethod?: string;
   collection?: string;
+  plan?: string;
   paymentStatus?: string;
   totalAmount: number;
   items?: Array<{
@@ -50,7 +51,9 @@ export function buildDispatchWhatsAppMessage(order: WhatsAppOrderData): string {
   const statusLabel = formatStatusLabel(order.status);
   const paymentInfo =
     order.paymentMethod?.toLowerCase() === "cod"
-      ? `${order.collection === "upi" ? "UPI" : "Cash"} on delivery (${order.paymentStatus === "paid" ? "Paid" : "Pending"})`
+      ? order.plan
+        ? (order.plan === "later" ? "Pay later" : "Direct UPI") + " · " + order.paymentStatus
+        : `${order.collection === "upi" ? "UPI" : "Cash"} on delivery (${order.paymentStatus === "paid" ? "Paid" : "Pending"})`
       : `Online Payment (${order.paymentStatus === "paid" ? "✅ Paid" : "⏳ Pending"})`;
 
   let itemsList = "";

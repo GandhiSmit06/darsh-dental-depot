@@ -1,4 +1,4 @@
-import { Banknote, Check, CreditCard, QrCode } from "lucide-react";
+import { CalendarClock, Smartphone, Banknote, Check, CreditCard, QrCode } from "lucide-react";
 import type { CheckoutChoice } from "@/lib/delivery-payment";
 
 const methods = [
@@ -15,6 +15,19 @@ const methods = [
     icon: QrCode,
   },
   {
+    id: "direct",
+    title: "Direct UPI",
+    detail:
+      "Pay the depot after placing your order. Submit the reference for verification before dispatch.",
+    icon: Smartphone,
+  },
+  {
+    id: "later",
+    title: "Pay later",
+    detail: "Request 4 days from delivery. One open bill per account, subject to shop approval.",
+    icon: CalendarClock,
+  },
+  {
     id: "razorpay",
     title: "Pay online",
     detail: "Choose an available UPI app, card or bank in Razorpay.",
@@ -25,10 +38,12 @@ const methods = [
 export function PaymentPicker({
   choice,
   online,
+  direct,
   onChange,
 }: {
   choice: CheckoutChoice;
   online: boolean;
+  direct: boolean;
   onChange: (id: CheckoutChoice) => void;
 }) {
   return (
@@ -39,7 +54,7 @@ export function PaymentPicker({
       </legend>
       <div className="grid gap-2">
         {methods
-          .filter((m) => online || m.id !== "razorpay")
+          .filter((m) => (online || m.id !== "razorpay") && (direct || m.id !== "direct"))
           .map(({ id, title, detail, icon: Icon }) => (
             <label key={id} className="depot-choice" data-selected={id === choice}>
               <input

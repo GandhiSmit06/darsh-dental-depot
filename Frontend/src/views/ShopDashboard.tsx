@@ -1,4 +1,5 @@
 "use client";
+import { PayeeSetup } from "@/components/dashboard/Settlement";
 import { deliveryLabel } from "@/lib/delivery-payment";
 import { QuietBell } from "@/components/dashboard/QuietBell";
 import dynamic from "next/dynamic";
@@ -1305,7 +1306,7 @@ export function OrdersSection({ search: external }: { search?: string }) {
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [selectedInvoiceOrder, setSelectedInvoiceOrder] = useState<InvoiceOrderData | null>(null);
   const [paymentFilter, setPaymentFilter] = useState<
-    "all" | "razorpay" | "cod" | "paid" | "pending" | "shipped"
+    "all" | "razorpay" | "cod" | "review" | "paid" | "pending" | "shipped"
   >("all");
 
   // Real-time live polling every 10 seconds (silent background refresh)
@@ -1347,6 +1348,7 @@ export function OrdersSection({ search: external }: { search?: string }) {
                   status: newStatus,
                   paymentMethod: orderObj.paymentMethod,
                   collection: orderObj.shippingAddress?.collection,
+                  plan: orderObj.settlement?.plan,
                   paymentStatus: orderObj.paymentStatus,
                   totalAmount: orderObj.total,
                   items: orderObj.items,
@@ -1369,7 +1371,9 @@ export function OrdersSection({ search: external }: { search?: string }) {
   // Real-time payment metrics calculation
   const totalOrdersCount = allOrders.length;
   const razorpayOrders = allOrders.filter((o) => o.paymentMethod?.toLowerCase() === "razorpay");
-  const codOrders = allOrders.filter((o) => o.paymentMethod?.toLowerCase() === "cod");
+  const codOrders = allOrders.filter(
+    (o) => o.paymentMethod?.toLowerCase() === "cod" && !o.settlement,
+  );
   const paidOrders = allOrders.filter((o) => o.paymentStatus?.toLowerCase() === "paid");
   const pendingPaymentOrders = allOrders.filter(
     (o) => o.status !== "cancelled" && o.paymentStatus?.toLowerCase() === "pending",
@@ -1389,7 +1393,9 @@ export function OrdersSection({ search: external }: { search?: string }) {
   const filteredOrders = allOrders.filter((o) => {
     if (paymentFilter === "shipped" && o.status !== "shipped") return false;
     if (paymentFilter === "razorpay" && o.paymentMethod?.toLowerCase() !== "razorpay") return false;
-    if (paymentFilter === "cod" && o.paymentMethod?.toLowerCase() !== "cod") return false;
+    if (paymentFilter === "review" && !o.settlement) return false;
+    if (paymentFilter === "cod" && (o.settlement || o.paymentMethod?.toLowerCase() !== "cod"))
+      return false;
     if (paymentFilter === "paid" && o.paymentStatus?.toLowerCase() !== "paid") return false;
     if (
       paymentFilter === "pending" &&
@@ -1428,6 +1434,7 @@ export function OrdersSection({ search: external }: { search?: string }) {
         </Button>
       </SectionBanner>
 
+      <PayeeSetup />
       {external === undefined && (
         <Input
           type="search"
@@ -1506,6 +1513,7 @@ export function OrdersSection({ search: external }: { search?: string }) {
             label: `On the way (${allOrders.filter((o) => o.status === "shipped").length})`,
           },
           { key: "razorpay", label: `Razorpay Online (${razorpayOrders.length})` },
+          { key: "review", label: "Direct UPI & Pay Later" },
           { key: "cod", label: `Pay on Delivery (${codOrders.length})` },
           { key: "paid", label: `Paid (${paidOrders.length})` },
           { key: "pending", label: `Pending (${pendingPaymentOrders.length})` },
@@ -1539,8 +1547,9 @@ export function OrdersSection({ search: external }: { search?: string }) {
         <>
           <div className="dispatch-grid">
             {orderPage.rows.map((o) => (
-              <DispatchCard manage key={o.orderId} order={o}>
-                {o.invoiceNumber &&
+              <DispatchCard refresh={retry} manage key={o.orderId} order={o}>
+                {!o.settlement &&
+                  o.invoiceNumber &&
                   o.paymentMethod === "cod" &&
                   o.status === "delivered" &&
                   o.paymentStatus === "pending" && (
@@ -1568,9 +1577,34 @@ export function OrdersSection({ search: external }: { search?: string }) {
                     <SelectContent>
                       <SelectItem value="pending"> Pending</SelectItem>
                       <SelectItem value="processing"> Packing</SelectItem>
-                      <SelectItem value="shipped"> Out for delivery</SelectItem>
-                      <SelectItem value="delivered"> Delivered</SelectItem>
-                      <SelectItem disabled={o.paymentStatus === "paid"} value="cancelled">
+                      <SelectItem
+                        disabled={
+                          o.settlement?.plan === "direct"
+                            ? o.paymentStatus !== "paid"
+                            : o.settlement?.plan === "later" && !o.settlement.creditAt
+                        }
+                        value="shipped"
+                      >
+                        {" "}
+                        Out for delivery
+                      </SelectItem>
+                      <SelectItem
+                        disabled={
+                          o.settlement?.plan === "direct"
+                            ? o.paymentStatus !== "paid"
+                            : o.settlement?.plan === "later" && !o.settlement.creditAt
+                        }
+                        value="delivered"
+                      >
+                        {" "}
+                        Delivered
+                      </SelectItem>
+                      <SelectItem
+                        disabled={
+                          o.paymentStatus === "paid" || o.settlement?.review === "submitted"
+                        }
+                        value="cancelled"
+                      >
                         Cancelled
                       </SelectItem>
                     </SelectContent>
@@ -1603,6 +1637,7 @@ export function OrdersSection({ search: external }: { search?: string }) {
                         status: o.status,
                         paymentMethod: o.paymentMethod,
                         collection: o.shippingAddress?.collection,
+                        plan: o.settlement?.plan,
                         paymentStatus: o.paymentStatus,
                         totalAmount: o.total,
                         items: o.items,

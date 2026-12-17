@@ -47,7 +47,8 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PaymentPicker } from "@/components/dashboard/PaymentPicker";
-import { checkoutTerms, type CheckoutChoice } from "@/lib/delivery-payment";
+import { usePayee } from "@/components/dashboard/Settlement";
+import { choiceLabels, checkoutTerms, type CheckoutChoice } from "@/lib/delivery-payment";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 
@@ -654,7 +655,8 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
   const [gstin, setGstin] = useState("");
   const online = usePaymentAvailable();
   const [choice, setChoice] = useState<CheckoutChoice>("cash");
-  const { paymentMethod, collection } = checkoutTerms(choice);
+  const payee = usePayee();
+  const { paymentMethod, collection, plan } = checkoutTerms(choice);
   const [deliveryNotes, setDeliveryNotes] = useState("");
 
   useEffect(() => {
@@ -699,6 +701,7 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
         address: {
           clinicName: clinicName.trim() || undefined,
           collection,
+          plan,
           contactName: contactName.trim() || undefined,
           contactPhone: contactPhone.trim(),
           street: streetAddress.trim(),
@@ -725,7 +728,11 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
       // 2. If Cash on Delivery
       if (paymentMethod === "cod") {
         toast.success(
-          `🎉 Order ${res.data.orderId} confirmed. Pay by ${collection === "upi" ? "UPI" : "cash"} on delivery.`,
+          plan === "later"
+            ? "Pay Later requested. Track approval in Orders."
+            : plan === "direct"
+              ? "Order placed. Open Orders to pay and submit your UPI reference."
+              : `🎉 Order ${res.data.orderId} confirmed. Pay by ${collection === "upi" ? "UPI" : "cash"} on delivery.`,
         );
         mutate([]);
         setShowCheckoutModal(false);
@@ -1022,7 +1029,12 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
                   </label>
                 </div>
               </section>
-              <PaymentPicker choice={choice} online={online} onChange={setChoice} />
+              <PaymentPicker
+                direct={!!payee}
+                choice={choice}
+                online={online}
+                onChange={setChoice}
+              />
             </fieldset>
           </div>
           <div className="checkout-actions">
@@ -1030,28 +1042,22 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
               <button
                 type="button"
                 className="block cursor-pointer text-xs text-primary underline underline-offset-4 mb-1"
-                aria-label={`Change payment method, currently ${choice === "razorpay" ? "online" : choice === "upi" ? "UPI on delivery" : "cash on delivery"}`}
+                aria-label={`Change payment method, currently ${choiceLabels[choice]}`}
                 disabled={isCheckingOut}
                 onClick={(e) => {
                   const input = e.currentTarget
                     .closest("[role=dialog]")
                     ?.querySelector<HTMLInputElement>("input[name=payment]:checked");
                   input?.focus({ preventScroll: true });
-                  input
-                    ?.closest("fieldset")
-                    ?.scrollIntoView({
-                      block: "center",
-                      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-                        ? "instant"
-                        : "smooth",
-                    });
+                  input?.closest("fieldset")?.scrollIntoView({
+                    block: "center",
+                    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+                      ? "instant"
+                      : "smooth",
+                  });
                 }}
               >
-                {choice === "razorpay"
-                  ? "Pay online"
-                  : choice === "upi"
-                    ? "UPI on delivery"
-                    : "Cash on delivery"}
+                {choiceLabels[choice]}
               </button>
               <strong className="text-xl tabular-nums">
                 ₹
@@ -1077,7 +1083,14 @@ function CartSection({ onNavigateToOrders }: { onNavigateToOrders?: () => void }
                   Pay online
                 </>
               ) : (
-                <>{choice === "upi" ? <QrCode /> : <Banknote />}Place order</>
+                <>
+                  {choice === "upi" || choice === "direct" ? <QrCode /> : <Banknote />}
+                  {choice === "later"
+                    ? "Request order"
+                    : choice === "direct"
+                      ? "Order & pay"
+                      : "Place order"}
+                </>
               )}
             </Button>
           </div>
@@ -1148,7 +1161,7 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
   const [query, setQuery] = useState("");
 
   const [group, setGroup] = useState("All");
-  const groups = ["All", "On the way", "Preparing", "Delivered", "Cancelled"];
+  const groups = ["All", "Unpaid", "On the way", "Preparing", "Delivered", "Cancelled"];
   const groupFor = (status: string) =>
     status === "shipped"
       ? "On the way"
@@ -1160,7 +1173,9 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
   const records = history.data
     ?.filter(
       (o) =>
-        (group === "All" || groupFor(o.status) === group) &&
+        (group === "All" ||
+          (group === "Unpaid" && o.status !== "cancelled" && o.paymentStatus === "pending") ||
+          groupFor(o.status) === group) &&
         [
           o.orderId,
           o.status,
@@ -1172,7 +1187,12 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
           .toLowerCase()
           .includes(query.trim().toLowerCase()),
     )
-    .sort((a, b) => Number(b.status === "shipped") - Number(a.status === "shipped"));
+    .sort(
+      (a, b) =>
+        Number(!!b.settlement && b.status !== "cancelled" && b.paymentStatus === "pending") -
+          Number(!!a.settlement && a.status !== "cancelled" && a.paymentStatus === "pending") ||
+        Number(b.status === "shipped") - Number(a.status === "shipped"),
+    );
   const orderPage = usePages(
     records ?? [],
     JSON.stringify([query, group]),
@@ -1325,6 +1345,20 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
         </Button>
       </SectionBanner>
 
+      {history.data?.some(
+        (o) => o.settlement && o.paymentStatus === "pending" && o.status !== "cancelled",
+      ) && (
+        <button
+          className="bill-review text-left w-full"
+          onClick={() => {
+            setQuery("");
+            setGroup("Unpaid");
+            document.getElementById("clinicBills")?.scrollIntoView({ block: "center" });
+          }}
+        >
+          <b>View unpaid orders →</b> · Check payment details or submit your UPI reference below.
+        </button>
+      )}
       {/* Current order and cancellation controls */}
       {!invoicesOnly &&
         (activeOrder.loading && !activeOrder.data ? (
@@ -1406,6 +1440,7 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
                     </Button>
 
                     {activeOrder.data.status === "pending" &&
+                      activeOrder.data.settlement?.review !== "submitted" &&
                       activeOrder.data.paymentStatus !== "paid" && (
                         <Button
                           variant="outline"
@@ -1561,6 +1596,7 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
           )
         ))}
 
+      <div id="clinicBills" />
       {/* Order history */}
       <div className="space-y-3 pt-2">
         <Input
@@ -1575,7 +1611,16 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
             <button key={g} aria-pressed={group === g} onClick={() => setGroup(g)}>
               {g}{" "}
               <b>
-                {(history.data || []).filter((o) => g === "All" || groupFor(o.status) === g).length}
+                {
+                  (history.data || []).filter(
+                    (o) =>
+                      g === "All" ||
+                      (g === "Unpaid" &&
+                        o.status !== "cancelled" &&
+                        o.paymentStatus === "pending") ||
+                      groupFor(o.status) === g,
+                  ).length
+                }
               </b>
             </button>
           ))}
@@ -1592,7 +1637,12 @@ function OrdersSection({ invoicesOnly = false }: { invoicesOnly?: boolean }) {
           <>
             <div className="dispatch-grid">
               {orderPage.rows.map((o, index) => (
-                <DispatchCard autoOpen={!invoicesOnly && index === 0} key={o.orderId} order={o}>
+                <DispatchCard
+                  refresh={history.silentRetry}
+                  autoOpen={!invoicesOnly && index === 0}
+                  key={o.orderId}
+                  order={o}
+                >
                   <div className="flex flex-wrap items-center gap-1.5">
                     {online &&
                       o.id &&

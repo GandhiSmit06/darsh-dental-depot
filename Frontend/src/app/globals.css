@@ -895,3 +895,13 @@ html.ddd-seen .neoleaf-loader-overlay {
   .checkout-scroll section,.checkout-scroll fieldset fieldset {animation:alert-enter .23s ease-out both}
   .checkout-scroll fieldset fieldset {animation-delay:.08s}
 }
+
+.bill-review {
+  border:1px solid color-mix(in srgb,var(--primary) 23%,transparent);
+  background:linear-gradient(115deg,color-mix(in srgb,var(--primary) 9%,var(--card)),var(--card));
+  padding:1rem; border-radius:1.25rem; font-size:.88rem; overflow-wrap:anywhere;
+}
+.bill-review :is(input,button,a) {min-width:0;white-space:normal;height:auto;min-height:2.6rem}
+@media (prefers-reduced-motion:no-preference) {
+  .bill-review[open] form,.bill-review svg[role=img] {animation:alert-enter .24s ease-out}
+}

@@ -345,6 +345,67 @@ export const notificationService = {
         });
       }
 
+      // Include outstanding bills even when newer orders push them out of the activity feed.
+      if (user.role === "doctor" || user.role === "shop_owner") {
+        const staff = user.role === "shop_owner";
+        let q = supabase
+          .from("orders")
+          .select(
+            "id,order_number,total_price,pay_plan,credit_at,due_at,review_state,review_at,created_at",
+          )
+          .not("pay_plan", "is", null)
+          .eq("payment_status", "pending")
+          .neq("order_status", "cancelled");
+        if (!staff) q = q.eq("user_id", userId);
+        const { data } = await q;
+        for (const bill of data || []) {
+          const due = Date.parse(bill.due_at);
+          const day = 86400000;
+          const now = Date.now();
+          let title = "",
+            timestamp = Date.parse(bill.created_at);
+          if (bill.review_state === "submitted") {
+            if (!staff) continue;
+            title = "Verify UPI receipt";
+            timestamp = Date.parse(bill.review_at);
+          } else if (!staff && bill.review_state === "rejected") {
+            title = "Check your UPI reference before paying again";
+            timestamp = Date.parse(bill.review_at);
+          } else if (bill.pay_plan === "later" && !bill.credit_at && staff)
+            title = "Pay Later approval requested";
+          else if (due && now >= due - day) {
+            title = now >= due ? "Payment due" : "Payment due in less than a day";
+            timestamp = now >= due ? due : due - day;
+          } else if (!staff && bill.credit_at && !due) {
+            title = "Pay Later approved";
+            timestamp = Date.parse(bill.credit_at);
+          } else if (!staff && bill.pay_plan === "direct") title = "Complete your UPI payment";
+          if (!title) continue;
+          const id = "bill-" + bill.id + "-" + timestamp;
+          notifications.push({
+            id,
+            title,
+            message:
+              bill.order_number +
+              " · ₹" +
+              Number(bill.total_price).toLocaleString("en-IN") +
+              (due
+                ? " · Due " +
+                  new Date(due).toLocaleString("en-IN", {
+                    timeZone: "Asia/Kolkata",
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  }) +
+                  " IST"
+                : ""),
+            time: formatRelativeTime(timestamp),
+            timestamp,
+            type: "payment",
+            isRead: readIds.has(id),
+            actionTab: "orders",
+          });
+        }
+      }
       // Sort all notifications chronologically (newest first)
       notifications.sort((a, b) => b.timestamp - a.timestamp);
 

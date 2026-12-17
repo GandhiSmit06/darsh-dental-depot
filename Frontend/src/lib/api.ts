@@ -158,6 +158,7 @@ export interface DoctorActiveOrder extends DoctorOrderHistoryItem {
 }
 
 export interface DoctorOrderHistoryItem {
+  settlement?: import("./delivery-payment").PaymentReview;
   dispatchVersion?: string;
   id?: string;
   orderId: string;
@@ -174,6 +175,7 @@ export interface DoctorOrderHistoryItem {
   invoiceNumber?: string;
   invoiceDate?: string;
   shippingAddress?: {
+    plan?: "direct" | "later";
     collection?: "upi" | "cash";
     gstin?: string;
     clinicName?: string;
@@ -191,6 +193,7 @@ export interface DoctorOrderHistoryItem {
 export interface PlaceOrderPayload {
   reviewedItems: DoctorCartItem[];
   address: {
+    plan?: "direct" | "later";
     collection?: "upi" | "cash";
     gstin?: string;
     clinicName?: string;
@@ -250,6 +253,7 @@ export interface ShopOrderItem {
 
 export interface ShopOrder {
   collectedAt?: string;
+  settlement?: import("./delivery-payment").PaymentReview;
   dispatchVersion?: string;
   _id: string;
   orderId: string;
@@ -270,6 +274,7 @@ export interface ShopOrder {
   invoiceNumber?: string;
   invoiceDate?: string;
   shippingAddress?: {
+    plan?: "direct" | "later";
     collection?: "upi" | "cash";
     contactName?: string;
     clinicName?: string;
@@ -548,6 +553,16 @@ function orderSummary(o: any) {
     id: o.id,
     _id: o.id,
     orderId: o.order_number,
+    settlement: o.pay_plan
+      ? {
+          plan: o.pay_plan,
+          creditAt: o.credit_at,
+          dueAt: o.due_at,
+          overdue: Date.parse(o.due_at) < Date.now(),
+          reference: o.upi_ref,
+          review: o.review_state,
+        }
+      : undefined,
     dispatchVersion: o.updated_at,
     collectedAt: o.cod_collected_at,
     invoiceNumber: o.invoice_number,

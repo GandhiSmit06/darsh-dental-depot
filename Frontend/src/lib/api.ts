@@ -224,7 +224,7 @@ export interface PlaceOrderResponse {
 
 export type ShopProduct = ProductResponse;
 export interface ShopInventoryItem {
-  batch?:string;
+  batch?: string;
   image?: string;
   category?: string;
   brand?: string;
@@ -570,7 +570,7 @@ function orderSummary(o: any) {
     settlement: o.pay_plan
       ? {
           plan: o.pay_plan,
-          days:o.credit_days??4,
+          days: o.credit_days ?? 4,
           creditAt: o.credit_at,
           dueAt: o.due_at,
           overdue: Date.parse(o.due_at) < Date.now(),
@@ -1001,6 +1001,54 @@ export const productsApi = {
 
 // ─── Doctor API ─────────────────────────────────────────────────────────────
 
+export async function liveCatalog(inventory = false) {
+  return catalog(inventory);
+}
+export async function confirmDraftCart(
+  uid: string,
+  lines: { id: string; quantity: number; price: number }[],
+) {
+  if (!lines.length || lines.length > 50) throw Error();
+  const { data, error } = await supabase
+    .from("products")
+    .select("id,name,brand,images,stock,status,expiry_date,selling_price,discount_price")
+    .in(
+      "id",
+      lines.map((l) => l.id),
+    );
+  if (error || !data || getCurrentUserScope() !== uid) throw Error();
+  const cart = getLocalCart();
+  for (const line of lines) {
+    const raw = data.find((p) => p.id === line.id);
+    if (!raw) throw Error();
+    const p = mapProduct(raw),
+      existing = cart.find((c) => c.productId === line.id),
+      total = line.quantity + (existing?.quantity || 0);
+    if (
+      !Number.isInteger(line.quantity) ||
+      line.quantity < 1 ||
+      total > 1000 ||
+      p.stock < total ||
+      p.price !== line.price
+    )
+      throw Error();
+    if (existing) Object.assign(existing, { quantity: total, price: line.price, stock: p.stock });
+    else
+      cart.push({
+        cartItemId: "cart-" + crypto.randomUUID(),
+        productId: p._id,
+        name: p.name,
+        brand: p.brand,
+        imageUrl: p.imageUrl || "",
+        quantity: total,
+        price: line.price,
+        stock: p.stock,
+      });
+  }
+  if (cart.length > 50) throw Error();
+  saveLocalCart(cart);
+}
+
 export const doctorApi = {
   getProfile: async () => {
     const me = await authApi.getMe();
@@ -1238,10 +1286,15 @@ export const doctorApi = {
     return { success: true as const, message: "OK", data: data ? clinicOrder(data) : null };
   },
   getOrderHistory: async () => {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (!session) throw Error("Please sign in again.");
     const rows = await readPages((from, to) =>
       supabase
         .from("orders")
         .select("*,order_items(*)", { count: "exact" })
+        .eq("user_id", session.user.id)
         .order("created_at", { ascending: false })
         .order("id")
         .range(from, to),
@@ -1607,7 +1660,7 @@ export const shopApi = {
       category: p.category,
       brand: p.brand,
       threshold: 4,
-      batch:p.batch_number,
+      batch: p.batch_number,
       expiry: p.expiry_date,
       unit: p.unit,
       stock: p.stock,

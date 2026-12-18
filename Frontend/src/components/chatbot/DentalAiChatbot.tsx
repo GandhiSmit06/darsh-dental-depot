@@ -36,9 +36,18 @@ function Mark() {
     </svg>
   );
 }
+import dynamic from "next/dynamic";
+import { usePathname } from "next/navigation";
+const Darsh = dynamic(() => import("./Darsh").then((m) => m.Darsh), { ssr: false });
 export function DentalAiChatbot() {
   const { user, isLoading } = useAuth();
+  const path = usePathname();
   if (isLoading) return null;
+  if (
+    (user?.role === "doctor" && path === "/doctor") ||
+    (user?.role === "shop_owner" && path === "/shop")
+  )
+    return <Darsh key={user._id + user.role} role={user.role} uid={user._id} />;
   return <Guide key={(user?._id || "visitor") + user?.role} role={user?.role || "visitor"} />;
 }
 function Guide({ role }: { role: Role }) {

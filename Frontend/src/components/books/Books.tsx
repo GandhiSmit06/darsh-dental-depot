@@ -141,7 +141,9 @@ function Stock({ range, query }: { range: string[]; query: string }) {
 export default function Books({
   navigate,
   shortcut,
+  prepared,
 }: {
+  prepared?: import("@/lib/darsh/tools").Line[];
   shortcut?: string;
   navigate: (p: string) => void;
 }) {
@@ -175,7 +177,8 @@ export default function Books({
   const [draft, compose] = useState<Draft>(),
     [current, show] = useState<Bill>(),
     [printing, print] = useState(false);
-  const launch = useRef(shortcut);
+  const launch = useRef(shortcut),
+    initialLines = useRef(prepared);
   const load = useCallback(async () => {
     setBusy(true);
     warn("");
@@ -183,7 +186,7 @@ export default function Books({
       const result = await getBooks();
       setData(result);
       if (result.ready && (launch.current === "sale" || launch.current === "purchase")) {
-        compose({ kind: launch.current });
+        compose({ kind: launch.current, prepared: initialLines.current });
         launch.current = undefined;
       }
     } catch {

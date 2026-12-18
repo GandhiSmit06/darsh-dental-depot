@@ -78,7 +78,17 @@ async function jpeg(file: File) {
     ),
   );
 }
-function RequestForm({ seed, uid, done }: { seed: string; uid: string; done: () => void }) {
+function RequestForm({
+  seed,
+  uid,
+  done,
+  initialQty,
+}: {
+  initialQty: number;
+  seed: string;
+  uid: string;
+  done: () => void;
+}) {
   const [busy, setBusy] = useState(false),
     [error, warn] = useState(""),
     [photo, setPhoto] = useState<File>();
@@ -143,7 +153,14 @@ function RequestForm({ seed, uid, done }: { seed: string; uid: string; done: () 
           </label>
           <label>
             Quantity
-            <input type="number" name="quantity" defaultValue={1} min={1} max={1000} required />
+            <input
+              type="number"
+              name="quantity"
+              defaultValue={initialQty}
+              min={1}
+              max={1000}
+              required
+            />
           </label>
         </div>
         <label>
@@ -451,11 +468,13 @@ export function Requests({
   owner = false,
   uid,
   seed,
+  initialQty = 1,
   go,
 }: {
   owner?: boolean;
   uid: string;
   seed?: string;
+  initialQty?: number;
   go: Navigate;
 }) {
   const [form, open] = useState(!owner && seed !== undefined),
@@ -519,6 +538,7 @@ export function Requests({
         <RequestForm
           uid={uid}
           seed={seed ?? ""}
+          initialQty={initialQty}
           done={() => {
             open(false);
             choose("all");

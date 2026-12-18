@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState } from "react";
 import { doctorApi, type DoctorActiveOrder } from "@/lib/api";
 import { toast } from "sonner";
 type Address = NonNullable<DoctorActiveOrder["shippingAddress"]>;
@@ -49,56 +49,4 @@ export function Addresses({ apply }: { apply: (a: Address) => void }) {
     </div>
   );
 }
-type Speech = {
-  lang: string;
-  start: () => void;
-  abort: () => void;
-  onresult: (e: { results: { transcript: string }[][] }) => void;
-  onerror: () => void;
-  onend: () => void;
-};
-export function Voice({ write }: { write: (s: string) => void }) {
-  const [lang, choose] = useState("en-IN"),
-    [active, set] = useState(false);
-  const mic = useRef<Speech | null>(null);
-  useEffect(() => () => mic.current?.abort(), []);
-  function listen() {
-    if (active) {
-      mic.current?.abort();
-      return;
-    }
-    const browser = window as Window & {
-      SpeechRecognition?: new () => Speech;
-      webkitSpeechRecognition?: new () => Speech;
-    };
-    const Engine = browser.SpeechRecognition || browser.webkitSpeechRecognition;
-    if (!Engine) {
-      toast.error("Voice search is unavailable here. Try keyboard dictation.");
-      return;
-    }
-    const speech = new Engine();
-    mic.current = speech;
-    speech.lang = lang;
-    speech.onresult = (e) => write(e.results[0][0].transcript.trim());
-    speech.onend = () => set(false);
-    speech.onerror = () => set(false);
-    try {
-      speech.start();
-      set(true);
-    } catch {
-      set(false);
-    }
-  }
-  return (
-    <div className="desk">
-      <select aria-label="Speech language" value={lang} onChange={(e) => choose(e.target.value)}>
-        <option value="en-IN">English</option>
-        <option value="gu-IN">ગુજરાતી</option>
-        <option value="hi-IN">हिन्दी</option>
-      </select>{" "}
-      <button type="button" onClick={listen}>
-        {active ? "Listening · Stop" : "Voice search"}
-      </button>
-    </div>
-  );
-}
+export { Voice } from "../chatbot/Voice";

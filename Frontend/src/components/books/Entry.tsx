@@ -16,7 +16,12 @@ import {
   type Method,
   type Product,
 } from "@/lib/books";
-export type Draft = { kind: Kind; parent?: Bill; due?: number };
+export type Draft = {
+  prepared?: import("@/lib/darsh/tools").Line[];
+  kind: Kind;
+  parent?: Bill;
+  due?: number;
+};
 type Row = { p: Product; qty: string; rate: string };
 export default function Entry({
   draft,
@@ -53,9 +58,41 @@ export default function Entry({
   useEffect(() => {
     if (trade)
       void getGoods()
-        .then(setGoods)
+        .then((list) => {
+          setGoods(list);
+          if (!draft.prepared?.length) return;
+          const matched: Row[] = [];
+          for (const line of draft.prepared) {
+            const p = list.find((g) => g.id === line.id);
+            if (
+              !p ||
+              !Number.isSafeInteger(line.quantity) ||
+              line.quantity < 1 ||
+              (!purchase &&
+                (line.quantity > p.stock ||
+                  p.status !== "active" ||
+                  !p.hsn_code ||
+                  (p.expiry_date && p.expiry_date < ist())))
+            ) {
+              warn("Product data changed or incomplete. Please choose the items manually.");
+              return;
+            }
+            matched.push({
+              p,
+              qty: String(line.quantity),
+              rate: purchase
+                ? ""
+                : String(
+                    p.discount_price && p.discount_price < p.selling_price
+                      ? p.discount_price
+                      : p.selling_price,
+                  ),
+            });
+          }
+          setLines(matched);
+        })
         .catch(() => warn("Couldn’t load products. Reopen this bill to retry."));
-  }, [trade]);
+  }, [trade, draft.prepared, purchase]);
   const previous = rows.filter((b) => b.kind === kind);
   const picks = goods
     ?.filter((p) => [p.name, p.sku].join(" ").toLowerCase().includes(q.trim().toLowerCase()))

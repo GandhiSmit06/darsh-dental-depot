@@ -1,5 +1,6 @@
 "use client";
 import { Requests } from "@/components/counter/Requests";
+import { catalogue, normalize } from "@/lib/darsh/search";
 import { Voice, Addresses } from "@/components/counter/Convenience";
 import { Lists } from "@/components/counter/Lists";
 import { Suggestions, similar } from "@/components/counter/Suggestions";
@@ -176,8 +177,25 @@ function useApiData<T>(fetcher: () => Promise<{ data: T } | { products: T }>) {
 // ─── Main layout ────────────────────────────────────────────────────────────
 
 export default function DoctorDashboard() {
-  const [seed, seedRequest] = useState<string>();
   const [active, setActive] = useState("dashboard");
+  const [initialQty, setInitialQty] = useState(1);
+  const [seed, seedRequest] = useState<string>();
+  useEffect(() => {
+    function jump(e: Event) {
+      const { tab, seed, qty } = (e as CustomEvent).detail;
+      if (tab === "request-new") {
+        seedRequest(seed || "");
+        setInitialQty(qty || 1);
+      }
+      if (tab === "request-new" || items.some((i) => i.key === tab)) {
+        setActive(tab);
+        window.scrollTo(0, 0);
+      }
+    }
+    window.addEventListener("darsh-go", jump);
+    return () => window.removeEventListener("darsh-go", jump);
+  }, []);
+
   useEffect(() => {
     const tab = new URLSearchParams(window.location.search).get("tab");
     if (tab === "cart" || tab === "invoices" || tab === "orders") setActive(tab);
@@ -222,6 +240,7 @@ export default function DoctorDashboard() {
       {active === "browse" && (
         <Browse
           request={(value) => {
+            setInitialQty(1);
             seedRequest(value);
             setActive("request-new");
           }}
@@ -229,6 +248,8 @@ export default function DoctorDashboard() {
       )}
       {(active === "requests" || active === "request-new") && user && (
         <Requests
+          key={active + (seed || "") + initialQty}
+          initialQty={initialQty}
           uid={user._id}
           seed={active === "request-new" ? seed : undefined}
           go={setActive}
@@ -488,14 +509,12 @@ function Browse({ request }: { request: (value: string) => void }) {
     () => (products || []).map((p) => [p.name, p.brand, p.category, p.sku].join(" ").toLowerCase()),
     [products],
   );
+  const ranked = useMemo(() => catalogue(products || []), [products]);
   const deferredSearch = useDeferredValue(search);
   const matches = useMemo(() => {
     const term = deferredSearch.trim().toLowerCase();
-    const rows = (products || []).filter(
-      (p, i) =>
-        (!available || p.stock > 0) &&
-        (!category || p.category === category) &&
-        (!term || index[i].includes(term)),
+    const rows = ranked(term).filter(
+      (p) => (!available || p.stock > 0) && (!category || p.category === category),
     );
     if (sort)
       rows.sort(
@@ -503,11 +522,15 @@ function Browse({ request }: { request: (value: string) => void }) {
           ((a.price ?? a.sellingPrice) - (b.price ?? b.sellingPrice)) * (sort === "asc" ? 1 : -1),
       );
     return rows;
-  }, [products, index, deferredSearch, available, category, sort]);
-  const suggestion = useMemo(
-    () => (matches.length ? "" : similar(deferredSearch, index)),
-    [matches.length, deferredSearch, index],
-  );
+  }, [ranked, deferredSearch, available, category, sort]);
+  const suggestion = useMemo(() => {
+    if (matches.length) return "";
+    const base = normalize(deferredSearch)
+      .replace(/\b(?:shade )?[abcd][1-4]\b/, "")
+      .trim();
+    if (base && base !== normalize(deferredSearch) && ranked(base).length) return base;
+    return similar(deferredSearch, index);
+  }, [matches.length, deferredSearch, index, ranked]);
   const page = usePages(matches, JSON.stringify([deferredSearch, category, available, sort]));
   const [panel, setPanel] = useState("");
   const filterCount = Number(!!category) + Number(!!sort) + Number(available);
@@ -609,12 +632,14 @@ function Browse({ request }: { request: (value: string) => void }) {
           </div>
         </div>
         <div id="browse-voice" hidden={panel !== "voice"}>
-          <Voice
-            write={(term) => {
-              setSearch(term);
-              setPanel("");
-            }}
-          />
+          {panel === "voice" && (
+            <Voice
+              write={(term) => {
+                setSearch(term);
+                setPanel("");
+              }}
+            />
+          )}
         </div>
         <div id="browse-lists" className="space-y-2" hidden={panel !== "lists"}>
           {products && (

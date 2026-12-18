@@ -1,4 +1,6 @@
 "use client";
+import { catalogue } from "@/lib/darsh/search";
+import { Voice } from "@/components/chatbot/Voice";
 import { Requests } from "@/components/counter/Requests";
 import { StockPlan } from "@/components/counter/StockPlan";
 import { Counter } from "@/components/counter/Counter";
@@ -256,7 +258,31 @@ function useApiData<T>(fetcher: () => Promise<{ data: T }>) {
 export default function ShopDashboard() {
   const [active, setActive] = useState("dashboard");
   const [shortcut, openShortcut] = useState("");
+  const [prepared, prepare] = useState<{
+    lines?: import("@/lib/darsh/tools").Line[];
+    seed?: string;
+    key: number;
+  }>();
+  useEffect(() => {
+    function jump(e: Event) {
+      const { tab, lines, seed } = (e as CustomEvent).detail;
+      if (tab === "sale" || tab === "purchase" || tab === "newProduct") {
+        if (
+          document.querySelector(".books form, [role=dialog]:not(.da-panel)") &&
+          !confirm("Leave the current form and open a new draft?")
+        )
+          return;
+        prepare({ lines, seed: tab === "newProduct" ? seed || "" : undefined, key: Date.now() });
+        openShortcut(tab === "newProduct" ? "" : tab);
+        setActive(tab === "newProduct" ? "products" : "books");
+      } else if (["dues", "reports", ...items.map((i) => i.key)].includes(tab)) navigate(tab);
+      window.scrollTo(0, 0);
+    }
+    window.addEventListener("darsh-go", jump);
+    return () => window.removeEventListener("darsh-go", jump);
+  }, []);
   function navigate(tab: string) {
+    prepare(undefined);
     const book =
       /^closing-\d{4}-\d{2}-\d{2}$/.test(tab) ||
       ["sale", "purchase", "ledger", "dues", "today", "reports"].includes(tab);
@@ -306,9 +332,16 @@ export default function ShopDashboard() {
       {active === "requests" && user.role === "shop_owner" && (
         <Requests owner uid={user._id} go={navigate} />
       )}
-      {active === "products" && <ProductsSection />}
+      {active === "products" && <ProductsSection key={prepared?.key} seed={prepared?.seed} />}
       {active === "inventory" && <InventorySection />}
-      {active === "books" && <Books key={shortcut} shortcut={shortcut} navigate={navigate} />}
+      {active === "books" && (
+        <Books
+          key={prepared?.key || shortcut}
+          prepared={prepared?.lines}
+          shortcut={shortcut}
+          navigate={navigate}
+        />
+      )}
       {active === "orders" && <OrdersSection />}
       {active === "customers" && <CustomersSection />}
       {active === "analytics" && <AnalyticsSection />}
@@ -470,6 +503,7 @@ function DashboardSection({ onNavigate }: { onNavigate: (tab: string) => void })
 // ─── PAGE 2: Products ───────────────────────────────────────────────────────
 
 function ProductForm({
+  seed,
   onClose,
   onSuccess,
   initialData,
@@ -477,6 +511,7 @@ function ProductForm({
   onClose: () => void;
   onSuccess: (addNext: boolean) => void;
   initialData?: ShopProduct | null;
+  seed?: string;
 }) {
   const [loading, setLoading] = useState(false);
 
@@ -507,7 +542,7 @@ function ProductForm({
     initialData?.brand && !isPredefinedBrand ? initialData.brand : "",
   );
 
-  const [productName, setProductName] = useState(initialData?.name ?? "");
+  const [productName, setProductName] = useState(initialData?.name ?? seed ?? "");
 
   // Suggestions follow the name only until a seller chooses their own value.
   const brand =
@@ -912,10 +947,11 @@ function needsRestock(p: ShopProduct) {
   return !p.sample && p.status !== "inactive" && p.stock < 5;
 }
 
-export function ProductsSection({ search: external }: { search?: string }) {
+export function ProductsSection({ search: external, seed }: { search?: string; seed?: string }) {
   const [local, setLocal] = useState("");
   const search = external ?? local;
-  const [open, setOpen] = useState(false);
+  const [initialSeed, clearSeed] = useState(seed);
+  const [open, setOpen] = useState(seed !== undefined);
   const [draft, setDraft] = useState(0);
   const [editingProduct, setEditingProduct] = useState<ShopProduct | null>(null);
   const { data: products, loading, error, retry } = useApiData<ShopProduct[]>(shopApi.getProducts);
@@ -924,25 +960,16 @@ export function ProductsSection({ search: external }: { search?: string }) {
   const [preview, setPreview] = useState<ShopProduct | null>(null);
   const lowCount = useMemo(() => products?.filter(needsRestock).length ?? 0, [products]);
   const demoCount = useMemo(() => products?.filter((p) => p.sample).length || 0, [products]);
-  const index = useMemo(
+  const rank = useMemo(() => catalogue(products || []), [products]);
+  const filteredProducts = useMemo(
     () =>
-      products?.map((p) =>
-        [p.name, p.sku, p.brand, p.category].map((field) => field?.toLowerCase()),
+      rank(search).filter((p) =>
+        scope === "Low"
+          ? needsRestock(p)
+          : scope === "All" || Boolean(p.sample) === (scope === "Training"),
       ),
-    [products],
+    [rank, scope, search],
   );
-  const filteredProducts = useMemo(() => {
-    const term = search.toLowerCase();
-    return (
-      products?.filter(
-        (p, i) =>
-          (scope === "Low"
-            ? needsRestock(p)
-            : scope === "All" || Boolean(p.sample) === (scope === "Training")) &&
-          (!term || index?.[i].some((field) => field?.includes(term))),
-      ) || []
-    );
-  }, [products, index, scope, search]);
   const page = usePages(filteredProducts, JSON.stringify([scope, search]));
   const handleEdit = (p: ShopProduct) => {
     setEditingProduct(p);
@@ -950,6 +977,7 @@ export function ProductsSection({ search: external }: { search?: string }) {
   };
 
   const handleClose = () => {
+    clearSeed(undefined);
     setOpen(false);
     setTimeout(() => setEditingProduct(null), 300);
   };
@@ -992,6 +1020,7 @@ export function ProductsSection({ search: external }: { search?: string }) {
             </DialogHeader>
             <ProductForm
               key={draft}
+              seed={initialSeed}
               initialData={editingProduct}
               onClose={handleClose}
               onSuccess={(addNext) => {
@@ -1072,13 +1101,16 @@ export function ProductsSection({ search: external }: { search?: string }) {
         </DialogContent>
       </Dialog>
       {external === undefined && (
-        <Input
-          type="search"
-          aria-label="Search records"
-          placeholder="Find by SKU, product, brand or category"
-          value={local}
-          onChange={(e) => setLocal(e.target.value)}
-        />
+        <>
+          <Input
+            type="search"
+            aria-label="Search records"
+            placeholder="Find by SKU, product, brand or category"
+            value={local}
+            onChange={(e) => setLocal(e.target.value)}
+          />
+          <Voice write={setLocal} />
+        </>
       )}
       {loading ? (
         <LoadingSpinner label="Loading products..." />

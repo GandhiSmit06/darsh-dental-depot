@@ -72,7 +72,7 @@ export function AskBooks({ rows, day }: { rows: Bill[]; day: string }) {
         Gemini interprets just your question. Leave out private details. Totals come from these
         books.
       </p>
-      <Voice write={ask} />
+      <Voice books write={ask} />
       <input
         className="w-full"
         maxLength={200}

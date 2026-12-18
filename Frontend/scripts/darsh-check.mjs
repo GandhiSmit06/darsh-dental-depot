@@ -3,7 +3,15 @@ import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { runInNewContext } from "node:vm";
 import { catalogue } from "../src/lib/darsh/search.ts";
-import { validate } from "../src/lib/darsh/plan.ts";
+import { validate, doctorLanguage } from "../src/lib/darsh/plan.ts";
+assert.equal(doctorLanguage("મને બે પેકેટ જોઈએ છે", "gu"), "en");
+assert.equal(doctorLanguage("मेरा ऑर्डर कहाँ है?", "hi"), "en");
+assert.equal(doctorLanguage("Give answer in Gujarati", "gu"), "gu");
+assert.equal(doctorLanguage("ગુજરાતીમાં જવાબ આપો", "gu"), "gu");
+assert.equal(doctorLanguage("Do you support Hindi?", "keep"), "en");
+assert.equal(doctorLanguage("Track my order", "keep", "gu"), "gu");
+assert.equal(doctorLanguage("हिंदी में बताओ", "hi", "gu"), "hi");
+assert.equal(doctorLanguage("Back to English", "en", "hi"), "en");
 const window = {};
 runInNewContext(
   readFileSync(new URL("../public/site/assets/js/trial-products.js", import.meta.url), "utf8"),

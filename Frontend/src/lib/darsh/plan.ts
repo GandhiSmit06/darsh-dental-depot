@@ -8,7 +8,7 @@ export const shared = [
   "contact",
   "unknown",
 ] as const;
-const doctor = ["cart", "reorder", "invoices", "khata", "request", "track", "wishlist"];
+const doctor = ["language", "cart", "reorder", "invoices", "khata", "request", "track", "wishlist"];
 const owner = [
   "sales",
   "profit",
@@ -42,6 +42,25 @@ export type Plan = {
   index: number;
   transcript: string;
 };
+// Speech recognition may detect any language. Only an explicit choice changes doctor replies.
+const namedLanguage = {
+  gu: /\bguj(?:a?rati|rati)?\b|ગુજરાતી|गुजराती/i,
+  hi: /\bhindi\b|हिंदी|हिन्दी|હિન્દી|હિંદી/i,
+  en: /\benglish\b|અંગ્રેજી|ઇંગ્લિશ|अंग्रेज़?ी|इंग्लिश/i,
+};
+export function doctorLanguage(
+  transcript: string,
+  requested: unknown,
+  previous: unknown = "en",
+): Plan["lang"] {
+  const current = previous === "hi" || previous === "gu" ? previous : "en";
+  if (
+    (requested === "gu" || requested === "hi" || requested === "en") &&
+    namedLanguage[requested].test(transcript)
+  )
+    return requested;
+  return current;
+}
 export function validate(x: Partial<Plan>, role: string): Plan {
   if (!x || !actions(role).includes(x.intent || "")) throw Error("intent");
   const items = (Array.isArray(x.items) ? x.items : []).slice(0, 12).map((i) => {

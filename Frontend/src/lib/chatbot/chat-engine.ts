@@ -104,11 +104,12 @@ export async function ask(
   role: Role,
   prior: string,
   signal: AbortSignal,
+  replyLanguage: "en" | "gu" | "hi" = "en",
 ): Promise<Reply[]> {
   const res = await fetch("/api/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ prompt: question, prior }),
+    body: JSON.stringify({ prompt: question, prior, replyLanguage }),
     signal,
   });
   if (res.status === 429)

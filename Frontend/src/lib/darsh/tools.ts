@@ -51,6 +51,17 @@ export async function resolve(
     owner = role === "shop_owner",
     date = period(plan.period);
   const t = (en: string, gu: string, hi: string) => (lang === "gu" ? gu : lang === "hi" ? hi : en);
+  const status = (value: string) =>
+    new Map([
+      ["pending", t("Pending", "બાકી", "लंबित")],
+      ["processing", t("Preparing", "તૈયાર થઈ રહ્યું છે", "तैयार हो रहा है")],
+      ["shipped", t("Out for delivery", "ડિલિવરી માટે રવાના", "डिलीवरी के लिए रवाना")],
+      ["delivered", t("Delivered", "પહોંચાડ્યું", "पहुँचा दिया गया")],
+      ["cancelled", t("Cancelled", "રદ કરેલ", "रद्द")],
+      ["checking", t("Checking", "તપાસ ચાલુ છે", "जाँच जारी है")],
+      ["available", t("Available", "ઉપલબ્ધ", "उपलब्ध")],
+      ["unavailable", t("Unavailable", "ઉપલબ્ધ નથી", "उपलब्ध नहीं")],
+    ]).get(value) ?? value;
   const help = {
     text: t(
       "I can help with depot products, orders and your portal. What would you like to check?",
@@ -59,6 +70,14 @@ export async function resolve(
     ),
   };
   if (!actions(role).includes(k) || k === "unknown" || k === "help") return help;
+  if (!owner && k === "language")
+    return {
+      text: t(
+        "I’ll reply in English for this conversation.",
+        "હવે હું આ વાતચીતમાં ગુજરાતીમાં જવાબ આપીશ.",
+        "अब मैं इस बातचीत में हिंदी में जवाब दूँगा।",
+      ),
+    };
   if (k === "contact")
     return {
       text: t(
@@ -69,7 +88,21 @@ export async function resolve(
       tab: "messages",
     };
   if (k === "support") {
-    const [answer] = await ask(plan.transcript, role, prior, signal);
+    const [answer] = await ask(plan.transcript, role, prior, signal, owner ? "en" : lang);
+    if (
+      !owner &&
+      lang !== "en" &&
+      answer &&
+      !(lang === "gu" ? /[\u0a80-\u0aff]/ : /[\u0900-\u097f]/).test(answer.text)
+    )
+      return {
+        text: t(
+          "Translation unavailable.",
+          "હાલ અનુવાદ ઉપલબ્ધ નથી. ફરી પ્રયાસ કરો અથવા દુકાનને સંદેશ મોકલો.",
+          "अभी अनुवाद उपलब्ध नहीं है। फिर कोशिश करें या दुकान को संदेश भेजें।",
+        ),
+        tab: "messages",
+      };
     return answer ? { text: answer.text, url: answer.link } : help;
   }
   if (k === "requests") {
@@ -90,7 +123,7 @@ export async function resolve(
     if (error) throw error;
     return {
       text: t("Recent open requests", "તાજેતરની ખુલ્લી વિનંતીઓ", "हाल के खुले अनुरोध"),
-      facts: data.map((r) => r.item + " × " + r.quantity + " · " + r.status),
+      facts: data.map((r) => r.item + " × " + r.quantity + " · " + status(r.status)),
       tab: "requests",
     };
   }
@@ -257,13 +290,16 @@ export async function resolve(
             : t("Orders", "ઓર્ડર", "ऑर्डर")) +
         " · " +
         orders.length +
-        (k === "track" && orders.length ? " · " + orders[0].status : ""),
+        (k === "track" && orders.length ? " · " + status(orders[0].status) : ""),
       facts: orders
         .slice(0, 6)
         .map((o) =>
-          [k === "invoices" ? o.invoiceNumber : o.orderId, o.date, o.status, money(o.total)].join(
-            " · ",
-          ),
+          [
+            k === "invoices" ? o.invoiceNumber : o.orderId,
+            o.date,
+            status(o.status),
+            money(o.total),
+          ].join(" · "),
         ),
       tab: k === "invoices" ? "invoices" : "orders",
     };

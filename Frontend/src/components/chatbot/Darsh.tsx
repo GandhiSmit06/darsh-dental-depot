@@ -77,6 +77,7 @@ export function Darsh({ uid, role }: { uid: string; role: "doctor" | "shop_owner
     silence = useRef<(() => void) | void>(undefined),
     sequence = useRef(0),
     memory = useRef(""),
+    replyLanguage = useRef<Plan["lang"]>("en"),
     loop = useRef(false);
   const waiting = ["Thinking", "Searching", "Recognising"].includes(phase);
   const halt = useCallback(() => {
@@ -100,6 +101,7 @@ export function Darsh({ uid, role }: { uid: string; role: "doctor" | "shop_owner
   function reset() {
     stop();
     memory.current = "";
+    replyLanguage.current = "en";
     store([]);
     type("");
     warn("");
@@ -201,12 +203,18 @@ export function Darsh({ uid, role }: { uid: string; role: "doctor" | "shop_owner
     try {
       let plan: Plan;
       try {
-        plan = await interpret(input, memory.current, controller.signal);
+        plan = await interpret(
+          input,
+          memory.current,
+          controller.signal,
+          "talk",
+          replyLanguage.current,
+        );
       } catch (err) {
         if (controller.signal.aborted || !transcript || /Please sign/.test(String(err))) throw err;
         plan = {
           intent: "search",
-          lang: "en",
+          lang: replyLanguage.current,
           transcript,
           items: [{ name: transcript, quantity: 1 }],
           period: "unspecified",
@@ -242,7 +250,9 @@ export function Darsh({ uid, role }: { uid: string; role: "doctor" | "shop_owner
         under: plan.under,
         choices: answer.groups?.[0]?.options.map((p) => p.name),
       };
-      memory.current = Array.from(JSON.stringify(context)).slice(0, 440).join("");
+      if (!owner) replyLanguage.current = plan.lang;
+      if (plan.intent !== "language")
+        memory.current = Array.from(JSON.stringify(context)).slice(0, 440).join("");
       store((prev) => [...prev.slice(-14), turn]);
       type("");
       show("");
@@ -273,10 +283,10 @@ export function Darsh({ uid, role }: { uid: string; role: "doctor" | "shop_owner
         "Supplier balances",
       ]
     : [
-        "મને બે પેકેટ alginate જોઈએ છે",
+        "Find two packs of alginate",
         "Track my order",
         "Previous invoices",
-        "My Khata",
+        "My balance",
         "Reorder last month",
         "Talk to the owner",
         "Payment options",
@@ -326,7 +336,11 @@ export function Darsh({ uid, role }: { uid: string; role: "doctor" | "shop_owner
             {!turns.length && (
               <div className="da-intro">
                 <h2>{owner ? "How’s the shop doing?" : "What does your clinic need?"}</h2>
-                <p>Ask in English, हिन्दी or ગુજરાતી.</p>
+                <p>
+                  {owner
+                    ? "Ask in English, हिन्दी or ગુજરાતી."
+                    : "I reply in English. Ask me to switch to Gujarati or Hindi anytime."}
+                </p>
                 <div>
                   {tips.map((s) => (
                     <button disabled={waiting} key={s} onClick={() => send(s)}>

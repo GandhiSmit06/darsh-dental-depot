@@ -6,6 +6,7 @@ export async function interpret(
   context: string,
   signal: AbortSignal,
   mode = "talk",
+  replyLanguage: Plan["lang"] = "en",
 ): Promise<Plan> {
   const { data } = await supabase.auth.getSession();
   if (!data.session) throw Error("Please sign in again.");
@@ -15,6 +16,7 @@ export async function interpret(
       Authorization: "Bearer " + data.session.access_token,
       "Content-Type": typeof input === "string" ? "text/plain" : "audio/wav",
       "x-depot-mode": mode,
+      "x-reply-language": replyLanguage,
       "x-depot-context": encodeURIComponent(context),
     },
     body: input,

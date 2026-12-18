@@ -1119,7 +1119,7 @@ export const doctorApi = {
     return items.reduce((sum, item) => sum + (item.quantity || 1), 0);
   },
 
-  addToCart: async (productId: string, quantity = 1) => {
+  addToCart: async (productId: string, quantity = 1, expectedPrice?: number) => {
     const productRes = await productsApi.getProductById(productId);
     const p = productRes.data;
     const cart = getLocalCart();
@@ -1139,6 +1139,8 @@ export const doctorApi = {
       p.discountPrice && p.discountPrice > 0 && p.discountPrice < p.sellingPrice
         ? p.discountPrice
         : p.sellingPrice;
+    if (expectedPrice !== undefined && expectedPrice !== price)
+      throw new ApiError(409, "Price changed. Review the product again.");
     if (existing) {
       existing.quantity += quantity;
       existing.stock = p.stock;

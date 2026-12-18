@@ -1,4 +1,5 @@
 "use client";
+import { Requests } from "@/components/counter/Requests";
 import { Voice, Addresses } from "@/components/counter/Convenience";
 import { Lists } from "@/components/counter/Lists";
 import { Suggestions, similar } from "@/components/counter/Suggestions";
@@ -92,6 +93,7 @@ import {
 const items: NavItem[] = [
   { key: "dashboard", label: "Overview", icon: LayoutDashboard },
   { key: "cart", label: "Cart", icon: ShoppingCart },
+  { key: "requests", label: "Product requests", icon: Package },
   { key: "wishlist", label: "Wishlist", icon: Heart },
   { key: "orders", label: "Orders", icon: ShoppingBag },
   { key: "invoices", label: "Invoices & GST", icon: FileText },
@@ -174,6 +176,7 @@ function useApiData<T>(fetcher: () => Promise<{ data: T } | { products: T }>) {
 // ─── Main layout ────────────────────────────────────────────────────────────
 
 export default function DoctorDashboard() {
+  const [seed, seedRequest] = useState<string>();
   const [active, setActive] = useState("dashboard");
   useEffect(() => {
     const tab = new URLSearchParams(window.location.search).get("tab");
@@ -216,7 +219,21 @@ export default function DoctorDashboard() {
       onChange={setActive}
     >
       {active === "dashboard" && <Overview onNavigate={setActive} />}
-      {active === "browse" && <Browse />}
+      {active === "browse" && (
+        <Browse
+          request={(value) => {
+            seedRequest(value);
+            setActive("request-new");
+          }}
+        />
+      )}
+      {(active === "requests" || active === "request-new") && user && (
+        <Requests
+          uid={user._id}
+          seed={active === "request-new" ? seed : undefined}
+          go={setActive}
+        />
+      )}
       {active === "cart" && <CartSection onNavigateToOrders={() => setActive("orders")} />}
       {active === "wishlist" && <Wishlist />}
       {(active === "orders" || active === "invoices") && (
@@ -451,7 +468,7 @@ const BrowseCard = memo(function BrowseCard({ p }: { p: ProductResponse }) {
     />
   );
 });
-function Browse() {
+function Browse({ request }: { request: (value: string) => void }) {
   const {
     data: products,
     loading,
@@ -615,6 +632,10 @@ function Browse() {
             : matches.length.toLocaleString("en-IN") +
               (matches.length === 1 ? " product" : " products")}
         </h2>
+        <button type="button" className="rq-link" onClick={() => request(search.trim())}>
+          <Plus size={15} />
+          Request item
+        </button>
         {(search || filterCount > 0) && (
           <button
             type="button"
@@ -638,7 +659,13 @@ function Browse() {
       ) : error ? (
         <ErrorBanner onRetry={retry} />
       ) : !page.rows.length ? (
-        <EmptyBanner label="No products found" />
+        <div className="rq rq-panel rq-empty">
+          <Package />
+          <strong>No products found</strong>
+          <button className="rq-main" onClick={() => request(search.trim())}>
+            Ask the shop to find it <ChevronRight />
+          </button>
+        </div>
       ) : (
         <div className="browse-results grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {page.rows.map((p) => (

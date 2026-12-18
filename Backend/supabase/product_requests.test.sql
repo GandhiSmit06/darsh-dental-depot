@@ -1,0 +1,23 @@
+begin;
+do $$declare d uuid; o uuid; alt uuid; rid uuid:=gen_random_uuid(); p uuid;
+begin
+select id into strict d from public.profiles where role='doctor' and is_active limit 1;
+select id into strict alt from public.profiles where role='doctor' and is_active and id<>d limit 1;
+select id into strict o from public.profiles where role='shop_owner' and is_active limit 1;
+select id into strict p from public.products where stock>=1 and status='active' and (expiry_date is null or expiry_date>=current_date) limit 1;
+perform set_config('request.jwt.claim.sub',d::text,true);
+set local role authenticated;
+insert into public.product_requests(id,item,quantity) values(rid,rid::text,1);
+begin insert into public.product_requests(item,quantity) values(rid::text,2);raise exception 'duplicate';exception when unique_violation then null;end;
+begin update public.product_requests set status='available',product_id=p where id=rid;raise exception 'unauthorized';exception when raise_exception then if sqlerrm='unauthorized' then raise;end if;end;
+perform set_config('request.jwt.claim.sub',alt::text,true);
+if exists(select from public.product_requests where id=rid) then raise exception 'private';end if;
+perform set_config('request.jwt.claim.sub',o::text,true);
+update public.product_requests set status='checking' where id=rid;
+begin update public.product_requests set status='available' where id=rid;raise exception 'bad match';exception when raise_exception then if sqlerrm='bad match' then raise;end if;end;
+update public.product_requests set status='available',product_id=p where id=rid;
+perform set_config('request.jwt.claim.sub',d::text,true);
+update public.product_requests set status='closed' where id=rid and status='available';
+if not exists(select from public.product_requests where id=rid and status='closed') then raise exception 'close';end if;
+end $$;
+rollback;

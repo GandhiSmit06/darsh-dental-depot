@@ -1,4 +1,5 @@
 "use client";
+import { Requests } from "@/components/counter/Requests";
 import { StockPlan } from "@/components/counter/StockPlan";
 import { Counter } from "@/components/counter/Counter";
 import { Runs } from "@/components/counter/Runs";
@@ -164,6 +165,7 @@ const Books = dynamic(() => import("@/components/books/Books"), {
 const items: NavItem[] = [
   { key: "dashboard", label: "Overview", icon: LayoutDashboard },
   { key: "products", label: "Products", icon: Package },
+  { key: "requests", label: "Clinic requests", icon: Package },
   { key: "inventory", label: "Inventory", icon: Warehouse },
   { key: "orders", label: "Orders", icon: ShoppingBag },
   { key: "books", label: "Books & billing", icon: BookOpen },
@@ -289,7 +291,7 @@ export default function ShopDashboard() {
     <DashboardLayout
       title="Shop Owner"
       role="Shop Owner"
-      items={items}
+      items={user.role === "admin" ? items.filter((i) => i.key !== "requests") : items}
       active={active}
       onChange={navigate}
     >
@@ -301,6 +303,9 @@ export default function ShopDashboard() {
         ) : (
           <DashboardSection onNavigate={navigate} />
         ))}
+      {active === "requests" && user.role === "shop_owner" && (
+        <Requests owner uid={user._id} go={navigate} />
+      )}
       {active === "products" && <ProductsSection />}
       {active === "inventory" && <InventorySection />}
       {active === "books" && <Books key={shortcut} shortcut={shortcut} navigate={navigate} />}

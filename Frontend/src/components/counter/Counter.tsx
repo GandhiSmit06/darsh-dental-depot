@@ -22,6 +22,7 @@ const actions = [
   ["inventory", "Check stock", "સ્ટોક જુઓ", "स्टॉक देखें", Warehouse],
   ["ledger", "Khata & suppliers", "ખાતાવહી", "खाता बही", BookOpen],
   ["notifications", "Stock alerts", "સ્ટોક સૂચના", "स्टॉक अलर्ट", Bell],
+  ["requests", "Clinic requests", "ક્લિનિકની માંગ", "क्लिनिक अनुरोध", PackagePlus],
   ["messages", "Messages", "સંદેશા", "संदेश", MessagesSquare],
   ["reports", "Reports", "અહેવાલ", "रिपोर्ट", ChartColumn],
 ] as const;

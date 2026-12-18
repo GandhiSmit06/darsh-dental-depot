@@ -423,6 +423,37 @@ export const notificationService = {
       } catch {
         /* Keep other notifications available when the books or local storage are offline. */
       }
+      if (user.role === "shop_owner" || user.role === "doctor") {
+        const owner = user.role === "shop_owner";
+        const { data } = await supabase
+          .from("product_requests")
+          .select("id,status,item,quantity,updated_at")
+          .in("status", owner ? ["pending"] : ["checking", "available", "unavailable"])
+          .order("updated_at", { ascending: false })
+          .limit(20);
+        for (const request of data || []) {
+          const id = "sourcing-" + request.id + "-" + request.updated_at;
+          notifications.push({
+            id,
+            title: owner
+              ? "New clinic request"
+              : request.status === "available"
+                ? "Product found"
+                : "Request updated",
+            message:
+              request.item +
+              " × " +
+              request.quantity +
+              " · " +
+              (owner ? "Review request" : "View shop reply"),
+            timestamp: Date.parse(request.updated_at),
+            time: formatRelativeTime(request.updated_at),
+            isRead: readIds.has(id),
+            type: "system",
+            actionTab: "requests",
+          });
+        }
+      }
       // Sort all notifications chronologically (newest first)
       notifications.sort((a, b) => b.timestamp - a.timestamp);
 

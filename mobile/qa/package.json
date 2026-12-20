@@ -2,9 +2,7 @@
   "private": true,
   "name": "ddd-mobile-qa",
   "devDependencies": {
-    "playwright-core": "1.65.1"
-  },
-  "dependencies": {
-    "darsh-dental-depot": "file:../.."
+    "playwright-core": "1.65.1",
+    "sharp": "0.35.5"
   }
 }

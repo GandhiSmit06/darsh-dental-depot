@@ -1,6 +1,7 @@
 // Compiles the marketing page templates (src/site/*.html) into a TypeScript
 // module so the server can render them without filesystem access (works on
 // Node, Vercel and Cloudflare Workers alike). Runs before `dev` and `build`.
+import { introduce } from "./intro.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,10 +27,16 @@ ${entries.join("\n")}
 };
 `;
 
+const mark = fs.readFileSync(path.join(root, "public/site/assets/img/logo-mark.svg"), "utf8");
+const intro = "(" + introduce.toString() + ")(" + JSON.stringify(mark) + ");";
 // Stamp the app worker once per build, including when OpenNext executes its route at runtime.
 fs.writeFileSync(
   path.join(root, "src", "lib", "mobile-version.generated.ts"),
-  "export const version = " + JSON.stringify(Date.now().toString(36)) + ";\n",
+  "export const version = " +
+    JSON.stringify(Date.now().toString(36)) +
+    ";\nexport const intro = " +
+    JSON.stringify(intro) +
+    ";\n",
 );
 
 const previous = fs.existsSync(outFile) ? fs.readFileSync(outFile, "utf8") : "";

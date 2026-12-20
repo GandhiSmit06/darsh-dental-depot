@@ -307,6 +307,7 @@
     -webkit-backdrop-filter: blur(20px) saturate(150%);
     backdrop-filter: blur(20px) saturate(150%);
   }
+  .site-header .get-app,
   .site-header .icon-btn,
   .depot-header .depot-tool,
   .portal-toolbar .depot-tool,
@@ -330,7 +331,12 @@
     -webkit-backdrop-filter: blur(16px) saturate(150%);
     backdrop-filter: blur(16px) saturate(150%);
   }
-  :root .site-header .btn:not(.btn-wa),
+  .site-header .btn.get-app {
+    padding-inline: 14px;
+    gap: 8px;
+    min-height: 44px;
+  }
+  :root .site-header .btn:not(.btn-wa, .get-app),
   :root .depot-action {
     background: var(--lens-fill);
     color: var(--lens-ink);

@@ -73,6 +73,10 @@ function navLink(href, label, key) {
 }
 
 function buildHeader() {
+  const inApp = window.matchMedia('(display-mode: standalone)').matches ||
+    navigator.standalone || document.referrer.startsWith('android-app://in.darshdentaldepot.app');
+  const getApp = inApp ? '' :
+    `<a class="btn btn-sm btn-outline get-app" href="/install">${ICONS.download} Get App</a>`;
   const portal = {doctor: '/doctor', shop_owner: '/shop', admin: '/admin'}[localStorage.getItem('ddd_portal_role')];
   const links = [
     navLink('/', 'Home', 'home'),
@@ -109,6 +113,7 @@ function buildHeader() {
         </button>
         <button class="icon-btn" id="cartBtn" aria-label="Open order list">${ICONS.bag}<span class="badge" id="cartBadge">0</span></button>
         <a class="icon-btn hide-m" href="${portal || '/login'}" aria-label="${portal ? 'Open dashboard' : 'Sign in'}">${ICONS.user}</a>
+        ${getApp}
         <a class="btn btn-sm" href="${portal || '/register'}">${portal ? 'Dashboard' : 'Register Clinic'}</a>
         <button class="icon-btn hamburger" id="menuBtn" aria-label="Open menu">${ICONS.menu}</button>
       </div>
@@ -127,6 +132,7 @@ function buildHeader() {
       <button class="icon-btn" id="menuClose" aria-label="Close menu">${ICONS.x}</button>
     </div>
     <nav aria-label="Mobile">
+      ${inApp ? '' : `<a href="/install">Get App ${ICONS.download}</a>`}
       <a href="/">Home ${ICONS.arrow}</a>
       <a href="/products">Products ${ICONS.arrow}</a>
       <a href="/brands">Brands ${ICONS.arrow}</a>

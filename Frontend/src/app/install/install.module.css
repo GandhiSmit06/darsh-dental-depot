@@ -1,0 +1,193 @@
+.install {
+  background:
+    radial-gradient(ellipse at top left, #56c6ab33, transparent 65%),
+    radial-gradient(ellipse at bottom right, #b2854721, transparent 50%), var(--background);
+  color: var(--foreground);
+  min-height: 100svh;
+  font:
+    500 16px/1.55 Manrope,
+    system-ui,
+    sans-serif;
+  padding: clamp(16px, 5vw, 72px);
+}
+.wrap {
+  max-width: 1040px;
+  margin: auto;
+}
+.install header,
+.install a,
+.tools,
+.install button,
+.tag,
+.tabs,
+.install li,
+.install h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.install header {
+  font:
+    650 20px/1.1 Jost,
+    sans-serif;
+}
+.logo {
+  background: url(/mobile/apple.png) center/cover;
+  width: 48px;
+  height: 48px;
+  border-radius: 15px;
+}
+.install header small {
+  display: block;
+  font: 700 10px Manrope;
+  letter-spacing: 0.24em;
+  margin-top: 4px;
+}
+.install header a {
+  margin-left: auto;
+  font: 650 14px Manrope;
+}
+.install section {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1.4fr 1fr;
+  gap: clamp(22px, 6vw, 84px);
+  margin: clamp(32px, 6vh, 78px) auto;
+}
+.install h1 {
+  font:
+    600 clamp(34px, 4.8vw, 62px)/1.06 Jost,
+    sans-serif;
+  letter-spacing: -0.045em;
+  margin: 15px 0;
+}
+.install em,
+.tag {
+  color: var(--primary);
+}
+.tag {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  font-weight: 750;
+}
+.install p,
+.install footer {
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+}
+.install p[role="status"] {
+  margin-top: 8px;
+  font-size: 14px;
+}
+.install button,
+.primary {
+  justify-content: center;
+  border: 1px solid var(--border);
+  padding: 10px 14px;
+  font-weight: 700;
+  font-size: 14px;
+  border-radius: 32px;
+  transition: transform 0.2s;
+}
+.install button:active {
+  transform: scale(0.97);
+}
+.tabs,
+.install aside {
+  border: 1px solid var(--border);
+  background:
+    linear-gradient(120deg, var(--card), transparent),
+    color-mix(in srgb, var(--card) 60%, transparent);
+  box-shadow:
+    inset 0 1px #fff4,
+    0 15px 50px #16353911;
+}
+.tabs {
+  margin: 22px 0;
+  padding: 5px;
+  border-radius: 48px;
+  gap: 2px;
+}
+.tabs button {
+  border: none;
+  flex: 1;
+  padding: 10px 4px;
+}
+.install button[aria-pressed="true"],
+.install .primary {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.install .primary {
+  margin-top: 18px;
+  padding: 14px;
+}
+.install li {
+  margin: 14px auto;
+  font-size: 15px;
+  align-items: flex-start;
+}
+.install li b {
+  background: var(--secondary);
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 50%;
+  text-align: center;
+  line-height: 28px;
+}
+.tools {
+  margin-top: 22px;
+  flex-wrap: wrap;
+}
+.install aside {
+  border-radius: 34px;
+  text-align: center;
+  padding: clamp(20px, 4vw, 48px);
+}
+.code {
+  background: white;
+  margin: auto;
+  max-width: 248px;
+  padding: 22px;
+  border-radius: 22px;
+  aspect-ratio: 1;
+}
+.code svg {
+  width: 100%;
+  height: auto;
+}
+.install h2 {
+  font: 600 20px Jost;
+  justify-content: center;
+  margin: 20px auto 6px;
+}
+.install footer {
+  border-top: 1px solid var(--border);
+  padding-top: 18px;
+  font-size: 13px;
+}
+@media (max-width: 740px) {
+  .install section {
+    grid-template-columns: 1fr;
+  }
+  .install header {
+    font-size: 16px;
+  }
+  .install header a {
+    gap: 2px;
+    font-size: 12px;
+  }
+  .logo {
+    width: 35px;
+    height: 35px;
+    border-radius: 10px;
+  }
+  .install aside {
+    padding: 20px;
+  }
+  .code {
+    max-width: 188px;
+  }
+}

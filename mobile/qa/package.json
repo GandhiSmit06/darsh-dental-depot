@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "name": "ddd-mobile-qa",
+  "devDependencies": {
+    "playwright-core": "1.65.1"
+  },
+  "dependencies": {
+    "darsh-dental-depot": "file:../.."
+  }
+}

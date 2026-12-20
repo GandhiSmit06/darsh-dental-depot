@@ -1,0 +1,12 @@
+{
+  "name": "ddd-optional-alerts",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "pg": "8.16.3",
+    "web-push": "3.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3"
+  }
+}

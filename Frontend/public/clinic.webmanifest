@@ -1,12 +1,20 @@
 {
   "name": "Darsh Dental Depot",
-  "short_name": "Darsh",
+  "short_name": "DDD",
+  "id": "/",
+  "description": "Shop for clinic supplies, track orders and manage your dental depot.",
   "display": "standalone",
-  "start_url": "/",
+  "start_url": "/?app=1",
   "scope": "/",
   "theme_color": "#204544",
-  "background_color": "#f7f5f0",
+  "background_color": "#152a2c",
   "icons": [
+    {
+      "src": "/mobile/maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
     {
       "src": "/site/assets/img/brand/logo-mark-192.png",
       "sizes": "192x192",
@@ -19,17 +27,19 @@
     }
   ],
   "shortcuts": [
+    { "name": "My orders", "url": "/doctor?tab=orders&app=1" },
+    { "name": "App settings", "url": "/install?app=1" },
     {
       "name": "Clinic",
-      "url": "/doctor"
+      "url": "/doctor?app=1"
     },
     {
       "name": "Shop",
-      "url": "/shop"
+      "url": "/shop?app=1"
     },
     {
       "name": "Products",
-      "url": "/products"
+      "url": "/products?app=1"
     }
   ]
 }

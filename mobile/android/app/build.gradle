@@ -1,0 +1,39 @@
+plugins { id 'com.android.application' version '8.9.2' }
+
+android {
+    namespace 'in.darshdentaldepot.app'
+    compileSdk 36
+    buildToolsVersion '35.0.0'
+    defaultConfig {
+        applicationId 'in.darshdentaldepot.app'
+        minSdk 23
+        targetSdk 36
+        versionCode 1
+        versionName '1.0'
+    }
+    signingConfigs {
+        if (System.getenv('DDD_TEST_KEY')) {
+            preview {
+                storeFile file(System.getenv('DDD_TEST_KEY'))
+                storePassword 'android'
+                keyAlias 'androiddebugkey'
+                keyPassword 'android'
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            applicationIdSuffix '.preview'
+            if (System.getenv('DDD_TEST_KEY')) signingConfig signingConfigs.preview
+            manifestPlaceholders = [host:'mobile-darsh-dental-depot.gsmit5605.workers.dev']
+            resValue 'string','origin','https://mobile-darsh-dental-depot.gsmit5605.workers.dev/?app=1'
+        }
+        release {
+            manifestPlaceholders = [host:'darsh-dental-depot.gsmit5605.workers.dev']
+            resValue 'string','origin','https://darsh-dental-depot.gsmit5605.workers.dev/?app=1'
+        }
+    }
+}
+dependencies {
+    implementation 'androidx.browser:browser:1.9.0'
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.6.2' }

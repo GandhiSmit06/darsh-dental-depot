@@ -52,6 +52,7 @@ screenshots/
 .impeccable/
 
 # Next.js
+Frontend/src/lib/mobile-version.generated.ts
 .next/
 next-env.d.ts
 *.tsbuildinfo

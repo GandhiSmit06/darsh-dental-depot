@@ -15,12 +15,13 @@ import "../../public/site/assets/css/pointer.css";
 
 export const metadata: Metadata = {
   manifest: "/clinic.webmanifest",
+  appleWebApp: { capable: true, title: "DDD", statusBarStyle: "default" },
   title: "Darsh Dental Depot — Premium Dental Materials Supplier",
   description:
     "Trusted supplier of premium dental materials, instruments and supplies for clinics and professionals across India.",
   icons: {
     icon: "/site/assets/img/brand/logo-mark-192.png",
-    apple: "/site/assets/img/brand/logo-mark-192.png",
+    apple: "/mobile/apple.png",
   },
 };
 

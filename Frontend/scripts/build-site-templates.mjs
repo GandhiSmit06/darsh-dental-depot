@@ -26,6 +26,12 @@ ${entries.join("\n")}
 };
 `;
 
+// Stamp the app worker once per build, including when OpenNext executes its route at runtime.
+fs.writeFileSync(
+  path.join(root, "src", "lib", "mobile-version.generated.ts"),
+  "export const version = " + JSON.stringify(Date.now().toString(36)) + ";\n",
+);
+
 const previous = fs.existsSync(outFile) ? fs.readFileSync(outFile, "utf8") : "";
 if (previous !== out) fs.writeFileSync(outFile, out);
 console.log(`site templates: ${entries.length} pages compiled`);

@@ -42,7 +42,7 @@ const Darsh = dynamic(() => import("./Darsh").then((m) => m.Darsh), { ssr: false
 export function DentalAiChatbot() {
   const { user, isLoading } = useAuth();
   const path = usePathname();
-  if (isLoading) return null;
+  if (isLoading || path === "/install") return null;
   if (
     (user?.role === "doctor" && path === "/doctor") ||
     (user?.role === "shop_owner" && path === "/shop")

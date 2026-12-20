@@ -134,6 +134,12 @@ export function DashboardLayout({
   };
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;
+  useEffect(() => {
+    if (!window.matchMedia("(display-mode: standalone)").matches || !navigator.setAppBadge) return;
+    void (unreadCount ? navigator.setAppBadge(unreadCount) : navigator.clearAppBadge()).catch(
+      () => {},
+    );
+  }, [unreadCount]);
 
   return (
     <div
@@ -170,8 +176,8 @@ export function DashboardLayout({
               <Moon className="dark:hidden" size={17} />
             </button>
 
-            {user && (user.role === 'doctor' || user.role === 'shop_owner') && (
-              <Messages key={user._id} uid={user._id} owner={user.role === 'shop_owner'} />
+            {user && (user.role === "doctor" || user.role === "shop_owner") && (
+              <Messages key={user._id} uid={user._id} owner={user.role === "shop_owner"} />
             )}
             <NotificationsDropdown
               role={role}

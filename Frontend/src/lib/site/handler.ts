@@ -40,7 +40,7 @@ export function sitePageHandler(page: SitePage) {
     return new Response(
       body.replace(
         "<head>",
-        `<head>${preload}<script>${bootScript}</script><link rel="stylesheet" href="/site/assets/css/pointer.css?v=prism2"><script defer src="/site/assets/js/pointer.js?v=prism2"></script>`,
+        `<head><link rel="apple-touch-icon" href="/mobile/apple.png"><meta name="apple-mobile-web-app-capable" content="yes">${preload}<script>${bootScript}</script><link rel="stylesheet" href="/site/assets/css/pointer.css?v=prism2"><script defer src="/site/assets/js/pointer.js?v=prism2"></script>`,
       ),
       {
         headers: {

@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Offline · Darsh Dental Depot</title><style>body{margin:0;min-height:100svh;display:grid;place-items:center;background:#152a2c;color:#faf7ee;font:16px/1.6 system-ui}main{max-width:24rem;padding:24px}button{padding:14px 24px;border-radius:32px;border:none;background:#abe6d0;color:#152a2c;font:inherit}</style></head><body><main><strong>DARSH · DENTAL DEPOT</strong><h1>You're offline</h1><p>Reconnect to see current prices and orders. If you just paid, check your order before trying again.</p><button onclick="location.reload()">Try again</button></main><script>let retry,checking=false,delay=2000;
+ async function reconnect(){
+ clearTimeout(retry)
+ if(document.hidden||checking)return
+ checking=true
+ try{
+ const r=await fetch("/clinic.webmanifest",{cache:"no-store",signal:AbortSignal.timeout(5000)})
+ if(r.ok&&(await r.json()).short_name==="DDD"){location.reload();return}
+ }catch{}
+ checking=false
+ retry=setTimeout(reconnect,delay)
+ delay=Math.min(30000,delay*2)
+ }
+ addEventListener("online",reconnect)
+ document.addEventListener("visibilitychange",reconnect)
+ retry=setTimeout(reconnect,1800)</script></body></html>

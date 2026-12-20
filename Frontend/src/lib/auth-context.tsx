@@ -84,6 +84,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
+    if (process.env.NEXT_PUBLIC_DDD_VAPID && "serviceWorker" in navigator)
+      void (async () => {
+        // Do not leave lock-screen alerts enabled on a shared, signed-out device.
+        try {
+          const reg = await navigator.serviceWorker.getRegistration();
+          const sub = await reg?.pushManager?.getSubscription();
+          if (sub) {
+            await sub.unsubscribe();
+            void supabase
+              .from("ddd_push")
+              .delete()
+              .eq("endpoint", sub.endpoint)
+              .then(() => {});
+          }
+        } catch {
+          /* Never block sign-out for notifications. */
+        }
+      })();
+    if (window.matchMedia("(display-mode: standalone)").matches)
+      void navigator.clearAppBadge?.().catch(() => {});
     await authApi.logout();
     setUser(null);
     clearTokens();

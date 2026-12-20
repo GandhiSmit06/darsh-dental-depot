@@ -13,44 +13,67 @@ export function sitePageHandler(page: SitePage) {
     const training = new URL(request.url).searchParams.get("trial") === "1" && previewEnabled(page);
     const saved = getContentOverrides();
     const home = page === "home" && !training;
-    const [html, data, pages] = await Promise.all([
+    const pending = Promise.all([
       saved.then((v) => renderSitePage(templates, page, v)),
       home ? getSiteData(saved) : null,
       home ? saved.then(navigationPages) : null,
     ]);
-    let body = prepare(html, page, training);
-    let preload = '<link rel="preload" as="script" href="/site-data.js?format=boot">';
-    if (data) {
-      // One request for the first screen, stock and navigation. Escape HTML script delimiters in CMS values.
-      const script = (
-        serializeSiteData(data) +
-        "\nDDD.pages=" +
-        JSON.stringify(pages) +
-        ";"
-      ).replaceAll("<", "\\u003c");
-      preload = Array.from(
-        body.matchAll(/<script src="(\/site\/assets\/js\/[a-z]+\.js\?v=\w+)"/g),
-        (m) => '<link rel="preload" as="script" href="' + m[1] + '">',
-      ).join("");
-      body = homePreview(body, data).replace(
-        '<script src="/site-data.js?format=boot"></script>',
-        () => "<script>" + script + "</script>",
+    // Send the opening frame before waiting on CMS and inventory. Keep all data live.
+    const start =
+      '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">';
+    const boot = "<script>" + bootScript + "</script>";
+    async function render() {
+      const [html, data, pages] = await pending;
+      let body = prepare(html, page, training);
+      let preload = '<link rel="preload" as="script" href="/site-data.js?format=boot">';
+      if (data) {
+        // One request for the first screen, stock and navigation. Escape HTML script delimiters in CMS values.
+        const script = (
+          serializeSiteData(data) +
+          "\nDDD.pages=" +
+          JSON.stringify(pages) +
+          ";"
+        ).replaceAll("<", "\\u003c");
+        preload = Array.from(
+          body.matchAll(/<script src="(\/site\/assets\/js\/[a-z]+\.js\?v=\w+)"/g),
+          (m) => '<link rel="preload" as="script" href="' + m[1] + '">',
+        ).join("");
+        body = homePreview(body, data).replace(
+          '<script src="/site-data.js?format=boot"></script>',
+          () => "<script>" + script + "</script>",
+        );
+      }
+      return body.replace(
+        "<head>",
+        `<head><link rel="apple-touch-icon" href="/mobile/apple.png"><meta name="apple-mobile-web-app-capable" content="yes">${preload}${home ? "" : boot}<link rel="stylesheet" href="/site/assets/css/pointer.css?v=prism2"><script defer src="/site/assets/js/pointer.js?v=prism2"></script>`,
       );
     }
-    return new Response(
-      body.replace(
-        "<head>",
-        `<head><link rel="apple-touch-icon" href="/mobile/apple.png"><meta name="apple-mobile-web-app-capable" content="yes">${preload}<script>${bootScript}</script><link rel="stylesheet" href="/site/assets/css/pointer.css?v=prism2"><script defer src="/site/assets/js/pointer.js?v=prism2"></script>`,
-      ),
-      {
-        headers: {
-          "content-type": "text/html; charset=utf-8",
-          ...(training
-            ? { "X-Robots-Tag": "noindex, nofollow", "Cache-Control": "private, no-store" }
-            : {}),
-        },
+    if (home) {
+      const encoder = new TextEncoder();
+      return new Response(
+        new ReadableStream<Uint8Array>({
+          async start(controller) {
+            controller.enqueue(encoder.encode(start + boot));
+            const content = await render();
+            const rest = content
+              .slice(content.indexOf("<head>") + 6)
+              .replace('<meta charset="UTF-8">', "")
+              .replace(/<meta name="viewport"[^>]*>/, "");
+            controller.enqueue(encoder.encode(rest));
+            controller.close();
+          },
+        }),
+        { headers: { "content-type": "text/html; charset=utf-8" } },
+      );
+    }
+    return new Response(await render(), {
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        ...(training
+          ? { "X-Robots-Tag": "noindex, nofollow", "Cache-Control": "private, no-store" }
+          : {}),
       },
-    );
+    });
   };
 }
 function previewEnabled(page: SitePage) {

@@ -20,11 +20,18 @@ export function introduce(mark) {
     ].includes(hostname);
     const replay = preview && params.has("intro");
     const key = "ddd.intro.seen";
-    const first = !sessionStorage.getItem(key);
-    sessionStorage.setItem(key, "1");
+    // A fresh direct launch can reuse the previous Android task's session storage.
+    const direct = !document.referrer || document.referrer.startsWith("android-app:");
+    let first = direct;
+    try {
+      first =
+        !sessionStorage.getItem(key) || (direct && pathname === "/" && params.get("app") === "1");
+      sessionStorage.setItem(key, "1");
+    } catch {
+      /* Storage may be disabled. Keep internal navigation silent. */
+    }
     if (
       window !== top ||
-      document.hidden ||
       hash ||
       !/^\/(products|brands|about|location|contact|doctor|admin|shop)?$/.test(pathname) ||
       [...params.keys()].some((k) => k !== "app" && !(preview && k === "intro")) ||
@@ -37,10 +44,17 @@ export function introduce(mark) {
     )
       return;
 
-    const standalone =
-      navigator.standalone ||
-      matchMedia("(display-mode: standalone)").matches ||
-      document.referrer.startsWith("android-app:");
+    if (document.hidden) {
+      document.addEventListener(
+        "visibilitychange",
+        () => {
+          if (!document.hidden && location.href === initialUrl) introduce(mark);
+        },
+        { once: true },
+      );
+      const initialUrl = location.href;
+      return;
+    }
     const dark = document.documentElement.classList.contains("dark");
     const minimal = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const lite = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4;
@@ -108,7 +122,7 @@ export function introduce(mark) {
       <text x="45" y="42" font-size="11.4" letter-spacing="1.7">DARSH</text>
       <text x="45.5" y="51" font-size="4" letter-spacing="1.25" font-weight="500">DENTAL DEPOT</text>
     </g>
-    </g></svg>${standalone && !minimal ? '<div id="handoff" style="position:absolute;inset:0;display:grid;place-items:center;background:' + (dark ? "#152a2c" : base) + '">' + svg + "</div>" : ""}</div>`;
+    </g></svg></div>`;
     const el = (id) => root.getElementById(id);
     const values = new Map();
     const attr = (id, key, value) => {
@@ -169,7 +183,6 @@ export function introduce(mark) {
     const smooth = (x) => x * x * (3 - 2 * x);
     function render(time) {
       const t = minimal ? 2180 : time;
-      if (standalone && !minimal) el("handoff").style.opacity = Math.max(0, 1 - time / 210);
       const ease = (a, b) => smooth(progress(t, a, b));
       const bend = ease(840, 1340),
         reveal = ease(1330, 1700),
@@ -262,8 +275,8 @@ export function introduce(mark) {
     if (
       !minimal &&
       speed === 1 &&
-      localStorage.getItem("ddd.intro.sound") === "on" &&
       navigator.userActivation?.hasBeenActive &&
+      localStorage.getItem("ddd.intro.sound") === "on" &&
       window.AudioContext
     ) {
       sound = new AudioContext();

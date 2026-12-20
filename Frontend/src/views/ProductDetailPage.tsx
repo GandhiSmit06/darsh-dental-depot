@@ -1,6 +1,7 @@
 /* eslint-disable @next/next/no-html-link-for-pages -- The catalog is a standalone HTML route. */
 "use client";
 
+import { addProduct, WishlistButton } from "@/components/site/ProductActions";
 import Link from "next/link";
 import { useRouter, useParams } from "next/navigation";
 import { useState } from "react";
@@ -8,11 +9,10 @@ import { useQuery } from "@tanstack/react-query";
 import { PublicLayout } from "@/components/site/PublicLayout";
 import { ProductCard } from "@/components/site/ProductCard";
 import { Button } from "@/components/ui/button";
-import { productsApi, doctorApi } from "@/lib/api";
+import { productsApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import {
   ArrowLeft,
-  Heart,
   MessageSquare,
   Minus,
   Plus,
@@ -33,9 +33,8 @@ export default function ProductDetail() {
 
   const [qty, setQty] = useState(1);
   const [activeImg, setActiveImg] = useState(0);
-  const [isWishlisted, setIsWishlisted] = useState(false);
+
   const [addingToCart, setAddingToCart] = useState(false);
-  const [addedToCart, setAddedToCart] = useState(false);
 
   // Open product view: anyone can see product specifications & details
   const { data: productResponse, isLoading: productLoading } = useQuery({
@@ -88,7 +87,7 @@ export default function ProductDetail() {
     originalPrice > 0 ? Math.round(((originalPrice - price) / originalPrice) * 100) : 0;
   const inStock = product.stock > 0 && product.status === "active";
 
-  const handleAddToCart = async () => {
+  const handleAddToCart = async ({ currentTarget }: React.MouseEvent<HTMLButtonElement>) => {
     if (user && user.role !== "doctor") {
       toast.error("Ordering is reserved for registered doctor accounts");
       return;
@@ -96,37 +95,12 @@ export default function ProductDetail() {
 
     setAddingToCart(true);
     try {
-      await doctorApi.addToCart(product._id, qty);
+      if (!(await addProduct(currentTarget, product._id, qty))) return;
       toast.success(`Added ${qty} × ${product.name} to clinic cart`);
-      setAddedToCart(true);
-      setTimeout(() => setAddedToCart(false), 2400);
     } catch (err: any) {
       toast.error(err.message || "Failed to add to cart");
     } finally {
-      setTimeout(() => setAddingToCart(false), 1400);
-    }
-  };
-
-  const handleWishlistToggle = async () => {
-    if (!isAuthenticated || !user) {
-      toast.info("Please sign in with your doctor account to save items to wishlist");
-      navigate.push(`/login?redirect=${encodeURIComponent(`/products/${id}`)}`);
-      return;
-    }
-
-    const nextState = !isWishlisted;
-    setIsWishlisted(nextState);
-    try {
-      if (nextState) {
-        await doctorApi.addToWishlist(product._id);
-        toast.success("Saved to clinic wishlist");
-      } else {
-        await doctorApi.removeFromWishlist(product._id);
-        toast.success("Removed from clinic wishlist");
-      }
-    } catch (err: any) {
-      toast.error(err.message || "Failed to update wishlist");
-      setIsWishlisted(!nextState);
+      setAddingToCart(false);
     }
   };
 
@@ -264,25 +238,21 @@ export default function ProductDetail() {
                   disabled={!inStock || addingToCart}
                   onClick={handleAddToCart}
                 >
-                  <ShoppingCart size={16} />{" "}
-                  {addedToCart
-                    ? "Added to cart"
-                    : addingToCart
-                      ? "Adding…"
-                      : user
-                        ? "Add to clinic cart"
-                        : "Add to cart"}
+                  <ShoppingCart size={16} /> {user ? "Add to clinic cart" : "Add to cart"}
                 </Button>
-                <Button
+                <WishlistButton
+                  id={product._id}
+                  name={product.name}
                   className="rounded-full"
-                  variant="outline"
-                  size="icon"
-                  aria-label={isWishlisted ? "Remove from wishlist" : "Add to wishlist"}
-                  aria-pressed={isWishlisted}
-                  onClick={handleWishlistToggle}
-                >
-                  <Heart size={16} className={isWishlisted ? "fill-current" : undefined} />
-                </Button>
+                  signIn={
+                    isAuthenticated && user
+                      ? undefined
+                      : () => {
+                          toast.info("Sign in to save items to your wishlist");
+                          navigate.push("/login?redirect=" + encodeURIComponent("/products/" + id));
+                        }
+                  }
+                />
               </div>
             )}
             <div className="mt-1 flex flex-wrap items-center gap-4 border-t pt-5 text-sm text-muted-foreground">

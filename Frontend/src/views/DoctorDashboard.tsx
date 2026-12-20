@@ -1,4 +1,5 @@
 "use client";
+import {addProduct} from "@/components/site/ProductActions";
 import { Requests } from "@/components/counter/Requests";
 import { catalogue, normalize } from "@/lib/darsh/search";
 import { Voice, Addresses } from "@/components/counter/Convenience";
@@ -316,10 +317,10 @@ function Overview({ onNavigate }: { onNavigate: (tab: string) => void }) {
     return visiblePoll(refreshOrders, 10000);
   }, [refreshOrders]);
 
-  async function reorder(productId: string) {
+  async function reorder(productId: string, button: HTMLButtonElement) {
     setAdding(productId);
     try {
-      await doctorApi.addToCart(productId, 1);
+      if(!await addProduct(button,productId)) return;
       toast.success("Added to your clinic cart");
       await stats.retry();
     } catch (error) {
@@ -442,9 +443,9 @@ function Overview({ onNavigate }: { onNavigate: (tab: string) => void }) {
                     size="sm"
                     disabled={adding !== null}
                     className="shrink-0 rounded-full"
-                    onClick={() => void reorder(item.productId!)}
+                    onClick={e => void reorder(item.productId!,e.currentTarget)}
                   >
-                    {adding === item.productId ? "Adding…" : "Add"}
+                    Add
                   </Button>
                 </li>
               ))}
@@ -470,22 +471,6 @@ const BrowseCard = memo(function BrowseCard({ p }: { p: ProductResponse }) {
   return (
     <ProductCard
       product={mapToProductCardProps(p)}
-      onAdd={async () => {
-        try {
-          await doctorApi.addToCart(p._id, 1);
-          toast.success(`${p.name} added to cart`);
-        } catch {
-          toast.error("Failed to add to cart");
-        }
-      }}
-      onWishlist={async () => {
-        try {
-          await doctorApi.addToWishlist(p._id);
-          toast.success("Added to wishlist");
-        } catch {
-          toast.error("Failed to add to wishlist");
-        }
-      }}
     />
   );
 });
@@ -1318,23 +1303,7 @@ function Wishlist() {
             <ProductCard
               key={p.wishlistItemId}
               product={mapToProductCardProps(p)}
-              onAdd={async () => {
-                try {
-                  await doctorApi.addToCart(p.productId, 1);
-                  toast.success(`${p.name} added to cart`);
-                } catch {
-                  toast.error("Failed to add to cart");
-                }
-              }}
-              onWishlist={async () => {
-                try {
-                  await doctorApi.removeFromWishlist(p.productId);
-                  toast.success("Removed from wishlist");
-                  retry(); // Refresh wishlist
-                } catch {
-                  toast.error("Failed to remove from wishlist");
-                }
-              }}
+              onRemove={retry}
             />
           ))}
         </div>

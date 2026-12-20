@@ -9,10 +9,10 @@ import {
   DialogDescription,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Heart, Plus, Expand } from "lucide-react";
+import { Plus, Expand } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth-context";
-import { doctorApi } from "@/lib/api";
+import { addProduct, WishlistButton } from "./ProductActions";
 import { Button } from "@/components/ui/button";
 
 export interface ProductCardProps {
@@ -33,10 +33,9 @@ export interface ProductCardProps {
     rating: number;
     reviewCount: number;
   };
-  onAdd?: () => Promise<void>;
-  onWishlist?: () => Promise<void>;
+  onRemove?: () => void;
 }
-export function ProductCard({ product: p, onAdd, onWishlist }: ProductCardProps) {
+export function ProductCard({ product: p, onRemove }: ProductCardProps) {
   const { user } = useAuth();
   const [zoom, toggle] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -48,14 +47,10 @@ export function ProductCard({ product: p, onAdd, onWishlist }: ProductCardProps)
       ? p.discountPrice
       : original;
   const canShop = !user || user.role === "doctor";
-  async function add() {
+  async function add({ currentTarget }: React.MouseEvent<HTMLButtonElement>) {
     setBusy(true);
     try {
-      if (onAdd) await onAdd();
-      else {
-        await doctorApi.addToCart(id);
-        toast.success("Added to cart");
-      }
+      if (await addProduct(currentTarget, id)) toast.success("Added to cart");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Unable to add product");
     } finally {
@@ -121,16 +116,13 @@ export function ProductCard({ product: p, onAdd, onWishlist }: ProductCardProps)
           {!sample && user?.role === "doctor" && <Reviews product={id} uid={user._id} />}
         </DialogContent>
       </Dialog>
-      {!sample && onWishlist && (
-        <Button
-          variant="outline"
-          size="icon"
+      {!sample && user?.role === "doctor" && (
+        <WishlistButton
+          id={id}
+          name={p.name}
+          onRemove={onRemove}
           className="absolute right-5 top-5 z-10 rounded-full"
-          aria-label={"Update wishlist for " + p.name}
-          onClick={() => void onWishlist()}
-        >
-          <Heart className="wishlist-heart" />
-        </Button>
+        />
       )}
       <Link
         prefetch={sample ? false : undefined}
@@ -181,7 +173,7 @@ export function ProductCard({ product: p, onAdd, onWishlist }: ProductCardProps)
           canShop && (
             <Button className="rounded-full" disabled={!p.stock || busy} onClick={add}>
               <Plus />
-              {busy ? "Adding…" : "Add to cart"}
+              Add to cart
             </Button>
           )
         )}

@@ -117,7 +117,7 @@ export function Navbar() {
             <a
               className="depot-tool"
               href={user?.role === "doctor" ? "/doctor?tab=cart" : "/products?order=open"}
-              aria-label="Open order list"
+              data-cart-target="" aria-label="Open order list"
             >
               <ShoppingBag size={18} />
             </a>

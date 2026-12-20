@@ -732,10 +732,11 @@ function saveLocalCart(items: DoctorCartItem[]) {
   } catch {}
 }
 
-function getLocalWishlist(): DoctorWishlistItem[] {
+export function getLocalWishlist(): DoctorWishlistItem[] {
   if (typeof window === "undefined") return [];
   try {
-    return JSON.parse(localStorage.getItem(getWishlistKey()) || "[]");
+    const items = JSON.parse(localStorage.getItem(getWishlistKey()) || "[]");
+    return Array.isArray(items) ? items.filter(item => typeof item?.productId === "string") : [];
   } catch {
     return [];
   }
@@ -744,6 +745,7 @@ function getLocalWishlist(): DoctorWishlistItem[] {
 function saveLocalWishlist(items: DoctorWishlistItem[]) {
   if (typeof window === "undefined") return;
   localStorage.setItem(getWishlistKey(), JSON.stringify(items));
+  window.dispatchEvent(new Event("ddd_wishlist_updated"));
 }
 
 // ─── Authentication API (Supabase Auth) ─────────────────────────────────────
@@ -1168,7 +1170,9 @@ export const doctorApi = {
   },
 
   addToCart: async (productId: string, quantity = 1, expectedPrice?: number) => {
+    const scope = getCurrentUserScope();
     const productRes = await productsApi.getProductById(productId);
+    if (scope !== getCurrentUserScope()) throw new ApiError(409, "Account changed. Try again.");
     const p = productRes.data;
     const cart = getLocalCart();
     const existing = cart.find((i) => i.productId === productId);
@@ -1240,7 +1244,9 @@ export const doctorApi = {
   },
 
   addToWishlist: async (productId: string) => {
+    const scope = getCurrentUserScope();
     const productRes = await productsApi.getProductById(productId);
+    if (scope !== getCurrentUserScope()) throw new ApiError(409, "Account changed. Try again.");
     const p = productRes.data;
     const wishlist = getLocalWishlist();
 

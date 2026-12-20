@@ -1,6 +1,7 @@
 import { Star, Search, Package, Zap, ChevronDown } from "lucide-react";
 import { useState } from "react";
-import { productsApi, doctorApi, type ProductResponse } from "@/lib/api";
+import { addProduct } from "@/components/site/ProductActions";
+import { productsApi, type ProductResponse } from "@/lib/api";
 import { money } from "@/lib/books";
 import { toast } from "sonner";
 
@@ -20,10 +21,10 @@ export function Shared({ body, doctor }: { body: string; doctor: boolean }) {
           {doctor && (
             <button
               disabled={busy || item.stock < 1}
-              onClick={async () => {
+              onClick={async e => {
                 wait(true);
                 try {
-                  await doctorApi.addToCart(id);
+                  if(!await addProduct(e.currentTarget,id)) return;
                   toast.success("Added to cart");
                 } catch {
                   toast.error("Check current stock and cart");

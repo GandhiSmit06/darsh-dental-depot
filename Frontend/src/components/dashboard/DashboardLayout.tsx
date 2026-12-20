@@ -268,6 +268,7 @@ export function PortalNavigation({
           <button
             key={key}
             data-tab=""
+            data-cart-target={key === "cart" ? "" : undefined}
             aria-label={key === "cart" && count > 0 ? label + ", " + count + " items" : label}
             type="button"
             aria-current={active === key ? "page" : undefined}

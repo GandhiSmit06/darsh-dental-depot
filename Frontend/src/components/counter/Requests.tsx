@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
-import { doctorApi } from "@/lib/api";
+import { addProduct } from "@/components/site/ProductActions";
 import "./requests.css";
 
 type Product = {
@@ -387,10 +387,10 @@ function Ticket({
                 <button
                   disabled={busy}
                   className="rq-main"
-                  onClick={async () => {
+                  onClick={async e => {
                     wait(true);
                     try {
-                      await doctorApi.addToCart(p.id, r.quantity, price(p));
+                      if(!await addProduct(e.currentTarget,p.id,r.quantity,price(p))) return;
                       mark(true);
                       toast.success("Added to cart");
                     } catch {

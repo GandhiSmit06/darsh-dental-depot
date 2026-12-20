@@ -905,3 +905,10 @@ html.ddd-seen .neoleaf-loader-overlay {
 @media (prefers-reduced-motion:no-preference) {
   .bill-review[open] form,.bill-review svg[role=img] {animation:alert-enter .24s ease-out}
 }
+
+button .wishlist-heart {fill: transparent; transition: fill .16s,stroke .16s,transform .2s ease-out;}
+button[aria-pressed=true] .wishlist-heart,svg.wishlist-spark {
+  color:#ff3b5c!important; stroke:#ff3b5c!important;fill:#ff3b5c!important;opacity:1;
+}
+button[aria-pressed=true] .wishlist-heart path,svg.wishlist-spark path {fill:inherit!important;stroke:inherit!important;}
+@media(prefers-reduced-motion:reduce){button .wishlist-heart{transition:none!important;transform:none!important}}

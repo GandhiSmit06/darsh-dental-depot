@@ -1,12 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
-import { ShoppingCart, Check, Loader2 } from "lucide-react";
+import { ShoppingCart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth-context";
-import { doctorApi } from "@/lib/api";
+import { addProduct } from "@/components/site/ProductActions";
 
 interface ChatProductCardProps {
   product: {
@@ -27,14 +27,13 @@ interface ChatProductCardProps {
 export function ChatProductCard({ product }: ChatProductCardProps) {
   const { user } = useAuth();
   const [isAdding, setIsAdding] = useState(false);
-  const [added, setAdded] = useState(false);
 
   const price = product.price;
   const productId = product._id || product.id;
   const inStock = (product.stock ?? 0) > 0;
   const imageUrl = product.imageUrl || product.image || "/site/assets/img/brand/logo-mark-512.png";
 
-  const handleAddToCart = async () => {
+  const handleAddToCart = async ({ currentTarget }: React.MouseEvent<HTMLButtonElement>) => {
     if (!user || !productId) {
       toast.error("Please log in with your doctor account to add items to your clinic cart");
       return;
@@ -47,10 +46,8 @@ export function ChatProductCard({ product }: ChatProductCardProps) {
 
     setIsAdding(true);
     try {
-      await doctorApi.addToCart(productId, 1);
-      setAdded(true);
+      if (!(await addProduct(currentTarget, productId))) return;
       toast.success(`Added ${product.name} to clinic cart!`);
-      setTimeout(() => setAdded(false), 2500);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to add item to cart");
     } finally {
@@ -59,7 +56,10 @@ export function ChatProductCard({ product }: ChatProductCardProps) {
   };
 
   return (
-    <div className="flex items-center gap-3 p-2.5 rounded-xl bg-background/95 dark:bg-gradient-to-br dark:from-card dark:to-background border border-border/80 dark:border-white/10 shadow-xs hover:border-primary/40 dark:hover:border-primary/50 transition-all text-xs">
+    <div
+      data-chat-product=""
+      className="flex items-center gap-3 p-2.5 rounded-xl bg-background/95 dark:bg-gradient-to-br dark:from-card dark:to-background border border-border/80 dark:border-white/10 shadow-xs hover:border-primary/40 dark:hover:border-primary/50 transition-all text-xs"
+    >
       <img
         decoding="async"
         src={imageUrl}
@@ -103,23 +103,9 @@ export function ChatProductCard({ product }: ChatProductCardProps) {
           size="sm"
           disabled={isAdding || !inStock}
           onClick={handleAddToCart}
-          className={`h-8 px-2.5 text-xs font-bold rounded-lg shrink-0 gap-1 transition-all ${
-            added
-              ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-              : "bg-primary hover:bg-primary/90 dark:bg-primary dark:hover:bg-primary text-white dark:text-primary-foreground shadow-xs"
-          }`}
+          className="h-8 px-2.5 text-xs font-bold rounded-lg shrink-0 gap-1 transition-all bg-primary hover:bg-primary/90 text-white dark:text-primary-foreground shadow-xs"
         >
-          {isAdding ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : added ? (
-            <>
-              <Check className="h-3.5 w-3.5" /> Added
-            </>
-          ) : (
-            <>
-              <ShoppingCart className="h-3.5 w-3.5" /> Add
-            </>
-          )}
+          <ShoppingCart className="h-3.5 w-3.5" /> Add
         </Button>
       )}
     </div>

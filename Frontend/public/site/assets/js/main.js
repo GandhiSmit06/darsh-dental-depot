@@ -487,18 +487,21 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   renderCartBadge();
 
-  // Expose add-to-cart for rendered cards
+  const adding = new Set();
+  const feedback = import("/site/assets/js/cart-motion.js").catch(() => null);
   document.addEventListener('click', e => {
     const btn = e.target.closest('[data-add]');
     if (!btn) return;
     const id = btn.dataset.add;
     const p = DDD.product(id);
     if (p && p.stock === 'out') return;
-    if (btn.classList.contains('added') || !Cart.add(id)) return;
-    btn.classList.add('added');
-    const prev = btn.innerHTML;
-    btn.innerHTML = ICONS.check + ' Added';
-    setTimeout(() => { btn.classList.remove('added'); btn.innerHTML = prev; }, 1500);
+    if (adding.has(id)) return;
+    try {
+      if (!Cart.add(id)) return;
+    } catch { toast("Unable to save cart"); return; }
+    adding.add(id);
+    setTimeout(() => adding.delete(id), 780);
+    feedback.then(module => module?.cartMotion(btn));
   });
 });
 

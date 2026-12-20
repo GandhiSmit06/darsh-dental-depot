@@ -254,14 +254,19 @@ export function introduce(mark) {
     }
     render(0);
     document.documentElement.append(host);
-    timer = setTimeout(stop, end / speed + 700);
+    // A slow first paint must not consume the animation's playback budget.
+    timer = setTimeout(stop, 5000);
     host.addEventListener("click", stop);
     for (const event of ["keydown", "pagehide", "popstate", "hashchange", "visibilitychange"])
       window.addEventListener(event, stop, true);
     let start;
     const route = location.href;
     const tick = (now) => {
-      start ??= now;
+      if (start === undefined) {
+        clearTimeout(timer);
+        timer = setTimeout(stop, end / speed + 700);
+        start = performance.now();
+      }
       const t = Math.max(0, now - start) * speed;
       if (t >= end || route !== location.href) return stop();
       try {

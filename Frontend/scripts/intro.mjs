@@ -2,7 +2,8 @@
 // Keep this function self-contained. All distances use the production mark's 80-unit grid.
 export function introduce(mark) {
   let host, timer, frame, sound;
-  const stop = () => {
+  const stop = (event) => {
+    if (event?.type === "visibilitychange" && !document.hidden) return;
     clearTimeout(timer);
     cancelAnimationFrame(frame);
     host?.remove();
@@ -19,6 +20,18 @@ export function introduce(mark) {
       "mobile-darsh-dental-depot.gsmit5605.workers.dev",
     ].includes(hostname);
     const replay = preview && params.has("intro");
+    // A background tab must not consume its first visit before it becomes visible.
+    if (document.hidden) {
+      document.addEventListener(
+        "visibilitychange",
+        () => {
+          if (!document.hidden && location.href === initialUrl) introduce(mark);
+        },
+        { once: true },
+      );
+      const initialUrl = location.href;
+      return;
+    }
     const key = "ddd.intro.seen";
     // A fresh direct launch can reuse the previous Android task's session storage.
     const direct = !document.referrer || document.referrer.startsWith("android-app:");
@@ -44,17 +57,6 @@ export function introduce(mark) {
     )
       return;
 
-    if (document.hidden) {
-      document.addEventListener(
-        "visibilitychange",
-        () => {
-          if (!document.hidden && location.href === initialUrl) introduce(mark);
-        },
-        { once: true },
-      );
-      const initialUrl = location.href;
-      return;
-    }
     const dark = document.documentElement.classList.contains("dark");
     const minimal = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const lite = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4;
@@ -255,22 +257,35 @@ export function introduce(mark) {
     render(0);
     document.documentElement.append(host);
     // A slow first paint must not consume the animation's playback budget.
-    timer = setTimeout(stop, 5000);
+    timer = setTimeout(stop, 8000);
     host.addEventListener("click", stop);
     for (const event of ["keydown", "pagehide", "popstate", "hashchange", "visibilitychange"])
       window.addEventListener(event, stop, true);
-    let start;
+    // A frame callback can run behind the system launch surface before the
+    // browser paints. Keep the first light still until the page can be seen.
+    const reportsPaint = window.PerformanceObserver?.supportedEntryTypes?.includes("paint");
     const route = location.href;
-    const tick = (now) => {
-      if (start === undefined) {
+    let firstFrame, previous, elapsed = 0;
+    const tick = () => {
+      if (route !== location.href || document.hidden) return stop();
+      const now = performance.now();
+      if (previous === undefined) {
+        if (firstFrame === undefined) firstFrame = now;
+        const awaitingPaint = reportsPaint && !performance.getEntriesByType("paint").length;
+        if (now === firstFrame || (awaitingPaint && now - firstFrame < 1000)) {
+          frame = requestAnimationFrame(tick);
+          return;
+        }
         clearTimeout(timer);
-        timer = setTimeout(stop, end / speed + 700);
-        start = performance.now();
+        timer = setTimeout(stop, end / speed + (minimal ? 500 : 2000));
+        previous = now;
       }
-      const t = Math.max(0, now - start) * speed;
-      if (t >= end || route !== location.href) return stop();
+      // Never skip a whole phase when catalogue hydration blocks the main thread.
+      elapsed += Math.min(64, now - previous) * speed;
+      previous = now;
+      if (elapsed >= end) return stop();
       try {
-        render(t);
+        render(elapsed);
         frame = requestAnimationFrame(tick);
       } catch {
         stop();

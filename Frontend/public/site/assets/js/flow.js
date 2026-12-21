@@ -287,10 +287,10 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
         main.animate(
           [
-            { opacity: 0.65, transform: "translateX(" + direction * 10 + "px)" },
+            { opacity: 0.76, transform: "translate3d(" + direction * 13 + "px,0,0)" },
             { opacity: 1, transform: "none" },
           ],
-          { duration: 220, easing: "ease-out" },
+          { duration: 245, easing: "cubic-bezier(.18,.78,.21,1)" },
         );
       if (url.searchParams.get("order") === "open") openCart();
     } catch (err) {

@@ -7,7 +7,7 @@ import { doctorApi } from "@/lib/api";
 
 import { type ReactNode, useRef, useLayoutEffect, useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { useReducedMotion, motion, AnimatePresence } from "framer-motion";
+import { useReducedMotion, motion } from "framer-motion";
 import { installGlassNavigation } from "../../../public/site/assets/js/glass-nav.js";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -213,17 +213,14 @@ export function DashboardLayout({
           data-section={active}
           className="depot-workspace p-4 sm:p-6 lg:p-8 flex-1 max-w-[1440px] w-full mx-auto"
         >
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={active}
-              initial={reduce ? false : { opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={reduce ? undefined : { opacity: 0, y: -5 }}
-              transition={{ duration: reduce ? 0 : 0.18 }}
-            >
-              {children}
-            </motion.div>
-          </AnimatePresence>
+          <motion.div
+            key={active}
+            initial={reduce ? false : { opacity: 0.78, y: 7 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: reduce ? 0 : 0.24, ease: [0.18, 0.78, 0.21, 1] }}
+          >
+            {children}
+          </motion.div>
         </main>
       </div>
     </div>

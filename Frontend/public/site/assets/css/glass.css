@@ -67,50 +67,61 @@
       inset 0 -1px 3px #030f261f,
       0 3px 10px -3px #00171e5c;
   }
+  /* The controller moves one lens. Geometry and highlights share its clock. */
   .glass-strip[data-glass-ready]::before {
     content: "";
     position: absolute;
     inset: 6px auto 6px 0;
     width: var(--lens-size);
+    transform: translate3d(var(--lens-x),0,0) scaleY(var(--lens-height)) skewX(var(--tilt));
     pointer-events: none;
-    transform: translate3d(calc(var(--lens-x) + var(--pull, 0px)), 0, 0);
-    transition:
-      transform 0.4s var(--glass-ease),
-      width 0.32s var(--glass-ease),
-      scale 0.32s var(--glass-ease);
+    background:
+      radial-gradient(ellipse 48% 60% at var(--shine) -6%, #ffffff78, transparent 92%),
+      radial-gradient(ellipse 57% 32% at calc(100% - var(--shine)) 108%, #ffffff4d, transparent),
+      var(--lens-fill);
+    box-shadow:
+      inset 0 1px 1px var(--lens-rim),
+      inset 1px 1px 4px #ffffff38,
+      inset -1px -2px 3px #061e2b26,
+      0 1px 2px #0a293326, 0 6px 12px -6px #0a29335c;
   }
-  /* Narrow reflection follows the contact point independently of the selected tab. */
-  .glass-strip::after {
-    content: "";
-    position: absolute;
-    pointer-events: none;
-    top: -1px;
-    left: 0;
-    height: 4px;
-    width: 72px;
-    opacity: 0;
-    border-radius: 100%;
-    background: linear-gradient(90deg, transparent, white, transparent);
-    box-shadow: 0 1px 13px #d6fff5aa;
-    transform: translateX(
-      clamp(
-        0px,
-        calc(var(--glow, 36px) - 36px),
-        calc(var(--lens-size, 114px) + var(--lens-x, 0px) - 72px)
-      )
-    );
-    transition: opacity 0.15s;
+  @supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)){
+    .glass-strip {
+      --lens-fill:linear-gradient(155deg,#345857ea,#173435e6 49%,#15272ef5);
+      background:var(--glass-glint),color-mix(in srgb,var(--glass-body) 88%,transparent);
+      -webkit-backdrop-filter:blur(10px) saturate(145%);
+      backdrop-filter:var(--rail-optics, saturate(1)) blur(9px) saturate(145%);
+    }
+    :root.dark .glass-strip {
+      --lens-fill:linear-gradient(148deg,#edfff7ec,#b7e7d6e8 47%,#89d3bcea);
+    }
   }
-  .glass-strip[data-sliding]::after {
-    opacity: 0.95;
+  .glass-strip[data-contact]::before {
+    box-shadow:inset 0 0 0 1px var(--lens-rim),inset 1px 2px 5px #fff5,
+      inset -1px -2px 5px #16353929, 0 7px 15px -5px #081d325c;
   }
   .glass-strip[data-sliding]::before {
-    transform: translate3d(calc(var(--lens-x) + var(--pull, 0px)), 0, 0) scale(1.055, 1.08);
-    box-shadow:
-      inset 0 1px 2px var(--lens-rim),
-      inset 0 -2px 5px #ffffff38,
-      0 5px 14px #071b2940;
-    transition-duration: 0.12s;
+    border-radius: 48% 52% 50% 50% / 65% 65% 58% 58%;
+  }
+  @media(max-width:1080px){
+    .glass-strip[data-preview]::after {
+      content:attr(data-preview);
+      position:absolute;
+      left:clamp(49px,var(--contact),calc(100% - 49px));
+      bottom:calc(100% + 9px);
+      translate:-50% 0;
+      padding:7px 14px;
+      color:var(--lens-ink);
+      background:var(--lens-fill),var(--glass-ink);
+      box-shadow:inset 0 1px 1px var(--lens-rim),var(--glass-shadow);
+      border-radius:99px;
+      pointer-events:none;
+      font-size:13px;
+      line-height:1.3;
+      font-weight:650;
+      white-space:nowrap;
+      z-index:2;
+    }
   }
   :root .glass-strip > [data-tab] {
     display: inline-flex;
@@ -483,20 +494,55 @@
     animation: depot-enter 0.18s ease-out;
   }
 }
-.glass-strip[data-glass-ready]::before {
-  background: radial-gradient(ellipse 65% 44% at 35% 0%, #ffffff50, transparent), var(--lens-fill);
+/* Shared feedback for the portal and the public storefront. */
+@media screen {
+  :root .glass-strip[data-glass-ready] > [data-tab][data-covered] {
+    color:var(--lens-ink);
+    background:transparent;
+    box-shadow:none;
+  }
+  :root .glass-strip[data-glass-ready] > [data-tab]:not([data-covered]) {
+    color:var(--glass-ink);
+  }
+  :root .glass-strip[data-glass-ready][data-sliding]:is(.orbit-nav, .store-dock) > [data-tab] {
+    background: transparent;
+    box-shadow:none;
+  }
+  :root .glass-strip[data-sliding] > [data-tab] svg {transform:scale(.96)}
+  :root .glass-strip[data-sliding] > [data-covered] svg {transform:translateY(-1px) scale(1.14)}
+  .glass-strip[data-glass-ready] > [data-tab] {
+    transition:color 75ms linear,background-color 160ms ease,box-shadow 160ms ease;
+  }
+  @media (prefers-reduced-motion:no-preference){
+    .glass-strip[data-preview]::after {animation:raise-label .18s var(--glass-ease)}
+    @keyframes raise-label {from{opacity:0;transform:translateY(5px) scale(.91)}}
+    :where(.glass-strip [data-tab],.site-header button,.depot-tool,.portal-toolbar button,.btn,
+      .entry-modes button,.book-tabs button,.portal-filters button,[role=tab],.depot-chat button,
+      .depot-workspace button:not([aria-pressed])) {
+      transition:scale .19s var(--glass-ease),background-color .17s ease,color .15s ease;
+    }
+    :is(.site-header button,.depot-tool,.portal-toolbar button,.btn,.book-tabs button,
+      .entry-modes button,.portal-filters button,[role=tab],.depot-chat button,
+      .depot-workspace button:not([aria-pressed])):active:not(:disabled,[data-tab]){
+      scale:.966;
+    }
+    :is(.entry-modes,.book-tabs,.portal-filters) [aria-pressed=true],
+    [role=tab][data-state=active] {animation:depot-select .29s var(--glass-ease)}
+    @keyframes depot-select {from{scale:.962} 64%{scale:1.014} to{scale:1}}
+    :is([role=dialog],[role=menu],[role=listbox])[data-state=open],
+    .mobile-filters.open .mf-panel,.cart-drawer.open,.mobile-menu.open {
+      animation-timing-function:var(--glass-ease);
+      transition-timing-function:var(--glass-ease);
+    }
+    [role=menu][data-state=open] {transform-origin:var(--radix-dropdown-menu-content-transform-origin);animation-duration:.19s}
+    [role=dialog][data-state=open] {animation-duration:.245s}
+    :is(.mobile-filters .mf-panel,.cart-drawer,.mobile-menu) {transition-duration:.29s}
+  }
+  @media (prefers-reduced-transparency:reduce),(forced-colors:active){
+    :root .glass-strip {backdrop-filter:none;-webkit-backdrop-filter:none;}
+    :root .glass-strip[data-glass-ready]::before{background:var(--glass-ink)}
+  }
 }
-.glass-strip[data-glass-ready][data-sliding]::before {
-  border-radius: 43% 57% 47% 53% / 58% 47% 53% 42%;
-  background:
-    radial-gradient(
-      ellipse at calc(var(--glow) - var(--lens-x) - var(--pull, 0px)) 0%,
-      #ffffff65,
-      transparent 65%
-    ),
-    var(--lens-fill);
-}
-
 /* Shop visit and ordering help */
 .loc-grid .map-frame {
   min-height: 0;

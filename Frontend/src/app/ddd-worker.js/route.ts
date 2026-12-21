@@ -1,3 +1,4 @@
+import { bootScript } from "@/lib/site/theme";
 import { version } from "@/lib/mobile-version.generated";
 // Only public installation artwork
 // and the recovery document are eligible for Cache Storage.
@@ -8,6 +9,34 @@ export function GET() {
 const VERSION="${version}", PREFIX="ddd-install-", CACHE=PREFIX+VERSION
 const OFFLINE="/mobile/offline.html"
 const assets=[OFFLINE,"/mobile/maskable.png","/mobile/apple.png"]
+// Paint the installed launch locally, never cache the storefront or identity.
+const opening=${JSON.stringify('<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><script>'+bootScript+'</script></head><body>')}
+function launch(req){
+ const encoder=new TextEncoder()
+ return new Response(new ReadableStream({
+  async start(controller){
+   controller.enqueue(encoder.encode(opening))
+   let html
+   try{
+    const response=await fetch(req,{cache:'no-store',redirect:'error'})
+    if(!response.ok || !response.headers.get('content-type')?.startsWith('text/html')) throw Error()
+    const page=await response.text()
+    // Resume after the server's equivalent inline boot script.
+    const start=page.indexOf('<link rel="apple-touch-icon"')
+    if(start<0 || start>page.indexOf('</head>')) throw Error()
+    html=page.slice(start)
+   }catch{
+    const offline=await caches.match(OFFLINE,{cacheName:CACHE}).catch(()=>null)
+    html=offline ? (await offline.text()).split('<head>').pop() : '</head><body>Unable to connect. <a href="/">Retry</a></body></html>'
+   }
+   // Chromium waits for body before first paint. Restore the live head nodes
+   // before the parser merges the incoming body attributes into our open body.
+   const restore='<script>for(const node of [...document.body.children])if(node.matches("link,meta,title,style"))document.head.append(node);document.currentScript.remove()</script>'
+   controller.enqueue(encoder.encode(html.replace('</head>',()=>restore)))
+   controller.close()
+  }
+ }),{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}})
+}
 const windowsInApp=new Set()
 addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(CACHE)
@@ -31,6 +60,9 @@ addEventListener('fetch',event=>{
  if(req.method!=="GET"||url.origin!==location.origin)return
  const app=windowsInApp.has(event.clientId)||windowsInApp.has(event.replacesClientId)||url.searchParams.get('app')==='1'
  if(!app)return
+ if(req.mode==='navigate' && url.pathname==='/' && url.search==='?app=1' && !req.isReload){
+  event.respondWith(launch(req)); return
+ }
  if(req.mode==='navigate'&&!url.pathname.startsWith('/api/')&&!url.pathname.startsWith('/auth/')){
  event.respondWith(fetch(req,{cache:'no-store'}).catch(async()=>{
  const cached=await caches.match(OFFLINE,{cacheName:CACHE})

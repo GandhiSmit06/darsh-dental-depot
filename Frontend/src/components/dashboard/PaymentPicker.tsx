@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth-context";
 import { CalendarClock, Smartphone, Banknote, Check, CreditCard, QrCode } from "lucide-react";
-import type { CheckoutChoice } from "@/lib/delivery-payment";
+import type { CheckoutChoice } from "@/lib/delivery/delivery-payment";
 
 const methods = [
   {

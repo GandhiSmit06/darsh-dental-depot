@@ -1,5 +1,5 @@
 "use client";
-import { invoiceReady } from "@/lib/invoice-release";
+import { invoiceReady } from "@/lib/billing/invoice-release";
 import { useRef, useEffect, useState, useMemo, useCallback } from "react";
 import {
   BookOpen,
@@ -36,8 +36,8 @@ import {
   type Kind,
   type Bill,
   type Move,
-} from "@/lib/books";
-import { Ledger } from "../counter/Ledger";
+} from "@/lib/billing/books";
+import { Ledger } from "../billing/PaymentLedger";
 import Entry, { type Draft } from "./Entry";
 import Reports from "./Reports";
 
@@ -143,7 +143,7 @@ export default function Books({
   shortcut,
   prepared,
 }: {
-  prepared?: import("@/lib/darsh/tools").Line[];
+  prepared?: import("@/lib/darsh-ai/tools").Line[];
   shortcut?: string;
   navigate: (p: string) => void;
 }) {

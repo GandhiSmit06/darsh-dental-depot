@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import RegisterPage from "@/views/RegisterPage";
+import RegisterPage from "@/views/account/RegisterPage";
 
 export const metadata: Metadata = {
   title: "Vadodara Doctor & Clinic Registration — Darsh Dental Depot",

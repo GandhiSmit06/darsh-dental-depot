@@ -1,10 +1,10 @@
 import { liveCatalog, doctorApi, type ProductResponse } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
-import { invoiceReady } from "@/lib/invoice-release";
+import { invoiceReady } from "@/lib/billing/invoice-release";
 import { catalogue, normalize } from "./search";
 import { actions, type Plan } from "./plan";
 import { ask } from "@/lib/chatbot/chat-engine";
-import { ist, money, getBooks, summarize, balanceMap, demandHistory } from "@/lib/books";
+import { ist, money, getBooks, summarize, balanceMap, demandHistory } from "@/lib/billing/books";
 
 export type Line = { id: string; quantity: number; price: number; name: string };
 export type Pick = {

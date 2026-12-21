@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import LoginPage from "@/views/LoginPage";
+import LoginPage from "@/views/account/LoginPage";
 
 export const metadata: Metadata = {
   title: "Doctor & Clinic Login — Darsh Dental Depot",

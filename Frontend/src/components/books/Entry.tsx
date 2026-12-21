@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef, type FormEvent } from "react";
 import { ArrowLeft, Check, Plus, Trash2, Search } from "lucide-react";
-import { ReadList } from "../counter/ReadList";
-import { Scanner } from "../counter/Scanner";
+import { ReadList } from "../products/ReadProductList";
+import { Scanner } from "../inventory/BarcodeScanner";
 import { Button } from "@/components/ui/button";
 import {
   getGoods,
@@ -15,9 +15,9 @@ import {
   type Kind,
   type Method,
   type Product,
-} from "@/lib/books";
+} from "@/lib/billing/books";
 export type Draft = {
-  prepared?: import("@/lib/darsh/tools").Line[];
+  prepared?: import("@/lib/darsh-ai/tools").Line[];
   kind: Kind;
   parent?: Bill;
   due?: number;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { invoiceReady } from "../src/lib/invoice-release.ts";
+import { invoiceReady } from "../src/lib/billing/invoice-release.ts";
 
 test("a reserved invoice number only releases after delivery AND confirmed payment", () => {
   for (const status of ["pending", "processing", "shipped", "delivered", "cancelled", undefined]) {

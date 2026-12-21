@@ -1,7 +1,7 @@
 // Compiles the marketing page templates (src/site/*.html) into a TypeScript
 // module so the server can render them without filesystem access (works on
 // Node, Vercel and Cloudflare Workers alike). Runs before `dev` and `build`.
-import { introduce } from "./intro.mjs";
+import { introduce } from "./splash-animation.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

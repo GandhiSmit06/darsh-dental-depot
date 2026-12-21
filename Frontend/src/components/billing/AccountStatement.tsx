@@ -1,4 +1,4 @@
-import { ist } from "@/lib/books";
+import { ist } from "@/lib/billing/books";
 import { toast } from "sonner";
 export function Statement({
   title,

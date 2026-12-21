@@ -5,11 +5,14 @@
   "description": "Server-side logic for Darsh Dental Depot: payments, OTP email, AI chat, website content and Supabase SQL. Runs inside the Next.js app via /api routes.",
   "type": "module",
   "exports": {
+    "./catalog": "./src/products/catalog.ts",
+    "./product-search": "./src/products/product-search.ts",
+    "./product-lookup": "./src/products/product-lookup.ts",
     "./*": "./src/*.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
-    "test": "node --test src/payments/razorpay.test.mjs src/catalog.test.mjs src/chat/depot.test.mjs"
+    "test": "node --test src/payments/razorpay.test.mjs src/products/catalog.test.mjs src/chat/depot.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.112.3",

@@ -15,9 +15,9 @@ import {
 } from "lucide-react";
 import { Meter } from "./Voice";
 import { Draft, type Go } from "./Draft";
-import { capture, interpret, speak } from "@/lib/darsh/voice";
-import { resolve, type Answer } from "@/lib/darsh/tools";
-import type { Plan } from "@/lib/darsh/plan";
+import { capture, interpret, speak } from "@/lib/darsh-ai/voice";
+import { resolve, type Answer } from "@/lib/darsh-ai/tools";
+import type { Plan } from "@/lib/darsh-ai/plan";
 import "./darsh.css";
 type Turn = { question: string; plan: Plan; answer: Answer; id: number };
 const links: Record<string, string> = {

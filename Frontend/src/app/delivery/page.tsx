@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Navigation } from "lucide-react";
-import { lifetime, type Trip } from "@/lib/delivery";
+import { lifetime, type Trip } from "@/lib/delivery/delivery";
 import { ShareLocation } from "@/components/dashboard/ShareLocation";
 export default function Delivery() {
   const [trip, setTrip] = useState<Trip | null>();

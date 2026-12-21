@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { type Bill, ist, summarize, money, balanceMap } from "@/lib/books";
-import { Voice } from "./Convenience";
+import { type Bill, ist, summarize, money, balanceMap } from "@/lib/billing/books";
+import { Voice } from "../delivery/SavedAddresses";
 export function AskBooks({ rows, day }: { rows: Bill[]; day: string }) {
   const [question, ask] = useState(""),
     [answer, reply] = useState(""),

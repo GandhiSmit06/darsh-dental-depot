@@ -1,9 +1,9 @@
 "use client";
 
-import { invoiceReady } from "@/lib/invoice-release";
+import { invoiceReady } from "@/lib/billing/invoice-release";
 import { InvoiceModal } from "@/components/invoice/InvoiceModal";
 import type { ShopOrder } from "@/lib/api";
-import { deliveryLabel } from "@/lib/delivery-payment";
+import { deliveryLabel } from "@/lib/delivery/delivery-payment";
 import { useState, useEffect, useMemo } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";

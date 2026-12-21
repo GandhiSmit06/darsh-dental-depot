@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { supabaseUrl, supabaseAnonKey } from "@darsh/backend/config";
 import { rateLimit } from "@darsh/backend/security/rate-limit";
-import { actions, validate, doctorLanguage } from "@/lib/darsh/plan";
+import { actions, validate, doctorLanguage } from "@/lib/darsh-ai/plan";
 
 export async function POST(req: Request) {
   const fail = (status: number) =>

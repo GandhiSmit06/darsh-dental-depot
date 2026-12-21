@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { ist, exportCsv, demandHistory } from "@/lib/books";
+import { ist, exportCsv, demandHistory } from "@/lib/billing/books";
 import type { ShopInventoryItem } from "@/lib/api";
-import { Label } from "./Scanner";
+import { Label } from "./BarcodeScanner";
 export function StockPlan({ items }: { items: ShopInventoryItem[] }) {
   const [history, set] = useState<Awaited<ReturnType<typeof demandHistory>>>(),
     [error, warn] = useState(false),

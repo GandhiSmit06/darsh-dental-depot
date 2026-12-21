@@ -65,10 +65,10 @@ import { toast } from "sonner";
 import { useAuth } from "@/lib/auth-context";
 import { adminApi, shopApi, type User, type ShopOrder } from "@/lib/api";
 import { ClinicalLoader } from "@/components/ui/ClinicalLoader";
-import { notificationService, type AppNotification } from "@/lib/notifications";
+import { notificationService, type AppNotification } from "@/lib/communication/notifications";
 import { InvoiceModal } from "@/components/invoice/InvoiceModal";
 import type { InvoiceOrderData } from "@/components/invoice/TallyGstInvoice";
-import { buildDispatchWhatsAppMessage, openWhatsApp } from "@/lib/whatsapp";
+import { buildDispatchWhatsAppMessage, openWhatsApp } from "@/lib/communication/whatsapp";
 
 const items: NavItem[] = [
   { key: "dashboard", label: "Overview", icon: LayoutDashboard },

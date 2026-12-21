@@ -1,7 +1,7 @@
 // ─── Centralized Supabase API Client ──────────────────────────────────────────
 // Direct client-side connection to Supabase for Auth, Database (PostgreSQL), and Storage.
 
-import { invoiceReady } from "@/lib/invoice-release";
+import { invoiceReady } from "@/lib/billing/invoice-release";
 import { supabase, type Profile, type Product as SupabaseProduct } from "./supabase";
 
 export class ApiError extends Error {
@@ -159,7 +159,7 @@ export interface DoctorActiveOrder extends DoctorOrderHistoryItem {
 }
 
 export interface DoctorOrderHistoryItem {
-  settlement?: import("./delivery-payment").PaymentReview;
+  settlement?: import("./delivery/delivery-payment").PaymentReview;
   dispatchVersion?: string;
   id?: string;
   orderId: string;
@@ -256,7 +256,7 @@ export interface ShopOrderItem {
 export interface ShopOrder {
   notes?: string;
   collectedAt?: string;
-  settlement?: import("./delivery-payment").PaymentReview;
+  settlement?: import("./delivery/delivery-payment").PaymentReview;
   dispatchVersion?: string;
   _id: string;
   orderId: string;

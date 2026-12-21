@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import ResetPasswordPage from "@/views/ResetPasswordPage";
+import ResetPasswordPage from "@/views/account/ResetPasswordPage";
 
 export const metadata: Metadata = {
   title: "Reset Password — Darsh Dental Depot",

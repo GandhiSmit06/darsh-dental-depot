@@ -1,4 +1,4 @@
-import { supabase } from "./supabase";
+import { supabase } from "../supabase";
 
 import { tripSignals, type Signal, type Fix } from "./tripSignals";
 export { fresh, type Fix } from "./tripSignals";

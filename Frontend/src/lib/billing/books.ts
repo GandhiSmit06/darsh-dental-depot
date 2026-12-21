@@ -1,5 +1,5 @@
-import { supabase } from "./supabase";
-import { shopApi, siteContentApi } from "./api";
+import { supabase } from "../supabase";
+import { shopApi, siteContentApi } from "../api";
 export const names = {
   sale: "Sales bill",
   purchase: "Purchase bill",

@@ -2,7 +2,7 @@
 import { useState, useRef, useEffect } from "react";
 import { Square, Navigation } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { connectTrip, fresh, type Trip, type Connection, type Fix } from "@/lib/delivery";
+import { connectTrip, fresh, type Trip, type Connection, type Fix } from "@/lib/delivery/delivery";
 export function ShareLocation({ trip, owner = false }: { trip: Trip; owner?: boolean }) {
   const [sharing, setSharing] = useState(false);
   const [message, setMessage] = useState("Location sharing is off.");

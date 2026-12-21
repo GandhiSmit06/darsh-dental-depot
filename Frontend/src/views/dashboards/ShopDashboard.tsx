@@ -1,19 +1,19 @@
 "use client";
-import { catalogue } from "@/lib/darsh/search";
+import { catalogue } from "@/lib/darsh-ai/search";
 import { Voice } from "@/components/chatbot/Voice";
-import { Requests } from "@/components/counter/Requests";
-import { StockPlan } from "@/components/counter/StockPlan";
-import { Counter } from "@/components/counter/Counter";
-import { Runs } from "@/components/counter/Runs";
-import { Terms } from "@/components/counter/Terms";
-import { invoiceReady } from "@/lib/invoice-release";
+import { Requests } from "@/components/products/ProductRequests";
+import { StockPlan } from "@/components/inventory/StockPlan";
+import { Counter } from "@/components/shop/ShopShortcuts";
+import { Runs } from "@/components/delivery/DeliveryRuns";
+import { Terms } from "@/components/billing/ClinicTermsAndHandoff";
+import { invoiceReady } from "@/lib/billing/invoice-release";
 import { PayeeSetup } from "@/components/dashboard/Settlement";
-import { deliveryLabel } from "@/lib/delivery-payment";
+import { deliveryLabel } from "@/lib/delivery/delivery-payment";
 import { QuietBell } from "@/components/dashboard/QuietBell";
 import dynamic from "next/dynamic";
 import { BookOpen } from "lucide-react";
 import { DispatchCard, StockCard, stockGroup } from "@/components/dashboard/DispatchCards";
-import { endDispatch } from "@/lib/delivery";
+import { endDispatch } from "@/lib/delivery/delivery";
 import { visiblePoll } from "@/lib/visiblePoll";
 import { SectionBanner } from "@/components/dashboard/SectionBanner";
 import { PortalWelcome } from "@/components/dashboard/PortalWelcome";
@@ -71,7 +71,7 @@ import { DoctorAvatar, CustomerHistoryModal } from "@/components/dashboard/Custo
 import { InvoiceModal } from "@/components/invoice/InvoiceModal";
 import type { InvoiceOrderData } from "@/components/invoice/TallyGstInvoice";
 import { ClinicalLoader } from "@/components/ui/ClinicalLoader";
-import { buildDispatchWhatsAppMessage, openWhatsApp } from "@/lib/whatsapp";
+import { buildDispatchWhatsAppMessage, openWhatsApp } from "@/lib/communication/whatsapp";
 import {
   Bar,
   BarChart,
@@ -121,7 +121,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth-context";
-import { notificationService, type AppNotification } from "@/lib/notifications";
+import { notificationService, type AppNotification } from "@/lib/communication/notifications";
 import {
   shopApi,
   uploadApi,
@@ -259,7 +259,7 @@ export default function ShopDashboard() {
   const [active, setActive] = useState("dashboard");
   const [shortcut, openShortcut] = useState("");
   const [prepared, prepare] = useState<{
-    lines?: import("@/lib/darsh/tools").Line[];
+    lines?: import("@/lib/darsh-ai/tools").Line[];
     seed?: string;
     key: number;
   }>();

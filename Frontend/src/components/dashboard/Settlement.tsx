@@ -2,7 +2,7 @@
 import { useEffect, useState, lazy, Suspense } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
-import { upiIntent } from "@/lib/delivery-payment";
+import { upiIntent } from "@/lib/delivery/delivery-payment";
 import type { DoctorOrderHistoryItem, ShopOrder } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

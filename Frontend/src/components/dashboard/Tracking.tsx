@@ -11,7 +11,7 @@ import {
   type Fix,
   type Connection,
   type Trip,
-} from "@/lib/delivery";
+} from "@/lib/delivery/delivery";
 import { supabase } from "@/lib/supabase";
 import { toast } from "sonner";
 const CourierMap = dynamic(() => import("./CourierMap"), { ssr: false });

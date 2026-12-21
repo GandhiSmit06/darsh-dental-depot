@@ -41,7 +41,7 @@ import {
 } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
 import { useAuth } from "@/lib/auth-context";
-import { notificationService, type AppNotification } from "@/lib/notifications";
+import { notificationService, type AppNotification } from "@/lib/communication/notifications";
 import { toast } from "sonner";
 
 export type NavItem = { key: string; label: string; icon: LucideIcon };

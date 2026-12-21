@@ -2,6 +2,19 @@
 
 [Open the installation guide](https://mobile-darsh-dental-depot.gsmit5605.workers.dev/install) or scan DDD-install.png. This is a preview of the web application, **connected to the real shop**. Use read-only checks. Orders, edits, messages and payments would be real. Do not use the preview for sample transactions. No Play or App Store publishing, production deployment, production database changes or new paid services were performed.
 
+## Where the app files live
+
+| Task | Folder or file |
+| --- | --- |
+| Change an installed app screen | [Shared website screens](../Frontend/src/views) |
+| Edit Get App and installation steps | [Install page](../Frontend/src/app/install/page.tsx) |
+| Find the app name, icons and start address | [Web app manifest](../Frontend/public/clinic.webmanifest) |
+| Adjust the splash animation | [Animation](../Frontend/scripts/splash-animation.mjs) and [launch test](qa/launch.cjs) |
+| Check startup and offline handling | [Startup script](../Frontend/public/mobile/launch.js) and [service worker](../Frontend/src/app/ddd-worker.js/route.ts) |
+| Work on a native build | [Android](android) or [iOS](ios) |
+| Check screenshots and permissions | [Browser tests](qa) |
+| Find optional notification services | [Services](services) |
+
 ## Installation
 
 - **Android** — Open the link in Chrome and tap Install, or use the browser menu and Add to Home screen. Alternatively transfer DDD-preview.apk to a test phone and open it from Files. Only allow installation of a verified test build from a trusted source. This debug APK is for testing only. Browser installation avoids sideloading.

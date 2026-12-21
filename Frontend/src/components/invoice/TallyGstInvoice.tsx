@@ -1,7 +1,7 @@
 "use client";
 
-import { deliveryLabel } from "@/lib/delivery-payment";
-import { numberToIndianWords } from "@/lib/number-to-words";
+import { deliveryLabel } from "@/lib/delivery/delivery-payment";
+import { numberToIndianWords } from "@/lib/billing/number-to-words";
 import type { DoctorOrderHistoryItem, ShopOrder } from "@/lib/api";
 import "./invoice.css";
 export type InvoiceOrderData = DoctorOrderHistoryItem | ShopOrder;

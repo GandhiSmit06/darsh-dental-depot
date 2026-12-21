@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import type { Fix } from "@/lib/delivery";
+import type { Fix } from "@/lib/delivery/delivery";
 
 export default function CourierMap({ fix }: { fix: Fix }) {
   const root = useRef<HTMLDivElement>(null);

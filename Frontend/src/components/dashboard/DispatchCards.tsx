@@ -1,6 +1,6 @@
-import { Handoff } from "../counter/Terms";
+import { Handoff } from "../billing/ClinicTermsAndHandoff";
 import { Settlement } from "./Settlement";
-import { deliveryLabel } from "@/lib/delivery-payment";
+import { deliveryLabel } from "@/lib/delivery/delivery-payment";
 import type { ReactNode } from "react";
 import { Boxes, Package, Truck, CheckCircle2, Ban, Clock3, ChevronDown } from "lucide-react";
 import type { DoctorOrderHistoryItem, ShopOrder, ShopInventoryItem } from "@/lib/api";

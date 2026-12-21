@@ -1,6 +1,6 @@
-import { counterNotice, clinicNotices } from "./closing";
-import { supabase } from "./supabase";
-import { type AuthUser } from "./api";
+import { counterNotice, clinicNotices } from "../billing/closing";
+import { supabase } from "../supabase";
+import { type AuthUser } from "../api";
 
 export interface AppNotification {
   id: string;

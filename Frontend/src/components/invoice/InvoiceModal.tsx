@@ -1,6 +1,6 @@
 "use client";
 
-import { invoiceReady } from "@/lib/invoice-release";
+import { invoiceReady } from "@/lib/billing/invoice-release";
 import { useEffect, useEffectEvent, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { toast } from "sonner";

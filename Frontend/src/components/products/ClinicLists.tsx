@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { doctorApi, type ProductResponse } from "@/lib/api";
-import { money, ist } from "@/lib/books";
-import { ReadList } from "./ReadList";
+import { money, ist } from "@/lib/billing/books";
+import { ReadList } from "./ReadProductList";
 import { useAuth } from "@/lib/auth-context";
 import { toast } from "sonner";
 type List = {

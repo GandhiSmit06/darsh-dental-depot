@@ -1,6 +1,6 @@
 import { useRef, useState, useEffect } from "react";
 import { Mic, Square, X } from "lucide-react";
-import { capture, interpret } from "@/lib/darsh/voice";
+import { capture, interpret } from "@/lib/darsh-ai/voice";
 import "./darsh.css";
 export function Meter({ meter }: { meter: React.RefObject<HTMLDivElement | null> }) {
   return (

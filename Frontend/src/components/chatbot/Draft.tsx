@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
 import { ShoppingCart, Check, ChevronRight, Minus, Plus, Trash2 } from "lucide-react";
 import { confirmDraftCart } from "@/lib/api";
-import { money } from "@/lib/books";
-import type { Line, Pick } from "@/lib/darsh/tools";
+import { money } from "@/lib/billing/books";
+import type { Line, Pick } from "@/lib/darsh-ai/tools";
 
 export type Go = (tab: string, seed?: string, lines?: Line[], qty?: number) => void;
 export function Draft({

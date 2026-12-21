@@ -3,7 +3,7 @@
 import React from "react";
 import { Package, Clock, CheckCircle2, Truck, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { openDoctorSupportWhatsApp } from "@/lib/whatsapp";
+import { openDoctorSupportWhatsApp } from "@/lib/communication/whatsapp";
 import { useAuth } from "@/lib/auth-context";
 
 interface ChatOrderCardProps {

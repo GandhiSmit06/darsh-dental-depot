@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fresh, tripSignals } from "../src/lib/tripSignals.ts";
+import { fresh, tripSignals } from "../src/lib/delivery/tripSignals.ts";
 
 const fix = (time) => ({ lat: 0, lng: 0, accuracy: 187, time });
 

@@ -1,6 +1,6 @@
 import "server-only";
-import { verifyStaffRequest } from "./site-content/auth";
-import { rateLimit, tooManyRequests } from "./security/rate-limit";
+import { verifyStaffRequest } from "../site-content/auth";
+import { rateLimit, tooManyRequests } from "../security/rate-limit";
 import { hsnFamily, matchPhotos, searchTerms, type ProductHint } from "./product-lookup";
 
 // Cache only the public directory, never a staff token or a draft product.

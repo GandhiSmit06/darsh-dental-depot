@@ -1,5 +1,5 @@
 "use client";
-import { Reviews } from "../counter/Reviews";
+import { Reviews } from "../products/ProductReviews";
 import Link from "next/link";
 import { useState } from "react";
 import {

@@ -1,5 +1,5 @@
-import { supabase } from "./supabase";
-import type { AppNotification } from "./notifications";
+import { supabase } from "../supabase";
+import type { AppNotification } from "../communication/notifications";
 
 const dayMs = 86400000;
 let cached: { key: string; message: string; until: number } | undefined;

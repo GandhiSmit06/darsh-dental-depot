@@ -1,12 +1,12 @@
 "use client";
 import {addProduct} from "@/components/site/ProductActions";
-import { Requests } from "@/components/counter/Requests";
-import { catalogue, normalize } from "@/lib/darsh/search";
-import { Voice, Addresses } from "@/components/counter/Convenience";
-import { Lists } from "@/components/counter/Lists";
-import { Suggestions, similar } from "@/components/counter/Suggestions";
-import { MyKhata } from "@/components/counter/Ledger";
-import { invoiceReady } from "@/lib/invoice-release";
+import { Requests } from "@/components/products/ProductRequests";
+import { catalogue, normalize } from "@/lib/darsh-ai/search";
+import { Voice, Addresses } from "@/components/delivery/SavedAddresses";
+import { Lists } from "@/components/products/ClinicLists";
+import { Suggestions, similar } from "@/components/products/SearchSuggestions";
+import { MyKhata } from "@/components/billing/PaymentLedger";
+import { invoiceReady } from "@/lib/billing/invoice-release";
 import { QuietBell } from "@/components/dashboard/QuietBell";
 import { DispatchCard } from "@/components/dashboard/DispatchCards";
 import { visiblePoll } from "@/lib/visiblePoll";
@@ -60,7 +60,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PaymentPicker } from "@/components/dashboard/PaymentPicker";
 import { usePayee } from "@/components/dashboard/Settlement";
-import { choiceLabels, checkoutTerms, type CheckoutChoice } from "@/lib/delivery-payment";
+import { choiceLabels, checkoutTerms, type CheckoutChoice } from "@/lib/delivery/delivery-payment";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 
@@ -74,12 +74,12 @@ import {
 import { ProductCard } from "@/components/site/ProductCard";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth-context";
-import { notificationService, type AppNotification } from "@/lib/notifications";
-import { openRazorpayCheckout } from "@/lib/razorpay";
+import { notificationService, type AppNotification } from "@/lib/communication/notifications";
+import { openRazorpayCheckout } from "@/lib/billing/razorpay";
 import { InvoiceModal } from "@/components/invoice/InvoiceModal";
 import { ClinicalLoader } from "@/components/ui/ClinicalLoader";
 import type { InvoiceOrderData } from "@/components/invoice/TallyGstInvoice";
-import { DEPOT_PHONE, openDoctorSupportWhatsApp, openWhatsApp } from "@/lib/whatsapp";
+import { DEPOT_PHONE, openDoctorSupportWhatsApp, openWhatsApp } from "@/lib/communication/whatsapp";
 import {
   doctorApi,
   productsApi,

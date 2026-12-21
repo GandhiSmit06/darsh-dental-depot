@@ -10,7 +10,7 @@ import {
   Legend,
   ReferenceLine,
 } from "recharts";
-import { money, fy, yearOf, summarize, exportCsv, type Bill } from "@/lib/books";
+import { money, fy, yearOf, summarize, exportCsv, type Bill } from "@/lib/billing/books";
 import { Button } from "@/components/ui/button";
 
 export default function Reports({

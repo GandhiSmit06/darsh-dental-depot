@@ -2,7 +2,7 @@ import { Star, Search, Package, Zap, ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { addProduct } from "@/components/site/ProductActions";
 import { productsApi, type ProductResponse } from "@/lib/api";
-import { money } from "@/lib/books";
+import { money } from "@/lib/billing/books";
 import { toast } from "sonner";
 
 export function Shared({ body, doctor }: { body: string; doctor: boolean }) {

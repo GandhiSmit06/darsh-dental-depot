@@ -26,7 +26,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
             {children}
           </div>
           <DentalAiChatbot />
-          <Toaster richColors position="top-right" />
+          <Toaster
+            position="top-right"
+            offset={{ top: "84px" }}
+            mobileOffset={{ top: "calc(76px + env(safe-area-inset-top))" }}
+          />
         </AuthProvider>
       </ThemeProvider>
     </QueryClientProvider>

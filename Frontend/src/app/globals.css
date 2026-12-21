@@ -841,8 +841,6 @@ html.ddd-seen .neoleaf-loader-overlay {
   .quiet-bell .bell-body { transform-origin: 60px 21px; animation: depot-ring 2.2s ease-in-out 3; }
   .quiet-bell .bell-dream { animation: depot-dream 2.2s ease-in-out 3; }
   .quiet-bell .bell-spark { transform-origin: center; animation: depot-pop 1.1s ease-out 3; }
-  .alert-trigger { transform-origin: 50% 10%; animation: depot-ring .78s ease-out; }
-  button[data-state="open"] .alert-trigger { animation: depot-ring .7s ease-in-out 2; }
   .alert-list { animation: alert-enter .19s ease-out; }
   .empty-symbol, .alert-filter[aria-current="true"] { animation: depot-pop .34s ease-out; }
   .wishlist-heart { transition: transform .2s ease-out; }

@@ -340,6 +340,19 @@ function NotificationsDropdown({
   onOpenFull: () => void;
 }) {
   const [group, setGroup] = useState("All");
+  const bell = useRef<SVGSVGElement>(null);
+  const previousCount = useRef(unreadCount);
+  useEffect(() => {
+    const increased = unreadCount > previousCount.current;
+    previousCount.current = unreadCount;
+    if (!increased || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const ring = bell.current?.animate(
+      [0, -12, 13, -8, 4, 0].map((angle) => ({ rotate: `${angle}deg` })),
+      { duration: 520, easing: "ease-out" },
+    );
+    return () => ring?.cancel();
+  }, [unreadCount]);
+
   const groups = ["All", "Orders", "Stock", "Other"];
   const visible = notifications.filter(
     (n) =>
@@ -368,21 +381,40 @@ function NotificationsDropdown({
       <DropdownMenuTrigger asChild>
         <Button
           aria-label="Notifications"
+          aria-description={unreadCount ? `${unreadCount} unread` : "No unread notifications"}
           variant="ghost"
           size="icon"
-          className="relative rounded-xl h-9 w-9"
+          className="notification-bell relative rounded-full h-9 w-9"
         >
-          <Bell key={unreadCount} className="alert-trigger h-4 w-4 text-muted-foreground" />
+          <svg
+            ref={bell}
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M12 2v1.6" />
+            <path
+              className="bell-shell"
+              d="M5.5 10.5a6.5 6.5 0 0 1 13 0c0 3.6 2 4.5 2 6 0 1.6-4.4 2-8.5 2s-8.5-.4-8.5-2c0-1.5 2-2.4 2-6Z"
+            />
+            <path d="M8.5 10.3a4 4 0 0 1 1.8-3.1" strokeWidth="1.4" />
+            <path className="bell-clapper" d="M10 21a2.6 2.6 0 0 0 4 0" />
+          </svg>
           {unreadCount > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-primary dark:bg-primary text-white dark:text-primary-foreground text-[9px] font-extrabold shadow-sm animate-pulse">
-              {unreadCount}
+            <span aria-hidden="true" key={unreadCount} className="bell-count">
+              {unreadCount > 99 ? "99+" : unreadCount}
             </span>
           )}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
-        className="w-80 max-w-[94vw] sm:w-96 rounded-2xl p-2 shadow-2xl border-border/70 dark:border-white/10"
+        sideOffset={10}
+        className="alert-panel w-80 max-w-[94vw] sm:w-96 rounded-2xl p-2 shadow-2xl border-border/70 dark:border-white/10"
       >
         <div className="flex items-center justify-between px-3 py-2">
           <span className="font-heading font-bold text-xs uppercase tracking-wider text-muted-foreground dark:text-muted-foreground">
@@ -403,7 +435,7 @@ function NotificationsDropdown({
         </div>
         <DropdownMenuSeparator className="bg-border/40 dark:bg-white/10 my-1" />
 
-        <div className="grid grid-cols-4 gap-1 mb-2 rounded-xl bg-muted/60 p-1">
+        <div className="alert-groups grid grid-cols-4 gap-1 mb-2 rounded-xl bg-muted/60 p-1">
           {groups.map((name) => (
             <DropdownMenuItem
               key={name}
@@ -432,7 +464,7 @@ function NotificationsDropdown({
               <DropdownMenuItem
                 key={n.id}
                 onClick={() => onNotificationClick(n)}
-                className={`flex items-start gap-2.5 p-2.5 rounded-xl cursor-pointer transition-all ${
+                className={`alert-row flex items-start gap-2.5 p-2.5 rounded-xl cursor-pointer transition-all ${
                   !n.isRead
                     ? "bg-primary/8 dark:bg-primary/15 font-medium border-l-2 border-primary dark:border-primary"
                     : "hover:bg-secondary/70 dark:hover:bg-card opacity-80"
@@ -462,9 +494,9 @@ function NotificationsDropdown({
         <DropdownMenuSeparator className="bg-border/40 dark:bg-white/10 my-1" />
         <DropdownMenuItem
           onClick={onOpenFull}
-          className="rounded-xl justify-center text-xs font-semibold text-primary dark:text-primary py-2 cursor-pointer hover:bg-primary/10 dark:hover:bg-primary/15"
+          className="alert-footer rounded-xl justify-center text-xs font-semibold text-primary dark:text-primary py-2 cursor-pointer hover:bg-primary/10 dark:hover:bg-primary/15"
         >
-          View All Notifications
+          View all notifications →
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

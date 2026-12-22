@@ -23,7 +23,6 @@
    <div class="photo-heading"><span>Visual search</span><h2 id="photo-title">Search by photo</h2>
    <p>Show one product with the label facing you. A clear, close photo works best.</p></div>
    <div class="photo-drop"><div class="photo-art" aria-hidden="true"><i></i></div>
-    <img alt="Photo to search" hidden>
     <p>JPEG, PNG or WebP · Up to 10 MB</p>
     <div class="photo-actions">
     <label><input type="file" accept="image/jpeg,image/png,image/webp"><span>Upload photo</span></label>
@@ -35,10 +34,10 @@
     document.body.append(dialog);
     const get = (selector) => dialog.querySelector(selector),
       status = get(".photo-status"),
-      preview = get(".photo-drop img"),
+      art = get(".photo-art"),
       drop = get(".photo-drop"),
       results = get(".photo-results");
-    let worker, request, url, timer;
+    let worker, request, url, timer, preview;
     const trial = document.documentElement.hasAttribute("data-training");
     function stop(keepWorker = false) {
       clearTimeout(timer);
@@ -89,9 +88,8 @@
       stop(!drop.classList.contains("scanning"));
       results.replaceChildren();
       if (url) URL.revokeObjectURL(url);
-      preview.hidden = true;
-      preview.removeAttribute("src");
-      get(".photo-art").hidden = false;
+      preview?.replaceWith(art);
+      preview = null;
       if (!supports())
         return finish("Photo search needs a newer browser. You can still search by name or SKU.");
       if (
@@ -101,9 +99,17 @@
       )
         return finish("Choose a JPEG, PNG or WebP photo up to 10 MB.");
       url = URL.createObjectURL(file);
-      preview.src = url;
-      preview.hidden = false;
-      get(".photo-art").hidden = true;
+      // Keep the artwork mounted until a valid local image is ready.
+      const image = new Image();
+      image.alt = "Photo to search";
+      preview = image;
+      image.onload = () => {
+        if (dialog.open && preview === image) art.replaceWith(image);
+      };
+      image.onerror = () => {
+        if (dialog.open && preview === image) finish("Could not read this photo. Choose another image.");
+      };
+      image.src = url;
       drop.classList.add("scanning");
       status.textContent = "Checking stock…";
       const controller = (request = new AbortController());
